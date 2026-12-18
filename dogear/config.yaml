@@ -1,9 +1,9 @@
 # Home Assistant app definition for Dogear.
 # "version" must match an image tag pushed by .github/workflows/release.yml.
 name: Dogear
-version: "0.1.0"
+version: "0.2.0"
 slug: dogear
-description: Save recipes from TikTok, Instagram and websites by sharing a link. Home network only.
+description: Your household's cookbook. Write, rate and find recipes, and save links by sharing them. Home network only.
 url: https://github.com/TZdybel/dogear
 arch:
   - aarch64
