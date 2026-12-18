@@ -1,0 +1,86 @@
+{{define "form"}}{{template "head" .}}
+<main class="wrap narrow form-page">
+  <header class="page-head">
+    <h1>{{.PageTitle}}</h1>
+    <a class="round" href="{{.Cancel}}" data-discard aria-label="{{t "cancel"}}">{{template "icon" "close"}}</a>
+  </header>
+  {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
+  <div class="flash flash-ok" id="draft-restored" role="status" hidden>
+    <span>{{t "draft_restored"}}</span>
+    <button class="text-button" type="button" data-draft-discard>{{t "draft_discard"}}</button>
+  </div>
+  <form class="edit" id="edit" method="post" action="{{.Action}}" data-draft="{{.Action}}" data-version="{{.Revision}}" autocomplete="off">
+    <input type="hidden" name="cover" value="{{.Cover}}">
+    <input type="hidden" name="revision" value="{{.Revision}}">
+    <figure class="placer" id="cover-preview"{{if not .CoverURL}} hidden{{end}}>
+      <div class="placer-plate" id="placer" tabindex="0" role="img" aria-label="{{t "cover_place"}}"><img{{with .CoverURL}} src="{{.}}"{{end}} alt="" draggable="false"></div>
+      <input id="placer-zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="{{t "cover_zoom"}}">
+      <figcaption class="hint">{{t "cover_place"}}</figcaption>
+      <button class="text-button danger" type="button" data-cover-remove>{{template "icon" "trash"}}{{t "cover_remove"}}</button>
+    </figure>
+
+    <label class="field"><span>{{t "title_label"}}</span>
+      <input name="title" type="text" value="{{.RecipeTitle}}" required maxlength="200" enterkeyhint="next"></label>
+
+    <fieldset class="field"><legend>{{t "categories"}}</legend>
+      <div class="pills">{{range .Categories}}
+        <label class="pill"><input class="sr-only" type="checkbox" name="category" value="{{.Value}}"{{if .On}} checked{{end}}><span>{{.Text}}</span></label>{{end}}
+      </div>
+    </fieldset>
+
+    <fieldset class="field"><legend>{{t "ingredients"}}</legend>
+      <p class="hint">{{t "ingredients_hint"}}</p>
+      <ol class="rows" id="ingredient-rows">{{range .Ingredients}}{{if eq .Kind "section"}}{{template "row-section" .}}{{else}}{{template "row-ingredient" .}}{{end}}{{end}}</ol>
+      <div class="adders">
+        <button class="text-button" type="button" data-add="ingredient">{{template "icon" "plus"}}{{t "add_ingredient"}}</button>
+        <button class="text-button" type="button" data-add="section">{{template "icon" "plus"}}{{t "add_section"}}</button>
+      </div>
+    </fieldset>
+
+    <fieldset class="field"><legend>{{t "steps"}}</legend>
+      <ol class="rows rows-steps" id="step-rows">{{range .StepRows}}{{template "row-step" .}}{{end}}</ol>
+      <div class="adders">
+        <button class="text-button" type="button" data-add="step">{{template "icon" "plus"}}{{t "add_step"}}</button>
+      </div>
+    </fieldset>
+
+    <div class="trio">
+      <label class="field"><span>{{t "servings"}}</span><input name="servings" type="text" inputmode="numeric" pattern="[0-9]{1,3}" value="{{.Servings}}"></label>
+      <label class="field"><span>{{t "prep_minutes"}}</span><input name="prep" type="text" inputmode="numeric" pattern="[0-9]{1,4}" value="{{.Prep}}"></label>
+      <label class="field"><span>{{t "cook_minutes"}}</span><input name="cook" type="text" inputmode="numeric" pattern="[0-9]{1,4}" value="{{.Cook}}"></label>
+    </div>
+    <label class="field"><span>{{t "source_label"}}</span><input name="source_url" type="text" inputmode="url" value="{{.SourceURL}}" maxlength="2000" placeholder="https://…"></label>
+
+    <div class="actions">
+      <button class="button button-plain" id="cover-button" type="button" popovertarget="cover-sources">{{template "icon" "camera"}}<span>{{t "cover_button"}}</span></button>
+      <button class="button" type="submit">{{t "save"}}</button>
+    </div>
+  </form>
+  {{/* Android opens its photo picker, without a camera, for an ordinary
+       picture field. Each way to a picture therefore has its own field. The
+       PDF in the last one makes Android offer other apps as well. */}}
+  <div class="panel sources" id="cover-sources" popover data-busy="{{t "cover_busy"}}" data-failed="{{t "cover_failed"}}">
+    <h2>{{t "cover_button"}}</h2>
+    <label class="source-camera">{{template "icon" "camera"}}<span>{{t "cover_take"}}</span><input class="sr-only" type="file" accept="image/*" capture="environment"></label>
+    <label>{{template "icon" "grid"}}<span>{{t "cover_gallery"}}</span><input class="sr-only" type="file" accept="image/*"></label>
+    <label>{{template "icon" "link"}}<span>{{t "cover_files"}}</span><input class="sr-only" type="file" accept="image/*,application/pdf"></label>
+  </div>
+  <template id="new-ingredient">{{template "row-ingredient" .Blank}}</template>
+  <template id="new-section">{{template "row-section" .Blank}}</template>
+  <template id="new-step">{{template "row-step" .Blank}}</template>
+</main>
+{{template "foot" .}}{{end}}
+
+{{define "row-buttons"}}<span class="row-buttons">
+  <button type="button" data-move="up" aria-label="{{t "move_up"}}">{{template "icon" "up"}}</button><button type="button" data-move="down" aria-label="{{t "move_down"}}">{{template "icon" "down"}}</button><button type="button" data-remove aria-label="{{t "remove"}}">{{template "icon" "close"}}</button></span>{{end}}
+
+{{define "row-ingredient"}}<li class="row" data-kind="ingredient">
+  <input type="hidden" name="row_kind" value="ingredient"><input type="hidden" name="row_id" value="{{.ID}}">
+  <textarea name="row_text" rows="1" maxlength="300" aria-label="{{t "ingredient"}}" placeholder="{{t "ingredient_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}</li>{{end}}
+
+{{define "row-section"}}<li class="row row-section" data-kind="section">
+  <input type="hidden" name="row_kind" value="section"><input type="hidden" name="row_id" value="">
+  <textarea name="row_text" rows="1" maxlength="100" aria-label="{{t "section"}}" placeholder="{{t "section_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}</li>{{end}}
+
+{{define "row-step"}}<li class="row row-step" data-kind="step">
+  <textarea name="step" rows="2" maxlength="3000" aria-label="{{t "step"}}" placeholder="{{t "step_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}</li>{{end}}

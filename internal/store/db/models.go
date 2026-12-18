@@ -4,9 +4,63 @@
 
 package db
 
+import (
+	"database/sql"
+)
+
 type Import struct {
 	ID        int64
 	SourceUrl string
 	Status    string
 	CreatedAt int64
+}
+
+type Ingredient struct {
+	ID              int64
+	SectionID       int64
+	Position        int64
+	Amount          sql.NullFloat64
+	AmountMax       sql.NullFloat64
+	Unit            string
+	Name            string
+	NameAfterAmount string
+	Remark          string
+	OriginalText    string
+}
+
+type IngredientSection struct {
+	ID       int64
+	RecipeID int64
+	Position int64
+	Name     string
+}
+
+type Recipe struct {
+	ID          int64
+	Title       string
+	TitleSearch string
+	Language    string
+	Servings    sql.NullInt64
+	PrepMinutes sql.NullInt64
+	CookMinutes sql.NullInt64
+	Rating      sql.NullInt64
+	Notes       string
+	Cover       string
+	Author      string
+	SourceUrl   string
+	CreatedAt   int64
+	UpdatedAt   int64
+	DeletedAt   sql.NullInt64
+}
+
+type RecipeCategory struct {
+	RecipeID int64
+	Category string
+}
+
+type Step struct {
+	ID       int64
+	RecipeID int64
+	Position int64
+	Text     string
 }

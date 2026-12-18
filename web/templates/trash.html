@@ -1,0 +1,21 @@
+{{define "trash"}}{{template "head" .}}
+<main class="wrap narrow">
+  <header class="page-head"><h1>{{t "trash_title"}}</h1><a class="round" href="/" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
+  {{template "flash" .}}
+  {{if .Items}}
+  <p class="muted">{{.Hint}}</p>
+  <ul class="trash">{{range .Items}}
+    <li class="box"><span><strong>{{.Title}}</strong><small class="muted">{{.Left}}</small></span>
+      <form method="post" action="/recipes/{{.ID}}/restore"><button class="button button-small" type="submit">{{t "restore"}}</button></form></li>{{end}}
+  </ul>
+  {{else}}{{template "empty" (t "trash_empty")}}{{end}}
+  <p class="muted center">Dogear {{.Version}}</p>
+</main>
+{{template "foot" .}}{{end}}
+
+{{define "message"}}{{template "head" .}}
+<main class="wrap">
+  {{template "empty-sad" .Text}}
+  <p class="center"><a class="button" href="/">{{t "nav_recipes"}}</a></p>
+</main>
+{{template "foot" .}}{{end}}

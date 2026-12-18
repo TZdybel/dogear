@@ -1,11 +1,41 @@
-// Keep the screen on while Dogear is open (Screen Wake Lock API).
-// The browser releases the lock whenever the page is hidden, so it is
-// requested again when the page becomes visible. The switch state is
-// remembered on this device.
-(() => {
-  "use strict";
-  const box = document.getElementById("wake");
-  if (!box || !("wakeLock" in navigator)) return; // switch stays hidden
+// Dogear's own behaviour, next to htmx. The strict Content-Security-Policy
+// allows no inline scripts, so everything lives here.
+"use strict";
+
+const $ = (selector, root = document) => root.querySelector(selector);
+
+// Storage can be blocked or full; nothing here depends on it.
+const store = {
+  get(area, key) { try { return area.getItem(key); } catch { return null; } },
+  set(area, key, value) { try { area.setItem(key, value); } catch { /* ignored */ } },
+  remove(area, key) { try { area.removeItem(key); } catch { /* ignored */ } },
+};
+
+let toastTimer;
+function toast(text) {
+  const box = $("#toast");
+  if (!box) return;
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 6000);
+}
+
+// Tell the person when a request failed. The list of links refreshes
+// itself every few seconds, so it stays silent.
+document.addEventListener("htmx:error", (e) => {
+  if (!e.target.closest?.("#links")) toast(document.body.dataset.offline);
+});
+document.addEventListener("htmx:response:error", (e) => {
+  if (!e.target.closest?.("#links")) toast(document.body.dataset.error);
+});
+
+// Keep the screen on while a recipe is open (Screen Wake Lock API). The
+// browser releases the lock whenever the page is hidden, so it is requested
+// again when the page becomes visible. The choice is remembered per device.
+function setUpWakeLock() {
+  const box = $("#wake");
+  if (!box || !("wakeLock" in navigator)) return; // the switch stays hidden
 
   const KEY = "dogear.keepScreenOn";
   let lock = null;
@@ -15,6 +45,7 @@
     try {
       lock = await navigator.wakeLock.request("screen");
       lock.addEventListener("release", () => { lock = null; });
+      if (!box.checked) release();
     } catch (err) {
       console.warn("Dogear: could not keep the screen on", err);
       box.checked = false;
@@ -22,22 +53,397 @@
   }
 
   async function release() {
-    if (!lock) return;
-    const l = lock;
+    const held = lock;
     lock = null;
-    await l.release();
+    await held?.release();
   }
 
-  box.closest("label").hidden = false;
+  $("#wake-row").hidden = false;
   box.addEventListener("change", () => {
-    localStorage.setItem(KEY, box.checked ? "1" : "0");
+    store.set(localStorage, KEY, box.checked ? "1" : "0");
     if (box.checked) acquire(); else release();
   });
-  document.addEventListener("visibilitychange", () => {
-    if (box.checked) acquire();
-  });
-  if (localStorage.getItem(KEY) === "1") {
+  document.addEventListener("visibilitychange", () => { if (box.checked) acquire(); });
+  if (store.get(localStorage, KEY) === "1") {
     box.checked = true;
     acquire();
   }
-})();
+}
+
+// The theme follows the phone until someone picks the other one. The choice
+// is a cookie, so the server sends the right colours from the start.
+// Picking what the phone uses anyway goes back to following it.
+function setUpTheme() {
+  $("[data-theme-toggle]")?.addEventListener("click", () => {
+    const root = document.documentElement;
+    const system = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    const next = (root.dataset.theme || system) === "dark" ? "light" : "dark";
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    if (next === system) {
+      delete root.dataset.theme;
+      document.cookie = "theme=; Path=/; Max-Age=0; SameSite=Lax" + secure;
+    } else {
+      root.dataset.theme = next;
+      document.cookie = "theme=" + next + "; Path=/; Max-Age=34560000; SameSite=Lax" + secure;
+    }
+    for (const meta of document.querySelectorAll("meta[name=theme-color]")) {
+      meta.removeAttribute("media");
+      meta.content = next === "dark" ? "#233012" : "#e6efce";
+    }
+  });
+}
+
+// The back arrow returns to the same search and, when the cookbook was the
+// previous page, to the same scroll position. The browser hides earlier
+// addresses because of our strict referrer policy, so this tab remembers.
+function setUpBackLink() {
+  const HOME = "dogear.home";
+  const LAST = "dogear.lastPage";
+  const previous = store.get(sessionStorage, LAST);
+  window.addEventListener("pagehide", () => {
+    store.set(sessionStorage, LAST, location.pathname);
+    if (location.pathname === "/") store.set(sessionStorage, HOME, "/" + location.search);
+  });
+  const link = $("[data-back]");
+  if (!link) return;
+  link.href = store.get(sessionStorage, HOME) || "/";
+  link.addEventListener("click", (e) => {
+    if (previous !== "/") return;
+    e.preventDefault();
+    history.back();
+  });
+}
+
+const PENDING = "dogear.pendingSave"; // a form was sent, result unknown
+const SAVED = "dogear.saved"; // the last form that was saved
+
+// Only the page that says "saved" proves that the form arrived: then the
+// copy kept on this device is no longer needed. After a failure it stays.
+function finishSave() {
+  const key = store.get(sessionStorage, PENDING);
+  store.remove(sessionStorage, PENDING);
+  if (!key || !new URL(location.href).searchParams.has("saved")) return;
+  store.remove(localStorage, key);
+  store.set(sessionStorage, SAVED, key);
+}
+
+function setUpForm() {
+  const form = $("#edit");
+  if (!form) return;
+  const ingredients = $("#ingredient-rows");
+  const steps = $("#step-rows");
+  const key = "dogear.draft." + form.dataset.draft;
+
+  // Going back to a form that was already saved would show old text and
+  // could save the recipe twice. Leave it instead.
+  window.addEventListener("pageshow", (e) => {
+    const back = e.persisted || performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+    if (!back) store.remove(sessionStorage, SAVED); // a new visit, not the saved one
+    else if (store.get(sessionStorage, SAVED) === key) location.replace($("[data-discard]").href);
+  });
+
+  // ---- Lines ----
+
+  function newRow(kind, text = "", id = "") {
+    const row = $("#new-" + kind).content.firstElementChild.cloneNode(true);
+    $("textarea", row).value = text;
+    const idField = $("[name=row_id]", row);
+    if (idField) idField.value = id;
+    return row;
+  }
+
+  function focusEnd(row) {
+    const area = $("textarea", row);
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+  }
+
+  form.addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    const row = button.closest(".row");
+    if (button.dataset.add) {
+      const added = newRow(button.dataset.add);
+      (button.dataset.add === "step" ? steps : ingredients).append(added);
+      focusEnd(added);
+    } else if (button.dataset.move === "up") {
+      row.previousElementSibling?.before(row);
+    } else if (button.dataset.move === "down") {
+      row.nextElementSibling?.after(row);
+    } else if ("remove" in button.dataset) {
+      row.remove();
+    } else if ("coverRemove" in button.dataset) {
+      showCover("");
+    } else {
+      return;
+    }
+    keepDraft();
+  });
+
+  // Enter starts the next line. "beforeinput" also works with phone
+  // keyboards that don't report which key was pressed.
+  form.addEventListener("beforeinput", (e) => {
+    const row = e.target.closest(".row");
+    if (!row) return;
+    if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph") {
+      e.preventDefault();
+      const area = e.target;
+      const rest = area.value.slice(area.selectionEnd);
+      area.value = area.value.slice(0, area.selectionStart);
+      const next = row.dataset.kind === "section" ? "ingredient" : row.dataset.kind;
+      const below = row.nextElementSibling;
+      if (!rest && below?.dataset.kind === next && !$("textarea", below).value) {
+        focusEnd(below);
+        keepDraft();
+        return;
+      }
+      const added = newRow(next, rest.trimStart());
+      row.after(added);
+      focusEnd(added);
+      $("textarea", added).setSelectionRange(0, 0);
+      keepDraft();
+    } else if (e.inputType === "deleteContentBackward" && e.target.value === "" && row.previousElementSibling) {
+      e.preventDefault();
+      focusEnd(row.previousElementSibling);
+      row.remove();
+      keepDraft();
+    }
+  });
+
+  // A pasted list becomes one line per item, without its bullets.
+  form.addEventListener("paste", (e) => {
+    const row = e.target.closest(".row");
+    if (!row) return;
+    const kind = row.dataset.kind;
+    const bullet = kind === "step" ? /^\s*(?:[-–—•*·▪]|\d{1,2}[.)])\s+/ : /^\s*[-–—•*·▪]\s*/;
+    const lines = e.clipboardData.getData("text").split(/\r?\n/)
+      .map((line) => line.replace(bullet, "").trim()).filter(Boolean);
+    if (lines.length < 2) return; // ordinary paste
+    e.preventDefault();
+    e.target.setRangeText(lines[0], e.target.selectionStart, e.target.selectionEnd, "end");
+    let last = row;
+    for (const line of lines.slice(1)) {
+      const added = newRow(kind === "section" ? "ingredient" : kind, line);
+      last.after(added);
+      last = added;
+    }
+    focusEnd(last);
+    keepDraft();
+  });
+
+  // ---- Unsaved text ----
+  // Android may close the app while the camera is open. What was typed is
+  // kept on this device until the recipe is saved or the form is closed.
+
+  const snapshot = () => JSON.stringify([...new FormData(form)].filter(([, v]) => typeof v === "string"));
+  const initial = snapshot();
+  let draftTimer;
+
+  function keepDraftNow() {
+    clearTimeout(draftTimer);
+    const now = snapshot();
+    if (now === initial) store.remove(localStorage, key);
+    else store.set(localStorage, key, JSON.stringify({ version: form.dataset.version, fields: now }));
+  }
+  function keepDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(keepDraftNow, 300);
+  }
+
+  function restoreDraft() {
+    let fields;
+    try {
+      const draft = JSON.parse(store.get(localStorage, key));
+      if (!draft || draft.version !== form.dataset.version || draft.fields === initial) return;
+      fields = JSON.parse(draft.fields);
+    } catch { return; }
+    ingredients.replaceChildren();
+    steps.replaceChildren();
+    for (const box of form.querySelectorAll("[name=category]")) box.checked = false;
+    let kind = "", id = "";
+    for (const [name, value] of fields) {
+      if (name === "row_kind") kind = value;
+      else if (name === "row_id") id = value;
+      else if (name === "row_text") ingredients.append(newRow(kind === "section" ? "section" : "ingredient", value, id));
+      else if (name === "step") steps.append(newRow("step", value));
+      else if (name === "category") {
+        for (const box of form.querySelectorAll("[name=category]")) if (box.value === value) box.checked = true;
+      } else if (name === "cover") showCover(value);
+      else if (form.elements[name] instanceof HTMLInputElement) form.elements[name].value = value;
+    }
+    $("#draft-restored").hidden = false;
+  }
+
+  function dropDraft() {
+    clearTimeout(draftTimer);
+    form.removeEventListener("input", keepDraft);
+    document.removeEventListener("visibilitychange", keepDraftNow);
+    store.remove(localStorage, key);
+  }
+
+  form.addEventListener("input", keepDraft);
+  document.addEventListener("visibilitychange", keepDraftNow);
+  $("[data-draft-discard]").addEventListener("click", () => { dropDraft(); location.reload(); });
+  $("[data-discard]").addEventListener("click", dropDraft);
+  form.addEventListener("submit", () => {
+    keepDraftNow();
+    store.set(sessionStorage, PENDING, key);
+  });
+
+  // ---- Picture ----
+
+  const sources = $("#cover-sources");
+  const label = $("#cover-button span");
+  const labelText = label.textContent;
+  const plate = $("#placer");
+  const photo = $("img", plate);
+  const zoom = $("#placer-zoom");
+
+  // Where the photo sits: the middle of the visible square as a part of
+  // the photo's width and height, and how far it is enlarged.
+  let place = { x: 0.5, y: 0.5, zoom: 1 };
+
+  // A name is "<id>.jpg", or "<id>-<x>-<y>-<size>.jpg" once it was placed.
+  function showCover(name) {
+    const [, id, x, y, size] = name.match(/^([0-9a-f]{32})(?:-(\d+)-(\d+)-(\d+))?\.jpg$/) ?? [];
+    form.elements.cover.value = id ? name : "";
+    $("#cover-preview").hidden = !id;
+    if (!id) { photo.removeAttribute("src"); return; }
+    place = size ? { x: x / 1000, y: y / 1000, zoom: 1000 / size } : { x: 0.5, y: 0.5, zoom: 1 };
+    zoom.value = place.zoom;
+    photo.src = "/pictures/" + id + ".jpg";
+    drawPlace();
+  }
+
+  // Draws the photo in the plate and keeps the plate filled.
+  function drawPlace() {
+    const { naturalWidth: w, naturalHeight: h } = photo;
+    const window = plate.clientWidth;
+    if (!w || !window) return;
+    const side = Math.min(w, h) / place.zoom; // visible square, in photo pixels
+    place.x = Math.min(Math.max(place.x, side / 2 / w), 1 - side / 2 / w);
+    place.y = Math.min(Math.max(place.y, side / 2 / h), 1 - side / 2 / h);
+    const scale = window / side;
+    photo.style.width = w * scale + "px";
+    photo.style.translate = `${window / 2 - place.x * w * scale}px ${window / 2 - place.y * h * scale}px`;
+  }
+
+  function changePlace(dx, dy, newZoom = place.zoom) {
+    const { naturalWidth: w, naturalHeight: h } = photo;
+    if (!w) return;
+    const scale = plate.clientWidth / (Math.min(w, h) / place.zoom);
+    place.x -= dx / (w * scale);
+    place.y -= dy / (h * scale);
+    place.zoom = Math.min(Math.max(newZoom, 1), 4);
+    zoom.value = place.zoom;
+    drawPlace();
+    const id = form.elements.cover.value.slice(0, 32);
+    form.elements.cover.value = `${id}-${[place.x, place.y, 1 / place.zoom].map((n) => Math.round(n * 1000)).join("-")}.jpg`;
+    keepDraft();
+  }
+
+  photo.addEventListener("load", drawPlace);
+  window.addEventListener("resize", drawPlace);
+  zoom.addEventListener("input", (e) => {
+    e.stopPropagation();
+    changePlace(0, 0, Number(zoom.value));
+  });
+
+  // One finger moves the photo, two fingers also zoom.
+  const fingers = new Map();
+  const middle = () => {
+    const all = [...fingers.values()];
+    const x = all.reduce((sum, f) => sum + f.x, 0) / all.length;
+    const y = all.reduce((sum, f) => sum + f.y, 0) / all.length;
+    return { x, y, spread: all.length > 1 ? Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) : 0 };
+  };
+  plate.addEventListener("pointerdown", (e) => {
+    if (fingers.size < 2) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    plate.setPointerCapture(e.pointerId);
+  });
+  plate.addEventListener("pointermove", (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    const before = middle();
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const now = middle();
+    changePlace(now.x - before.x, now.y - before.y, before.spread ? place.zoom * now.spread / before.spread : place.zoom);
+  });
+  for (const type of ["pointerup", "pointercancel"]) plate.addEventListener(type, (e) => fingers.delete(e.pointerId));
+  plate.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    changePlace(...step);
+  });
+  if (form.elements.cover.value) showCover(form.elements.cover.value);
+
+  // Shrinking on the phone makes sending quick. The browser applies the
+  // photo's rotation here. If it can't read the file, the server gets the
+  // original and decides.
+  async function shrink(original) {
+    const LONGEST = 1600;
+    try {
+      const picture = await createImageBitmap(original);
+      const scale = Math.min(1, LONGEST / Math.max(picture.width, picture.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(picture.width * scale);
+      canvas.height = Math.round(picture.height * scale);
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#fff"; // behind transparent pictures
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingQuality = "high";
+      context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      picture.close();
+      return await new Promise((done) => canvas.toBlob((blob) => done(blob ?? original), "image/jpeg", 0.88));
+    } catch {
+      return original;
+    }
+  }
+
+  sources.addEventListener("change", async (e) => {
+    const chosen = e.target.files[0];
+    e.target.value = "";
+    sources.hidePopover();
+    if (!chosen) return;
+    const save = $(".actions button[type=submit]");
+    label.textContent = sources.dataset.busy;
+    save.disabled = $("#cover-button").disabled = true;
+    try {
+      const body = new FormData();
+      body.append("picture", await shrink(chosen), "picture");
+      const response = await fetch("/pictures", { method: "POST", body });
+      const text = await response.text();
+      if (!response.ok) {
+        toast(response.status < 500 && text.length < 300 ? text : sources.dataset.failed);
+        return;
+      }
+      showCover(JSON.parse(text).name);
+      $("#cover-preview").scrollIntoView({ block: "center" });
+      keepDraft();
+    } catch {
+      toast(sources.dataset.failed);
+    } finally {
+      label.textContent = labelText;
+      save.disabled = $("#cover-button").disabled = false;
+    }
+  });
+
+  if ($(".flash-warn[role=alert]")) store.remove(sessionStorage, PENDING); // not saved, text is here
+  else restoreDraft();
+}
+
+// Messages such as "saved" come with the address. Take them out of it, so
+// that reloading or coming back doesn't repeat them.
+function tidyAddress() {
+  const url = new URL(location.href);
+  const before = url.search;
+  for (const name of ["saved", "restored", "trashed", "added", "existing", "error"]) url.searchParams.delete(name);
+  if (url.search !== before) history.replaceState(history.state, "", url);
+}
+
+if ($("[data-recipe]")) finishSave();
+tidyAddress();
+setUpTheme();
+setUpWakeLock();
+setUpBackLink();
+setUpForm();

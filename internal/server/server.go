@@ -11,12 +11,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"strconv"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/TZdybel/dogear/internal/i18n"
-	"github.com/TZdybel/dogear/internal/share"
+	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/web"
 )
@@ -24,13 +24,29 @@ import (
 // maxBody limits what a form or share may send.
 const maxBody = 64 << 10
 
-// listLimit is how many links the home page shows.
-const listLimit = 200
-
 // Store is what the server needs from the database.
 type Store interface {
 	AddImport(ctx context.Context, sourceURL string, now time.Time) (id int64, existed bool, err error)
 	ListImports(ctx context.Context, limit int) ([]store.Import, error)
+	CountOpenImports(ctx context.Context) (int, error)
+	ImportURL(ctx context.Context, id int64) (string, error)
+
+	ListCards(ctx context.Context) ([]store.Card, error)
+	GetRecipe(ctx context.Context, id int64) (*store.Recipe, error)
+	CreateRecipe(ctx context.Context, r *store.Recipe, now time.Time) (int64, error)
+	UpdateRecipe(ctx context.Context, r *store.Recipe, now time.Time) error
+	SetRating(ctx context.Context, id int64, rating *int) error
+	SetNotes(ctx context.Context, id int64, notes string) error
+	TrashRecipe(ctx context.Context, id int64, now time.Time) error
+	RestoreRecipe(ctx context.Context, id int64) error
+	ListTrash(ctx context.Context) ([]store.Trashed, error)
+}
+
+// Pictures is what the server needs from the pictures folder.
+type Pictures interface {
+	http.Handler // serves the picture named by the path value "name"
+	Save(data []byte) (name string, err error)
+	Prepare(name string) error // fails if the picture can't be used
 }
 
 // Options configures the server.
@@ -38,6 +54,7 @@ type Options struct {
 	Domain     string
 	HTTPS      bool // built-in HTTPS is on: send HSTS
 	Store      Store
+	Pictures   Pictures
 	Translator *i18n.Translator
 	Location   *time.Location
 	Logger     *slog.Logger
@@ -47,7 +64,8 @@ type Options struct {
 
 type server struct {
 	Options
-	tmpl *template.Template
+	tmpl        *template.Template
+	ingredients map[string]*ingredient.Language // by language code
 }
 
 // New returns the app's root handler with all protections applied.
@@ -58,11 +76,17 @@ func New(opts Options) (http.Handler, error) {
 	if opts.Location == nil {
 		opts.Location = time.UTC
 	}
-	s := &server{Options: opts}
+	s := &server{Options: opts, ingredients: map[string]*ingredient.Language{}}
+	// Recipes may be written in another language than the interface.
+	for _, lang := range i18n.Supported {
+		tr, err := i18n.New(lang)
+		if err != nil {
+			return nil, err
+		}
+		s.ingredients[lang] = ingredient.New(tr)
+	}
 
-	tmpl, err := template.New("").Funcs(template.FuncMap{
-		"t": opts.Translator.T,
-	}).ParseFS(web.Templates, "templates/*.html")
+	tmpl, err := parseTemplates(opts.Translator, opts.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -74,12 +98,25 @@ func New(opts Options) (http.Handler, error) {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", s.handleIndex)
-	mux.HandleFunc("GET /links", s.handleLinks)
+	mux.HandleFunc("GET /{$}", s.handleHome)
+	mux.HandleFunc("GET /review", s.handleReview)
 	mux.HandleFunc("POST /links", s.handlePaste)
+	mux.HandleFunc("GET /recipes/new", s.handleNew)
+	mux.HandleFunc("POST /recipes", s.handleCreate)
+	mux.HandleFunc("GET /recipes/{id}", s.handleRecipe)
+	mux.HandleFunc("POST /recipes/{id}", s.handleUpdate)
+	mux.HandleFunc("GET /recipes/{id}/edit", s.handleEdit)
+	mux.HandleFunc("POST /recipes/{id}/rating", s.handleRating)
+	mux.HandleFunc("POST /recipes/{id}/notes", s.handleNotes)
+	mux.HandleFunc("POST /recipes/{id}/trash", s.handleTrash)
+	mux.HandleFunc("POST /recipes/{id}/restore", s.handleRestore)
+	mux.HandleFunc("GET /trash", s.handleTrashList)
+	mux.HandleFunc("POST /pictures", s.handleUpload)
+	mux.Handle("GET /pictures/{name}", opts.Pictures)
 	mux.HandleFunc("POST /share", s.handleShare)
 	mux.HandleFunc("GET /manifest.webmanifest", s.handleManifest)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(http.FileServerFS(static))))
+	mux.HandleFunc("GET /", s.handleUnknown)
 
 	cop := http.NewCrossOriginProtection()
 	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -94,6 +131,15 @@ func New(opts Options) (http.Handler, error) {
 	h = s.securityHeaders(h)
 	h = s.hostCheck(h)
 	return h, nil
+}
+
+// parseTemplates loads all templates. "t" translates, "asset" gives the
+// address of a static file, which changes with every version.
+func parseTemplates(tr *i18n.Translator, version string) (*template.Template, error) {
+	return template.New("").Funcs(template.FuncMap{
+		"t":     tr.T,
+		"asset": func(name string) string { return "/static/" + name + "?v=" + url.QueryEscape(version) },
+	}).ParseFS(web.Templates, "templates/*.html")
 }
 
 // hostCheck rejects requests for any host name but the configured one.
@@ -120,7 +166,10 @@ func (s *server) securityHeaders(next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
+		// Other websites learn nothing. Not "no-referrer": without HTTPS
+		// browsers would then hide the origin of our own forms as well, and
+		// the cross-origin check would block them.
+		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		if s.HTTPS {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
@@ -137,93 +186,32 @@ func cacheStatic(next http.Handler) http.Handler {
 	})
 }
 
-type flash struct {
-	Kind string // "ok" or "warn"
-	Text string
-}
-
-type linkView struct {
-	ID             int64
-	SourceURL      string
-	CreatedAtISO   string
-	CreatedAtLocal string
-}
-
-type pageData struct {
-	Lang      string
-	Version   string
-	Flash     *flash
-	Highlight int64
-	Links     []linkView
-}
-
-func (s *server) pageData(r *http.Request) (pageData, error) {
-	d := pageData{Lang: s.Translator.Lang(), Version: s.Version}
-	q := r.URL.Query()
-	switch {
-	case q.Has("added"):
-		d.Flash = &flash{"ok", s.Translator.T("flash_added")}
-		d.Highlight, _ = strconv.ParseInt(q.Get("added"), 10, 64)
-	case q.Has("existing"):
-		d.Flash = &flash{"warn", s.Translator.T("flash_existing")}
-		d.Highlight, _ = strconv.ParseInt(q.Get("existing"), 10, 64)
-	case q.Get("error") == "no-link":
-		d.Flash = &flash{"warn", s.Translator.T("flash_no_link")}
-	case q.Has("highlight"):
-		d.Highlight, _ = strconv.ParseInt(q.Get("highlight"), 10, 64)
+// page fills in what every page needs. An error counting links is not worth
+// failing the page for.
+func (s *server) page(r *http.Request, tab, title string) page {
+	p := page{Lang: s.Translator.Lang(), Version: s.Version, Tab: tab, PageTitle: title}
+	if c, err := r.Cookie("theme"); err == nil && (c.Value == "light" || c.Value == "dark") {
+		p.Theme = c.Value
 	}
-	rows, err := s.Store.ListImports(r.Context(), listLimit)
+	n, err := s.Store.CountOpenImports(r.Context())
 	if err != nil {
-		return d, err
+		s.Logger.Error("counting links", "err", err)
 	}
-	for _, row := range rows {
-		d.Links = append(d.Links, linkView{
-			ID:             row.ID,
-			SourceURL:      row.SourceURL,
-			CreatedAtISO:   row.CreatedAt.Format(time.RFC3339),
-			CreatedAtLocal: row.CreatedAt.In(s.Location).Format("2006-01-02 15:04"),
-		})
-	}
-	return d, nil
+	p.ReviewCount = n
+	return p
 }
 
-func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, "index")
-}
+// fromHTMX reports whether htmx asks for a part of a page.
+func fromHTMX(r *http.Request) bool { return r.Header.Get("HX-Request") != "" }
 
-func (s *server) handleLinks(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, "links")
-}
-
-func (s *server) render(w http.ResponseWriter, r *http.Request, name string) {
-	d, err := s.pageData(r)
-	if err != nil {
-		s.fail(w, "loading links", err)
-		return
-	}
+// render writes one template as the response.
+func (s *server) render(w http.ResponseWriter, status int, name string, data any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	if err := s.tmpl.ExecuteTemplate(w, name, d); err != nil {
+	w.WriteHeader(status)
+	if err := s.tmpl.ExecuteTemplate(w, name, data); err != nil {
 		s.Logger.Error("rendering page", "template", name, "err", err)
 	}
-}
-
-// handlePaste saves a link typed or pasted into the form.
-func (s *server) handlePaste(w http.ResponseWriter, r *http.Request) {
-	if !s.parseForm(w, r) {
-		return
-	}
-	s.save(w, r, "paste", r.PostForm.Get("link"))
-}
-
-// handleShare is the Web Share Target: Android posts what another app
-// shared. The link is usually inside "text"; "url" is empty on Android.
-func (s *server) handleShare(w http.ResponseWriter, r *http.Request) {
-	if !s.parseForm(w, r) {
-		return
-	}
-	f := r.PostForm
-	s.save(w, r, "share", f.Get("url"), f.Get("text"), f.Get("title"))
 }
 
 func (s *server) parseForm(w http.ResponseWriter, r *http.Request) bool {
@@ -240,24 +228,11 @@ func (s *server) parseForm(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (s *server) save(w http.ResponseWriter, r *http.Request, source string, fields ...string) {
-	link, ok := share.ExtractURL(fields...)
-	if !ok {
-		s.Logger.Info("no link found", "source", source)
-		http.Redirect(w, r, "/?error=no-link", http.StatusSeeOther)
-		return
-	}
-	id, existed, err := s.Store.AddImport(r.Context(), link, s.Now())
-	if err != nil {
-		s.fail(w, "saving link", err)
-		return
-	}
-	s.Logger.Info("link saved", "source", source, "id", id, "existed", existed)
-	param := "added"
-	if existed {
-		param = "existing"
-	}
-	http.Redirect(w, r, "/?"+param+"="+strconv.FormatInt(id, 10), http.StatusSeeOther)
+// handleUnknown answers for addresses that do not exist.
+func (s *server) handleUnknown(w http.ResponseWriter, r *http.Request) { s.notFound(w, r) }
+
+func (s *server) notFound(w http.ResponseWriter, r *http.Request) {
+	s.render(w, http.StatusNotFound, "message", messagePage{page: s.page(r, "", ""), Text: s.Translator.T("error_not_found")})
 }
 
 func (s *server) fail(w http.ResponseWriter, what string, err error) {
@@ -307,13 +282,13 @@ func (s *server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 		StartURL:        "/",
 		Scope:           "/",
 		Display:         "standalone",
-		BackgroundColor: "#f4ead5",
-		ThemeColor:      "#f4ead5",
+		BackgroundColor: "#e6efce",
+		ThemeColor:      "#e6efce",
 		Icons: []manifestIcon{
-			icon("icon", "192", "any"),
-			icon("icon", "512", "any"),
-			icon("maskable", "192", "maskable"),
-			icon("maskable", "512", "maskable"),
+			icon("corgi", "192", "any"),
+			icon("corgi", "512", "any"),
+			icon("corgi-maskable", "192", "maskable"),
+			icon("corgi-maskable", "512", "maskable"),
 		},
 		ShareTarget: shareTarget{
 			Action:  "/share",

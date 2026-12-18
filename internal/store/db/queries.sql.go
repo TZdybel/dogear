@@ -7,7 +7,101 @@ package db
 
 import (
 	"context"
+	"database/sql"
 )
+
+const addCategory = `-- name: AddCategory :exec
+INSERT INTO recipe_categories (recipe_id, category) VALUES (?, ?)
+`
+
+type AddCategoryParams struct {
+	RecipeID int64
+	Category string
+}
+
+func (q *Queries) AddCategory(ctx context.Context, arg AddCategoryParams) error {
+	_, err := q.db.ExecContext(ctx, addCategory, arg.RecipeID, arg.Category)
+	return err
+}
+
+const addIngredient = `-- name: AddIngredient :exec
+INSERT INTO ingredients (section_id, position, amount, amount_max, unit, name,
+                         name_after_amount, remark, original_text)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type AddIngredientParams struct {
+	SectionID       int64
+	Position        int64
+	Amount          sql.NullFloat64
+	AmountMax       sql.NullFloat64
+	Unit            string
+	Name            string
+	NameAfterAmount string
+	Remark          string
+	OriginalText    string
+}
+
+func (q *Queries) AddIngredient(ctx context.Context, arg AddIngredientParams) error {
+	_, err := q.db.ExecContext(ctx, addIngredient,
+		arg.SectionID,
+		arg.Position,
+		arg.Amount,
+		arg.AmountMax,
+		arg.Unit,
+		arg.Name,
+		arg.NameAfterAmount,
+		arg.Remark,
+		arg.OriginalText,
+	)
+	return err
+}
+
+const addSection = `-- name: AddSection :one
+INSERT INTO ingredient_sections (recipe_id, position, name) VALUES (?, ?, ?) RETURNING id
+`
+
+type AddSectionParams struct {
+	RecipeID int64
+	Position int64
+	Name     string
+}
+
+func (q *Queries) AddSection(ctx context.Context, arg AddSectionParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, addSection, arg.RecipeID, arg.Position, arg.Name)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const addStep = `-- name: AddStep :exec
+INSERT INTO steps (recipe_id, position, text) VALUES (?, ?, ?)
+`
+
+type AddStepParams struct {
+	RecipeID int64
+	Position int64
+	Text     string
+}
+
+func (q *Queries) AddStep(ctx context.Context, arg AddStepParams) error {
+	_, err := q.db.ExecContext(ctx, addStep, arg.RecipeID, arg.Position, arg.Text)
+	return err
+}
+
+const countOpenImports = `-- name: CountOpenImports :one
+SELECT COUNT(*)
+FROM imports i
+WHERE NOT EXISTS (SELECT 1 FROM recipes r
+                  WHERE r.source_url = i.source_url AND r.deleted_at IS NULL)
+`
+
+func (q *Queries) CountOpenImports(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOpenImports)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const createImport = `-- name: CreateImport :one
 INSERT INTO imports (source_url, created_at)
@@ -28,6 +122,92 @@ func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) (int
 	return id, err
 }
 
+const createRecipe = `-- name: CreateRecipe :one
+INSERT INTO recipes (title, title_search, language, servings, prep_minutes, cook_minutes,
+                     cover, author, source_url, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id
+`
+
+type CreateRecipeParams struct {
+	Title       string
+	TitleSearch string
+	Language    string
+	Servings    sql.NullInt64
+	PrepMinutes sql.NullInt64
+	CookMinutes sql.NullInt64
+	Cover       string
+	Author      string
+	SourceUrl   string
+	CreatedAt   int64
+	UpdatedAt   int64
+}
+
+func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createRecipe,
+		arg.Title,
+		arg.TitleSearch,
+		arg.Language,
+		arg.Servings,
+		arg.PrepMinutes,
+		arg.CookMinutes,
+		arg.Cover,
+		arg.Author,
+		arg.SourceUrl,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteCategories = `-- name: DeleteCategories :exec
+DELETE FROM recipe_categories WHERE recipe_id = ?
+`
+
+func (q *Queries) DeleteCategories(ctx context.Context, recipeID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteCategories, recipeID)
+	return err
+}
+
+const deleteSections = `-- name: DeleteSections :exec
+DELETE FROM ingredient_sections WHERE recipe_id = ?
+`
+
+// Their ingredients go with them.
+func (q *Queries) DeleteSections(ctx context.Context, recipeID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteSections, recipeID)
+	return err
+}
+
+const deleteSteps = `-- name: DeleteSteps :exec
+DELETE FROM steps WHERE recipe_id = ?
+`
+
+func (q *Queries) DeleteSteps(ctx context.Context, recipeID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteSteps, recipeID)
+	return err
+}
+
+const getImport = `-- name: GetImport :one
+SELECT id, source_url, status, created_at
+FROM imports
+WHERE id = ?
+`
+
+func (q *Queries) GetImport(ctx context.Context, id int64) (Import, error) {
+	row := q.db.QueryRowContext(ctx, getImport, id)
+	var i Import
+	err := row.Scan(
+		&i.ID,
+		&i.SourceUrl,
+		&i.Status,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getImportByURL = `-- name: GetImportByURL :one
 SELECT id, source_url, status, created_at
 FROM imports
@@ -46,27 +226,70 @@ func (q *Queries) GetImportByURL(ctx context.Context, sourceUrl string) (Import,
 	return i, err
 }
 
-const listImports = `-- name: ListImports :many
-SELECT id, source_url, status, created_at
-FROM imports
-ORDER BY id DESC
-LIMIT ?
+const getRecipe = `-- name: GetRecipe :one
+SELECT id, title, title_search, language, servings, prep_minutes, cook_minutes, rating,
+       notes, cover, author, source_url, created_at, updated_at, deleted_at
+FROM recipes
+WHERE id = ?
 `
 
-func (q *Queries) ListImports(ctx context.Context, limit int64) ([]Import, error) {
-	rows, err := q.db.QueryContext(ctx, listImports, limit)
+func (q *Queries) GetRecipe(ctx context.Context, id int64) (Recipe, error) {
+	row := q.db.QueryRowContext(ctx, getRecipe, id)
+	var i Recipe
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.TitleSearch,
+		&i.Language,
+		&i.Servings,
+		&i.PrepMinutes,
+		&i.CookMinutes,
+		&i.Rating,
+		&i.Notes,
+		&i.Cover,
+		&i.Author,
+		&i.SourceUrl,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const listCards = `-- name: ListCards :many
+SELECT r.id, r.title, r.title_search, r.rating, r.cover,
+       CAST(COALESCE((SELECT GROUP_CONCAT(c.category) FROM recipe_categories c
+                      WHERE c.recipe_id = r.id), '') AS TEXT) AS categories
+FROM recipes r
+WHERE r.deleted_at IS NULL
+ORDER BY r.created_at DESC, r.id DESC
+`
+
+type ListCardsRow struct {
+	ID          int64
+	Title       string
+	TitleSearch string
+	Rating      sql.NullInt64
+	Cover       string
+	Categories  string
+}
+
+func (q *Queries) ListCards(ctx context.Context) ([]ListCardsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCards)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Import
+	var items []ListCardsRow
 	for rows.Next() {
-		var i Import
+		var i ListCardsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.SourceUrl,
-			&i.Status,
-			&i.CreatedAt,
+			&i.Title,
+			&i.TitleSearch,
+			&i.Rating,
+			&i.Cover,
+			&i.Categories,
 		); err != nil {
 			return nil, err
 		}
@@ -79,4 +302,368 @@ func (q *Queries) ListImports(ctx context.Context, limit int64) ([]Import, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const listCategories = `-- name: ListCategories :many
+SELECT category FROM recipe_categories WHERE recipe_id = ?
+`
+
+func (q *Queries) ListCategories(ctx context.Context, recipeID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listCategories, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var category string
+		if err := rows.Scan(&category); err != nil {
+			return nil, err
+		}
+		items = append(items, category)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCovers = `-- name: ListCovers :many
+SELECT cover FROM recipes WHERE cover <> ''
+`
+
+// Includes recipes in the trash: they can still be restored.
+func (q *Queries) ListCovers(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listCovers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var cover string
+		if err := rows.Scan(&cover); err != nil {
+			return nil, err
+		}
+		items = append(items, cover)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listImports = `-- name: ListImports :many
+SELECT i.id, i.source_url, i.status, i.created_at,
+       CAST(COALESCE((SELECT MAX(r.id) FROM recipes r
+                      WHERE r.source_url = i.source_url AND r.deleted_at IS NULL), 0) AS INTEGER) AS recipe_id
+FROM imports i
+ORDER BY i.id DESC
+LIMIT ?
+`
+
+type ListImportsRow struct {
+	ID        int64
+	SourceUrl string
+	Status    string
+	CreatedAt int64
+	RecipeID  int64
+}
+
+// With the newest recipe written from each link, or 0.
+func (q *Queries) ListImports(ctx context.Context, limit int64) ([]ListImportsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listImports, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListImportsRow
+	for rows.Next() {
+		var i ListImportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceUrl,
+			&i.Status,
+			&i.CreatedAt,
+			&i.RecipeID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIngredients = `-- name: ListIngredients :many
+SELECT i.id, i.section_id, i.position, i.amount, i.amount_max, i.unit, i.name,
+       i.name_after_amount, i.remark, i.original_text
+FROM ingredients i
+JOIN ingredient_sections s ON s.id = i.section_id
+WHERE s.recipe_id = ?
+ORDER BY s.position, i.position
+`
+
+func (q *Queries) ListIngredients(ctx context.Context, recipeID int64) ([]Ingredient, error) {
+	rows, err := q.db.QueryContext(ctx, listIngredients, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Ingredient
+	for rows.Next() {
+		var i Ingredient
+		if err := rows.Scan(
+			&i.ID,
+			&i.SectionID,
+			&i.Position,
+			&i.Amount,
+			&i.AmountMax,
+			&i.Unit,
+			&i.Name,
+			&i.NameAfterAmount,
+			&i.Remark,
+			&i.OriginalText,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSections = `-- name: ListSections :many
+SELECT id, recipe_id, position, name
+FROM ingredient_sections
+WHERE recipe_id = ?
+ORDER BY position
+`
+
+func (q *Queries) ListSections(ctx context.Context, recipeID int64) ([]IngredientSection, error) {
+	rows, err := q.db.QueryContext(ctx, listSections, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IngredientSection
+	for rows.Next() {
+		var i IngredientSection
+		if err := rows.Scan(
+			&i.ID,
+			&i.RecipeID,
+			&i.Position,
+			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSteps = `-- name: ListSteps :many
+SELECT text FROM steps WHERE recipe_id = ? ORDER BY position
+`
+
+func (q *Queries) ListSteps(ctx context.Context, recipeID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listSteps, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var text string
+		if err := rows.Scan(&text); err != nil {
+			return nil, err
+		}
+		items = append(items, text)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTrash = `-- name: ListTrash :many
+SELECT id, title, deleted_at
+FROM recipes
+WHERE deleted_at IS NOT NULL
+ORDER BY deleted_at DESC, id DESC
+`
+
+type ListTrashRow struct {
+	ID        int64
+	Title     string
+	DeletedAt sql.NullInt64
+}
+
+func (q *Queries) ListTrash(ctx context.Context) ([]ListTrashRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTrash)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTrashRow
+	for rows.Next() {
+		var i ListTrashRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.DeletedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const purgeTrash = `-- name: PurgeTrash :execrows
+DELETE FROM recipes WHERE deleted_at < ?
+`
+
+func (q *Queries) PurgeTrash(ctx context.Context, deletedAt sql.NullInt64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, purgeTrash, deletedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const restoreRecipe = `-- name: RestoreRecipe :execrows
+UPDATE recipes SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL
+`
+
+func (q *Queries) RestoreRecipe(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, restoreRecipe, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setNotes = `-- name: SetNotes :execrows
+UPDATE recipes SET notes = ? WHERE id = ? AND deleted_at IS NULL
+`
+
+type SetNotesParams struct {
+	Notes string
+	ID    int64
+}
+
+func (q *Queries) SetNotes(ctx context.Context, arg SetNotesParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setNotes, arg.Notes, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setRating = `-- name: SetRating :execrows
+UPDATE recipes SET rating = ? WHERE id = ? AND deleted_at IS NULL
+`
+
+type SetRatingParams struct {
+	Rating sql.NullInt64
+	ID     int64
+}
+
+func (q *Queries) SetRating(ctx context.Context, arg SetRatingParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setRating, arg.Rating, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const trashRecipe = `-- name: TrashRecipe :execrows
+UPDATE recipes SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL
+`
+
+type TrashRecipeParams struct {
+	DeletedAt sql.NullInt64
+	ID        int64
+}
+
+func (q *Queries) TrashRecipe(ctx context.Context, arg TrashRecipeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, trashRecipe, arg.DeletedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateRecipe = `-- name: UpdateRecipe :execrows
+UPDATE recipes
+SET title = ?1, title_search = ?2, language = ?3, servings = ?4,
+    prep_minutes = ?5, cook_minutes = ?6,
+    cover = ?7, author = ?8, source_url = ?9,
+    updated_at = ?10
+WHERE id = ?11 AND deleted_at IS NULL AND updated_at = ?12
+`
+
+type UpdateRecipeParams struct {
+	Title       string
+	TitleSearch string
+	Language    string
+	Servings    sql.NullInt64
+	PrepMinutes sql.NullInt64
+	CookMinutes sql.NullInt64
+	Cover       string
+	Author      string
+	SourceUrl   string
+	UpdatedAt   int64
+	ID          int64
+	Revision    int64
+}
+
+// Changes nothing if someone else saved the recipe in the meantime.
+func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateRecipe,
+		arg.Title,
+		arg.TitleSearch,
+		arg.Language,
+		arg.Servings,
+		arg.PrepMinutes,
+		arg.CookMinutes,
+		arg.Cover,
+		arg.Author,
+		arg.SourceUrl,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.Revision,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

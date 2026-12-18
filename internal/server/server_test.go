@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/TZdybel/dogear/internal/i18n"
+	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -26,6 +27,11 @@ func newTestServer(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
+	return newTestServerWith(t, st)
+}
+
+func newTestServerWith(t *testing.T, st *store.Store) http.Handler {
+	t.Helper()
 	tr, err := i18n.New("en")
 	if err != nil {
 		t.Fatal(err)
@@ -34,10 +40,16 @@ func newTestServer(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
+	pics, err := picture.Open(filepath.Join(t.TempDir(), "pictures"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pics.Close() })
 	h, err := New(Options{
 		Domain:     domain,
 		HTTPS:      true,
 		Store:      st,
+		Pictures:   pics,
 		Translator: tr,
 		Location:   warsaw,
 		Logger:     slog.New(slog.DiscardHandler),
@@ -73,11 +85,11 @@ func TestShareSavesLinkAndRedirects(t *testing.T) {
 	form := url.Values{"title": {""}, "text": {"Look! https://vm.tiktok.com/ZNdAbC123/ #recipe"}, "url": {""}}
 
 	rec := do(h, "POST", "/share", form, map[string]string{"Sec-Fetch-Site": "none"})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/?added=1" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/review?added=1" {
 		t.Fatalf("share: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	rec = do(h, "GET", "/?added=1", nil, nil)
+	rec = do(h, "GET", "/review?added=1", nil, nil)
 	body := rec.Body.String()
 	for _, want := range []string{
 		`<li class="new">`,
@@ -91,7 +103,7 @@ func TestShareSavesLinkAndRedirects(t *testing.T) {
 	}
 
 	rec = do(h, "POST", "/share", url.Values{"text": {"https://vm.tiktok.com/ZNdAbC123/"}}, nil)
-	if rec.Header().Get("Location") != "/?existing=1" {
+	if rec.Header().Get("Location") != "/review?existing=1" {
 		t.Errorf("duplicate share: %q", rec.Header().Get("Location"))
 	}
 }
@@ -107,22 +119,22 @@ func TestAndroidShareRequest(t *testing.T) {
 		"Sec-Fetch-Mode": "navigate",
 		"Origin":         "https://" + domain + ":8443",
 	})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/?added=1" {
-		t.Fatalf("got %d %q, want 303 to /?added=1", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/review?added=1" {
+		t.Fatalf("got %d %q, want 303 to /review?added=1", rec.Code, rec.Header().Get("Location"))
 	}
 }
 
 func TestPasteAndNoLink(t *testing.T) {
 	h := newTestServer(t)
 	rec := do(h, "POST", "/links", url.Values{"link": {"https://aniagotuje.pl/przepis/carbonara"}}, map[string]string{"Sec-Fetch-Site": "same-origin"})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/?added=1" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/review?added=1" {
 		t.Fatalf("paste: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	rec = do(h, "POST", "/links", url.Values{"link": {"no link here"}}, nil)
-	if rec.Header().Get("Location") != "/?error=no-link" {
+	if rec.Header().Get("Location") != "/review?error=no-link" {
 		t.Errorf("no link: %q", rec.Header().Get("Location"))
 	}
-	rec = do(h, "GET", "/links", nil, nil)
+	rec = do(h, "GET", "/review", nil, map[string]string{"HX-Request": "true"})
 	if !strings.Contains(rec.Body.String(), "carbonara") || strings.Contains(rec.Body.String(), "<html") {
 		t.Errorf("fragment should list the link without the page shell: %s", rec.Body.String())
 	}
@@ -141,9 +153,24 @@ func TestCrossSitePostRejected(t *testing.T) {
 			}
 		})
 	}
-	rec := do(h, "GET", "/links", nil, nil)
+	rec := do(h, "GET", "/review", nil, nil)
 	if strings.Contains(rec.Body.String(), "evil.example") {
 		t.Error("a rejected request was saved")
+	}
+}
+
+// TestFormsWithoutHTTPS replays what browsers send to a plain http address:
+// no Sec-Fetch-Site, only an Origin.
+func TestFormsWithoutHTTPS(t *testing.T) {
+	h := newTestServer(t)
+	for origin, want := range map[string]int{
+		"http://" + domain: http.StatusSeeOther,
+		"null":             http.StatusForbidden,
+		"http://evil.test": http.StatusForbidden,
+	} {
+		if rec := do(h, "POST", "/recipes", url.Values{"title": {"x"}}, map[string]string{"Origin": origin}); rec.Code != want {
+			t.Errorf("origin %s: %d, want %d", origin, rec.Code, want)
+		}
 	}
 }
 
@@ -184,6 +211,9 @@ func TestSecurityHeaders(t *testing.T) {
 		if rec.Header().Get(k) == "" {
 			t.Errorf("missing %s", k)
 		}
+	}
+	if got := rec.Header().Get("Referrer-Policy"); got != "same-origin" {
+		t.Errorf("Referrer-Policy %q: our own forms need an Origin header without HTTPS", got)
 	}
 	if csp := rec.Header().Get("Content-Security-Policy"); strings.Contains(csp, "unsafe") {
 		t.Errorf("CSP must not allow unsafe sources: %s", csp)

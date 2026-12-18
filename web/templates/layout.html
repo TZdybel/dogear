@@ -1,0 +1,63 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="{{.Lang}}"{{with .Theme}} data-theme="{{.}}"{{end}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{with .PageTitle}}{{.}} · {{end}}Dogear</title>
+<meta name="description" content="{{t "app_description"}}">
+{{if eq .Theme "light"}}<meta name="theme-color" content="#e6efce">
+{{else if eq .Theme "dark"}}<meta name="theme-color" content="#233012">
+{{else}}<meta name="theme-color" content="#e6efce" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#233012" media="(prefers-color-scheme: dark)">
+{{end}}<meta name="htmx-config" content='{"noSwap":[204,304,"4xx","5xx"]}'>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/corgi-192.png">
+<link rel="apple-touch-icon" href="/static/icons/corgi-192.png">
+<link rel="preload" href="/static/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "htmx.min.js"}}" defer></script>
+<script src="{{asset "app.js"}}" defer></script>
+</head>
+<body data-error="{{t "error_generic"}}" data-offline="{{t "error_offline"}}">
+{{end}}
+
+{{define "foot"}}
+<p class="toast" id="toast" role="alert" hidden></p>
+</body>
+</html>
+{{end}}
+
+{{define "icon"}}<svg class="i" aria-hidden="true"><use href="{{asset "icons.svg"}}#{{.}}"></use></svg>{{end}}
+
+{{define "flash"}}{{with .Flash}}
+<div class="flash flash-{{.Kind}}" role="status">
+  <span>{{.Text}}</span>
+  {{if .UndoID}}<form method="post" action="/recipes/{{.UndoID}}/restore"><button class="text-button" type="submit">{{t "undo"}}</button></form>{{end}}
+</div>
+{{end}}{{end}}
+
+{{define "tabs"}}
+<nav class="tabs" aria-label="{{t "nav_label"}}">
+  <a href="/"{{if eq .Tab "home"}} aria-current="page"{{end}}>{{template "icon" "book"}}<span>{{t "nav_recipes"}}</span></a>
+  <a class="tabs-add" href="/recipes/new" aria-label="{{t "nav_add"}}">{{template "icon" "plus"}}</a>
+  <a href="/review"{{if eq .Tab "review"}} aria-current="page"{{end}}>{{template "icon" "inbox"}}<span>{{t "nav_review"}}</span>{{if .ReviewCount}}<b class="badge">{{.ReviewCount}}</b>{{end}}</a>
+</nav>
+{{end}}
+
+{{define "empty-sad"}}
+<div class="empty">
+  <img src="{{asset "corgi-sad.svg"}}" alt="" width="136" height="136">
+  <p>{{.}}</p>
+</div>
+{{end}}
+
+{{define "empty"}}
+<div class="empty">
+  <img src="{{asset "corgi.svg"}}" alt="" width="120" height="136">
+  <p>{{.}}</p>
+</div>
+{{end}}
+
+{{/* The dog-ear: every recipe has one, with its rating or a dash. */}}
+{{define "flap"}}<span class="flap">{{if .}}{{.}}{{else}}–{{end}}</span>{{end}}

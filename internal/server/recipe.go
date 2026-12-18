@@ -1,0 +1,235 @@
+package server
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/picture"
+	"github.com/TZdybel/dogear/internal/store"
+)
+
+// maxNotes limits the notes field, in characters.
+const maxNotes = 5000
+
+// recipeID reads the recipe's number from the address.
+func recipeID(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id, err == nil && id > 0
+}
+
+func recipeAddress(id int64) string { return "/recipes/" + strconv.FormatInt(id, 10) }
+
+// toRecipe sends the browser to a recipe's page. done names what happened,
+// for the message there, or is "".
+func toRecipe(w http.ResponseWriter, r *http.Request, id int64, done string) {
+	address := recipeAddress(id)
+	if done != "" {
+		address += "?" + done + "=1"
+	}
+	http.Redirect(w, r, address, http.StatusSeeOther) //nolint:gosec // always our own page: the only variable part is a number
+}
+
+// getRecipe loads the recipe named in the address, or answers the request
+// and returns nil.
+func (s *server) getRecipe(w http.ResponseWriter, r *http.Request) *store.Recipe {
+	id, ok := recipeID(r)
+	if !ok {
+		s.notFound(w, r)
+		return nil
+	}
+	recipe, err := s.Store.GetRecipe(r.Context(), id)
+	if err != nil {
+		s.failRecipe(w, r, "loading recipe", err)
+		return nil
+	}
+	return recipe
+}
+
+// lines reads and writes ingredient lines in a recipe's language.
+func (s *server) lines(lang string) *ingredient.Language {
+	if l, ok := s.ingredients[lang]; ok {
+		return l
+	}
+	return s.ingredients[s.Translator.Lang()]
+}
+
+func (s *server) failRecipe(w http.ResponseWriter, r *http.Request, what string, err error) {
+	if errors.Is(err, store.ErrNotFound) {
+		s.notFound(w, r)
+		return
+	}
+	s.fail(w, what, err)
+}
+
+func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
+	recipe := s.getRecipe(w, r)
+	if recipe == nil {
+		return
+	}
+	t := s.Translator
+	p := recipePage{
+		page:        s.page(r, "", recipe.Title),
+		ID:          recipe.ID,
+		RecipeTitle: recipe.Title,
+		Cover:       cover(recipe.Cover),
+		Categories:  s.categoryNames(recipe.Categories),
+		Tone:        tone(recipe.Categories),
+		Rating:      s.ratingView(recipe.ID, recipe.Rating),
+		Steps:       recipe.Steps,
+		Notes:       notesView{ID: recipe.ID, Text: recipe.Notes},
+		SourceURL:   recipe.SourceURL,
+	}
+	if recipe.Cover != "" {
+		x, y := picture.Middle(recipe.Cover)
+		p.CoverX, p.CoverY = fmt.Sprintf("%g%%", x), fmt.Sprintf("%g%%", y)
+	}
+	switch q := r.URL.Query(); {
+	case q.Has("saved"):
+		p.Flash = &flash{Kind: "ok", Text: t.T("flash_recipe_saved")}
+	case q.Has("restored"):
+		p.Flash = &flash{Kind: "ok", Text: t.T("flash_recipe_restored")}
+	}
+	if u, err := url.Parse(recipe.SourceURL); err == nil {
+		p.SourceHost = strings.TrimPrefix(u.Hostname(), "www.")
+	}
+	if recipe.Servings != nil {
+		p.Facts = append(p.Facts, factView{t.T("servings"), strconv.Itoa(*recipe.Servings)})
+	}
+	if recipe.PrepMinutes != nil {
+		p.Facts = append(p.Facts, factView{t.T("prep_time"), s.duration(*recipe.PrepMinutes)})
+	}
+	if recipe.CookMinutes != nil {
+		p.Facts = append(p.Facts, factView{t.T("cook_time"), s.duration(*recipe.CookMinutes)})
+	}
+	for _, sec := range recipe.Sections {
+		v := sectionView{Name: sec.Name}
+		for _, i := range sec.Ingredients {
+			v.Items = append(v.Items, ingredientView(s.lines(recipe.Language).Format(i.Parts)))
+		}
+		p.Sections = append(p.Sections, v)
+	}
+	s.render(w, http.StatusOK, "recipe", p)
+}
+
+// duration shows minutes as "45 min" or "1 h 30 min".
+func (s *server) duration(minutes int) string {
+	h, m := minutes/60, minutes%60
+	switch {
+	case h == 0:
+		return s.Translator.T("minutes", "Minutes", m)
+	case m == 0:
+		return s.Translator.T("hours", "Hours", h)
+	default:
+		return s.Translator.T("hours_minutes", "Hours", h, "Minutes", m)
+	}
+}
+
+// handleRating saves a rating from 0 to 10. An empty value removes it.
+func (s *server) handleRating(w http.ResponseWriter, r *http.Request) {
+	id, ok := recipeID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	var rating *int
+	if v := r.PostForm.Get("rating"); v != "" || !r.PostForm.Has("rating") {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 10 {
+			http.Error(w, s.Translator.T("error_generic"), http.StatusBadRequest)
+			return
+		}
+		rating = &n
+	}
+	if err := s.Store.SetRating(r.Context(), id, rating); err != nil {
+		s.failRecipe(w, r, "saving rating", err)
+		return
+	}
+	if fromHTMX(r) {
+		s.render(w, http.StatusOK, "rating-saved", s.ratingView(id, rating))
+		return
+	}
+	toRecipe(w, r, id, "")
+}
+
+func (s *server) handleNotes(w http.ResponseWriter, r *http.Request) {
+	id, ok := recipeID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	notes := cleanText(r.PostForm.Get("notes"), maxNotes)
+	if err := s.Store.SetNotes(r.Context(), id, notes); err != nil {
+		s.failRecipe(w, r, "saving notes", err)
+		return
+	}
+	if fromHTMX(r) {
+		s.render(w, http.StatusOK, "notes", notesView{ID: id, Text: notes, Saved: true})
+		return
+	}
+	toRecipe(w, r, id, "")
+}
+
+func (s *server) handleTrash(w http.ResponseWriter, r *http.Request) {
+	id, ok := recipeID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if err := s.Store.TrashRecipe(r.Context(), id, s.Now()); err != nil {
+		s.failRecipe(w, r, "moving recipe to the trash", err)
+		return
+	}
+	s.Logger.Info("recipe moved to the trash", "id", id)
+	http.Redirect(w, r, "/?trashed="+strconv.FormatInt(id, 10), http.StatusSeeOther)
+}
+
+func (s *server) handleRestore(w http.ResponseWriter, r *http.Request) {
+	id, ok := recipeID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if err := s.Store.RestoreRecipe(r.Context(), id); err != nil {
+		s.failRecipe(w, r, "restoring recipe", err)
+		return
+	}
+	s.Logger.Info("recipe restored", "id", id)
+	toRecipe(w, r, id, "restored")
+}
+
+func (s *server) handleTrashList(w http.ResponseWriter, r *http.Request) {
+	items, err := s.Store.ListTrash(r.Context())
+	if err != nil {
+		s.fail(w, "loading trash", err)
+		return
+	}
+	t := s.Translator
+	p := trashPage{page: s.page(r, "", t.T("trash_title")), Hint: t.Plural("trash_hint", store.TrashDays)}
+	for _, i := range items {
+		left := store.TrashDays - int(s.Now().Sub(i.DeletedAt)/(24*time.Hour))
+		p.Items = append(p.Items, trashView{ID: i.ID, Title: i.Title, Left: t.Plural("trash_days_left", max(left, 1))})
+	}
+	s.render(w, http.StatusOK, "trash", p)
+}
+
+// cleanText trims text from a form, limits its length and uses one kind of
+// line break.
+func cleanText(s string, limit int) string {
+	s = strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
+	if r := []rune(s); len(r) > limit {
+		s = string(r[:limit])
+	}
+	return s
+}

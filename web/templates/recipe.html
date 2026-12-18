@@ -1,0 +1,91 @@
+{{define "recipe"}}{{template "head" .}}
+<main class="recipe" data-recipe="{{.ID}}">
+  <div class="hero tone-{{.Tone}}">
+    <div class="hero-page">
+      {{if .Cover}}<img class="hero-photo" src="{{.Cover}}" data-x="{{.CoverX}}" data-y="{{.CoverY}}" alt="" width="1600" height="1600">
+      {{else}}<span class="plate plate-empty">{{template "icon" "cutlery"}}</span>{{end}}
+      <div class="hero-title">
+        <h1>{{.RecipeTitle}}</h1>
+        {{with .Categories}}<p>{{.}}</p>{{end}}
+      </div>
+    </div>
+    <div class="hero-buttons">
+      <a class="round round-glass" href="/" data-back aria-label="{{t "back"}}">{{template "icon" "back"}}</a>
+      <a class="round round-glass" href="/recipes/{{.ID}}/edit" aria-label="{{t "edit"}}">{{template "icon" "edit"}}</a>
+    </div>
+    {{template "hero-flap" .Rating}}
+  </div>
+  <article class="recipe-body">
+    {{template "flash" .}}
+    {{if .Facts}}
+    <dl class="facts">{{range .Facts}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
+    {{end}}
+    <label class="switch" id="wake-row" hidden>
+      <span>{{t "keep_screen_on"}}</span>
+      <input type="checkbox" id="wake" role="switch">
+    </label>
+    {{if .Sections}}
+    <section class="cook" aria-labelledby="ingredients">
+      <h2 id="ingredients">{{t "ingredients"}}</h2>
+      {{range .Sections}}
+      {{with .Name}}<h3>{{.}}</h3>{{end}}
+      <ul class="ingredients">
+        {{range .Items}}<li>{{with .Before}}{{.}} {{end}}{{with .Amount}}<b>{{.}}</b>{{end}}{{with .After}} {{.}}{{end}}{{with .Remark}} <span class="muted">({{.}})</span>{{end}}</li>
+        {{end}}
+      </ul>
+      {{end}}
+    </section>
+    {{end}}
+    {{if .Steps}}
+    <section class="cook" aria-labelledby="steps">
+      <h2 id="steps">{{t "steps"}}</h2>
+      <ol class="steps">{{range .Steps}}<li>{{.}}</li>{{end}}</ol>
+    </section>
+    {{end}}
+    {{template "rating" .Rating}}
+    <section aria-labelledby="notes-heading">
+      <h2 id="notes-heading">{{t "notes"}}</h2>
+      {{template "notes" .Notes}}
+    </section>
+    {{if .SourceURL}}
+    <p class="source muted"><a href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{.SourceHost}}</a></p>
+    {{end}}
+    <form method="post" action="/recipes/{{.ID}}/trash">
+      <button class="text-button danger" type="submit">{{template "icon" "trash"}}{{t "move_to_trash"}}</button>
+    </form>
+  </article>
+</main>
+{{template "foot" .}}{{end}}
+
+{{/* The big dog-ear opens the rating, like the row below the steps. */}}
+{{define "hero-flap"}}<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "flap" .Value}}</button>{{end}}
+
+{{define "rating"}}
+<div class="rating" id="rating">
+  <button class="rating-row" type="button" popovertarget="rate">
+    <span><small>{{t "our_rating"}}</small><strong>{{.Text}}</strong></span>
+    <span class="rating-do">{{if .Value}}{{t "rating_change"}}{{else}}{{t "rating_give"}}{{end}}</span>
+  </button>
+  <form class="panel" id="rate" popover method="post" action="/recipes/{{.ID}}/rating" hx-post="/recipes/{{.ID}}/rating" hx-target="#rating" hx-swap="outerHTML">
+    <h2>{{t "rating_question"}}</h2>
+    <div class="scores">
+      {{range .Options}}<button type="submit" name="rating" value="{{.Value}}"{{if .On}} aria-pressed="true"{{end}}>{{.Value}}</button>{{end}}
+    </div>
+    {{if .Value}}<button class="text-button" type="submit" name="rating" value="">{{t "rating_clear"}}</button>{{end}}
+  </form>
+</div>
+{{end}}
+
+{{/* Sent after a new rating: the row, and the dog-ear at the top. */}}
+{{define "rating-saved"}}{{template "rating" .}}
+<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" hx-swap-oob="true" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "flap" .Value}}</button>{{end}}
+
+{{define "notes"}}
+<form class="notes" id="notes" method="post" action="/recipes/{{.ID}}/notes" hx-post="/recipes/{{.ID}}/notes" hx-target="#notes" hx-swap="outerHTML">
+  <textarea name="notes" rows="2" maxlength="5000" aria-labelledby="notes-heading" placeholder="{{t "notes_placeholder"}}">{{.Text}}</textarea>
+  <div class="notes-row">
+    <span class="muted" role="status">{{if .Saved}}{{t "notes_saved"}}{{end}}</span>
+    <button class="button button-small" type="submit">{{t "save"}}</button>
+  </div>
+</form>
+{{end}}

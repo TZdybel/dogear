@@ -47,18 +47,40 @@ func (t *Translator) Lang() string { return t.lang }
 // key/value pairs: T("added_at", "Time", "12:00").
 // An unknown id is returned as is, so a gap is visible but never fatal.
 func (t *Translator) T(id string, kv ...any) string {
-	var data map[string]any
-	if len(kv) > 0 {
-		data = make(map[string]any, len(kv)/2)
-		for i := 0; i+1 < len(kv); i += 2 {
-			if k, ok := kv[i].(string); ok {
-				data[k] = kv[i+1]
-			}
-		}
+	return t.localize(&goi18n.LocalizeConfig{MessageID: id, TemplateData: pairs(kv)})
+}
+
+// Plural translates id in the form that fits count: an integer, or a
+// decimal written as a string, such as "1.5". The message can use
+// {{.Count}}.
+func (t *Translator) Plural(id string, count any, kv ...any) string {
+	data := pairs(kv)
+	if data == nil {
+		data = map[string]any{}
 	}
-	s, err := t.localizer.Localize(&goi18n.LocalizeConfig{MessageID: id, TemplateData: data})
+	if _, ok := data["Count"]; !ok {
+		data["Count"] = count
+	}
+	return t.localize(&goi18n.LocalizeConfig{MessageID: id, TemplateData: data, PluralCount: count})
+}
+
+func (t *Translator) localize(c *goi18n.LocalizeConfig) string {
+	s, err := t.localizer.Localize(c)
 	if err != nil {
-		return id
+		return c.MessageID
 	}
 	return s
+}
+
+func pairs(kv []any) map[string]any {
+	if len(kv) == 0 {
+		return nil
+	}
+	data := make(map[string]any, len(kv)/2)
+	for i := 0; i+1 < len(kv); i += 2 {
+		if k, ok := kv[i].(string); ok {
+			data[k] = kv[i+1]
+		}
+	}
+	return data
 }

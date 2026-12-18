@@ -28,7 +28,11 @@ type Import struct {
 	SourceURL string
 	Status    string
 	CreatedAt time.Time
+	RecipeID  int64 // newest recipe written from this link, or 0
 }
+
+// TrashDays is how long a deleted recipe can be restored.
+const TrashDays = 30
 
 // Store is the app's database.
 type Store struct {
@@ -109,7 +113,29 @@ func (s *Store) ListImports(ctx context.Context, limit int) ([]Import, error) {
 			SourceURL: r.SourceUrl,
 			Status:    r.Status,
 			CreatedAt: time.UnixMilli(r.CreatedAt).UTC(),
+			RecipeID:  r.RecipeID,
 		})
 	}
 	return out, nil
+}
+
+// ImportURL returns the link saved under id, or "" if there is none.
+func (s *Store) ImportURL(ctx context.Context, id int64) (string, error) {
+	row, err := s.queries.GetImport(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading link %d: %w", id, err)
+	}
+	return row.SourceUrl, nil
+}
+
+// CountOpenImports returns how many links have no recipe yet.
+func (s *Store) CountOpenImports(ctx context.Context) (int, error) {
+	n, err := s.queries.CountOpenImports(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("counting links: %w", err)
+	}
+	return int(n), nil
 }

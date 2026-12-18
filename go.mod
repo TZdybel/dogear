@@ -9,6 +9,7 @@ require (
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
 	github.com/pressly/goose/v3 v3.30.2
 	go.uber.org/zap v1.28.0
+	golang.org/x/image v0.49.0
 	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.64.0
 )

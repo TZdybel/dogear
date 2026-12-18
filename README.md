@@ -1,11 +1,12 @@
 # Dogear
 
-A small, self-hosted recipe app for one household. Tap **Share** in TikTok,
+A small, self-hosted cookbook for one household. Write recipes on a phone,
+rate them after the meal, and find them again. Tap **Share** in TikTok,
 Instagram or Chrome on an Android phone, pick Dogear, and the link is saved.
 
-> **Status: early (Milestone 1).** Today Dogear installs on Android phones,
-> appears in the share menu, and keeps a shared list of links. Turning links
-> into recipes comes in later versions.
+> **Status: early (Milestone 2).** Today Dogear is a cookbook you fill by
+> hand, with a list of shared links next to it. Turning links into recipes
+> automatically comes in later versions.
 
 ## ⚠️ Home network only
 
@@ -16,7 +17,12 @@ forwarding, no tunnels, no public reverse proxy).
 ## How it works
 
 - One Go binary with an embedded web interface (HTML templates, htmx, plain
-  CSS) and a SQLite database. Everything it stores is in one data folder.
+  CSS) and a SQLite database. Everything it stores is in one data folder:
+  `dogear.db` and `pictures/`.
+- Ingredients are typed as one line and stored as amount, unit and name, next
+  to the original wording.
+- Uploaded pictures are always decoded, shrunk and saved as new JPEG files,
+  without location data.
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
   so Chrome on Android lists it in the share menu once installed.
@@ -105,7 +111,11 @@ DOGEAR_DOMAIN=dogear.test DOGEAR_TLS=false DOGEAR_LISTEN=127.0.0.1:8080 \
   DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
 ```
 
-- Interface text lives in `internal/i18n/locales/*.toml`, never in code.
+- Interface text lives in `internal/i18n/locales/*.toml`, never in code. The
+  words for units, which the ingredient splitter reads, are there too.
+- To try it on a phone in the same network, use the computer's address as the
+  domain: `DOGEAR_DOMAIN=192.168.1.20 DOGEAR_LISTEN=:8080`. Sharing and "keep
+  screen on" need HTTPS.
 - Database changes are goose migrations in `internal/store/migrations`;
   queries are in `internal/store/queries.sql`. After changing them, run
   `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate`.
@@ -123,4 +133,6 @@ copyright. Future versions use an AI service; bring your own API key.
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The fonts Figtree and Bricolage Grotesque in
+`web/static/fonts` are under the SIL Open Font License; their licences are next
+to them.

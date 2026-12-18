@@ -1,18 +1,289 @@
 # Dogear interface text, Polish.
 # Every key here must also exist in en.toml (a test checks this).
 
-app_description = "Przepisy domowe, zapisane z linku."
+app_description = "Przepisy domowe, zapisane z linku lub wpisane ręcznie."
+
+# Navigation and common words
+nav_label = "Główne"
+nav_recipes = "Przepisy"
+nav_add = "Dodaj przepis"
+nav_review = "Do przejrzenia"
+back = "Wróć"
+cancel = "Anuluj"
+done = "Gotowe"
+edit = "Edytuj"
+save = "Zapisz"
+undo = "Cofnij"
+remove = "Usuń"
+restore = "Przywróć"
+move_up = "Przesuń w górę"
+move_down = "Przesuń w dół"
+
+# Cookbook
+search_label = "Szukaj"
+search_placeholder = "Szukaj przepisu"
+categories = "Kategorie"
+category_all = "Wszystkie"
+filter_rating = "Ocena"
+rating_any = "Dowolna ocena"
+rating_at_least = "{{.Rating}} i więcej"
+rating_top = "Najlepsze (8 i więcej)"
+rating_none = "Bez oceny"
+cookbook_empty = "Książka jest jeszcze pusta. Dotknij +, żeby wpisać pierwszy przepis."
+results_none = "Żaden przepis nie pasuje."
+
+category_breakfast = "Śniadanie"
+category_dinner = "Obiad"
+category_soup = "Zupa"
+category_salad = "Sałatka"
+category_snack = "Przekąska"
+category_dessert = "Deser"
+category_baking = "Wypieki"
+category_drinks = "Napoje"
+
+# Recipe page
+our_rating = "Nasza ocena"
+rating_out_of_ten = "{{.Rating}} na 10"
+rating_clear = "Usuń ocenę"
+rating_give = "Oceń"
+rating_change = "Zmień"
+rating_question = "Jak smakowało?"
+servings = "Porcje"
+prep_time = "Praca"
+cook_time = "Gotowanie"
+minutes = "{{.Minutes}} min"
+hours = "{{.Hours}} h"
+hours_minutes = "{{.Hours}} h {{.Minutes}} min"
 keep_screen_on = "Nie wygaszaj ekranu"
+ingredients = "Składniki"
+steps = "Kroki"
+notes = "Notatki"
+notes_placeholder = "Jak wyszło? Na przykład: następnym razem mniej soli."
+notes_saved = "Zapisano"
+move_to_trash = "Przenieś do kosza"
+flash_recipe_saved = "Przepis zapisany."
+flash_recipe_trashed = "Przepis jest w koszu."
+flash_recipe_restored = "Przepis przywrócony."
+
+# Recipe form
+form_new = "Nowy przepis"
+form_edit = "Edycja przepisu"
+title_label = "Nazwa"
+ingredients_hint = "Jeden w linii, na przykład „2 łyżki masła”. Możesz wkleić całą listę."
+ingredient = "Składnik"
+ingredient_placeholder = "Składnik"
+section = "Sekcja"
+section_placeholder = "Nazwa sekcji, na przykład Sos"
+step = "Krok"
+step_placeholder = "Co trzeba zrobić"
+add_ingredient = "Składnik"
+add_section = "Sekcja"
+add_step = "Krok"
+prep_minutes = "Praca, min"
+cook_minutes = "Gotowanie, min"
+source_label = "Link do źródła (opcjonalnie)"
+cover_button = "Zdjęcie"
+cover_place = "Przesuń zdjęcie, żeby dobrze leżało na talerzu. Powiększysz je dwoma palcami lub suwakiem."
+cover_zoom = "Powiększenie"
+cover_take = "Zrób zdjęcie"
+cover_gallery = "Wybierz ze zdjęć"
+cover_files = "Inne aplikacje i pliki"
+cover_remove = "Usuń zdjęcie"
+cover_busy = "Wysyłam…"
+cover_failed = "Nie udało się wysłać zdjęcia. Spróbuj ponownie."
+draft_restored = "Przywrócono niezapisany tekst."
+draft_discard = "Odrzuć"
+error_title_required = "Podaj nazwę przepisu."
+error_number = "Porcje i czasy muszą być liczbami całkowitymi."
+error_source_url = "Źródło musi być linkiem zaczynającym się od http:// lub https://."
+error_changed_meanwhile = "Ktoś inny zmienił ten przepis w trakcie Twojej edycji. Zapisz jeszcze raz, żeby zastąpić tamtą wersję swoją."
+error_cover_gone = "Zdjęcie nie jest już dostępne. Dodaj je ponownie."
+error_picture_type = "Ten plik nie jest zdjęciem JPEG, PNG ani WebP. Jeśli telefon zapisuje zdjęcia jako HEIC, ustaw w aparacie format JPEG."
+error_picture_size = "To zdjęcie jest za duże."
+
+# To review
 paste_label = "Wklej link lub udostępniony tekst"
 paste_button = "Zapisz"
 paste_placeholder = "https://…"
-links_heading = "Udostępnione linki"
 links_empty = "Na razie pusto. Udostępnij link do Dogear z TikToka, Instagrama lub Chrome albo wklej go powyżej."
 link_added_at = "Dodano {{.Time}}"
+link_write_recipe = "Wpisz przepis"
+link_open_recipe = "Otwórz przepis"
 flash_added = "Zapisano. Link jest na górze listy."
 flash_existing = "Ten link jest już na liście."
 flash_no_link = "W udostępnionej treści nie ma linku."
+
+# Appearance and trash
+theme_toggle = "Jasny lub ciemny wygląd"
+trash_title = "Kosz"
+trash_empty = "Kosz jest pusty."
+
+# Errors
+error_not_found = "Nie ma takiej strony. Być może przepis został usunięty."
 error_forbidden = "To żądanie przyszło z innej strony i zostało zablokowane."
 error_wrong_host = "Zły adres. Otwórz Dogear pod jego własnym adresem."
 error_generic = "Coś poszło nie tak. Spróbuj ponownie."
-error_too_large = "Udostępniona treść jest za duża."
+error_offline = "Nie ma połączenia z Dogear. Sprawdź, czy jesteś w domowej sieci."
+error_too_large = "Wysłana treść jest za duża."
+
+# Words used to read and write ingredient lines. "_also" lists more spellings
+# of the same word, separated by commas; "-" means there are none.
+# "other" is the form after a fraction: "½ łyżki".
+decimal_separator = ","
+unit_to_taste = "do smaku"
+unit_some = "trochę"
+range_words = "do, lub, albo"
+about_words = "ok., około, ok, ~"
+number_words = "pół=0.5, półtora=1.5, półtorej=1.5, ćwierć=0.25, jeden=1, jedna=1, jedno=1, dwa=2, dwie=2, trzy=3, cztery=4, pięć=5, sześć=6"
+unit_g_also = "gram, gramy, gramów, grama, gr"
+unit_dag_also = "deko, dkg, dekagram, dekagramy, dekagramów"
+unit_kg_also = "kilogram, kilogramy, kilogramów, kilograma, kilo"
+unit_ml_also = "mililitr, mililitry, mililitrów"
+unit_l_also = "litr, litry, litrów, litra"
+unit_cm_also = "centymetr, centymetry, centymetrów"
+unit_tsp_also = "łyżeczkę, łyżecz"
+unit_tbsp_also = "łyżkę"
+unit_cup_250_also = "szklankę, szkl"
+unit_pinch_also = "szczyptę, szczypte"
+unit_handful_also = "-"
+unit_piece_also = "sztukę, szt"
+unit_clove_also = "-"
+unit_slice_also = "-"
+unit_bunch_also = "-"
+unit_sprig_also = "gałązkę"
+unit_can_also = "puszkę"
+unit_jar_also = "-"
+unit_pack_also = "opak, op"
+unit_bag_also = "torebkę"
+
+[trash_hint]
+one = "Przepisy znikają na zawsze po {{.Count}} dniu."
+few = "Przepisy znikają na zawsze po {{.Count}} dniach."
+many = "Przepisy znikają na zawsze po {{.Count}} dniach."
+other = "Przepisy znikają na zawsze po {{.Count}} dnia."
+
+[trash_days_left]
+one = "Został {{.Count}} dzień"
+few = "Zostały {{.Count}} dni"
+many = "Zostało {{.Count}} dni"
+other = "Zostało {{.Count}} dnia"
+
+[unit_g]
+one = "g"
+few = "g"
+many = "g"
+other = "g"
+
+[unit_dag]
+one = "dag"
+few = "dag"
+many = "dag"
+other = "dag"
+
+[unit_kg]
+one = "kg"
+few = "kg"
+many = "kg"
+other = "kg"
+
+[unit_ml]
+one = "ml"
+few = "ml"
+many = "ml"
+other = "ml"
+
+[unit_l]
+one = "l"
+few = "l"
+many = "l"
+other = "l"
+
+[unit_cm]
+one = "cm"
+few = "cm"
+many = "cm"
+other = "cm"
+
+[unit_tsp]
+one = "łyżeczka"
+few = "łyżeczki"
+many = "łyżeczek"
+other = "łyżeczki"
+
+[unit_tbsp]
+one = "łyżka"
+few = "łyżki"
+many = "łyżek"
+other = "łyżki"
+
+[unit_cup_250]
+one = "szklanka"
+few = "szklanki"
+many = "szklanek"
+other = "szklanki"
+
+[unit_pinch]
+one = "szczypta"
+few = "szczypty"
+many = "szczypt"
+other = "szczypty"
+
+[unit_handful]
+one = "garść"
+few = "garście"
+many = "garści"
+other = "garści"
+
+[unit_piece]
+one = "sztuka"
+few = "sztuki"
+many = "sztuk"
+other = "sztuki"
+
+[unit_clove]
+one = "ząbek"
+few = "ząbki"
+many = "ząbków"
+other = "ząbka"
+
+[unit_slice]
+one = "plasterek"
+few = "plasterki"
+many = "plasterków"
+other = "plasterka"
+
+[unit_bunch]
+one = "pęczek"
+few = "pęczki"
+many = "pęczków"
+other = "pęczka"
+
+[unit_sprig]
+one = "gałązka"
+few = "gałązki"
+many = "gałązek"
+other = "gałązki"
+
+[unit_can]
+one = "puszka"
+few = "puszki"
+many = "puszek"
+other = "puszki"
+
+[unit_jar]
+one = "słoik"
+few = "słoiki"
+many = "słoików"
+other = "słoika"
+
+[unit_pack]
+one = "opakowanie"
+few = "opakowania"
+many = "opakowań"
+other = "opakowania"
+
+[unit_bag]
+one = "torebka"
+few = "torebki"
+many = "torebek"
+other = "torebki"

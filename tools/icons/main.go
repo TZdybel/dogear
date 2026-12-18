@@ -1,117 +1,185 @@
-// Command icons draws Dogear's app icons: a page with a folded corner
-// (a dog-ear) on a warm background. Run from the repository root:
+// Command icons draws Dogear's corgi, whose flopped ear looks like the
+// folded corner of a page. Run from the repository root:
 //
 //	go run ./tools/icons
 //
-// It writes PNG files to web/static/icons and dogear/icon.png. The output is committed, so
-// this only needs to run again when the design changes.
+// It writes the app icons to web/static/icons, the Home Assistant icon to
+// dogear/icon.png, the same drawing as web/static/corgi.svg for the pages,
+// and a sad corgi for searches that find nothing. The output is committed, so this only needs to run again when the
+// design changes.
+//
+// Installed phones fetch a new icon only when its file name changes: after
+// changing the design, change iconName here and in the manifest.
 package main
 
 import (
+	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"log"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
+
+	"golang.org/x/image/vector"
 )
 
-type point struct{ x, y float64 }
+const iconName = "corgi"
 
-var (
-	background = color.RGBA{0xb8, 0x5c, 0x38, 0xff} // terracotta
-	page       = color.RGBA{0xfb, 0xf4, 0xe4, 0xff} // paper
-	fold       = color.RGBA{0xe3, 0xcf, 0xa6, 0xff} // folded corner
-	line       = color.RGBA{0xcf, 0xb9, 0x8e, 0xff} // text lines
-)
+var green = color.RGBA{0x56, 0x80, 0x0a, 0xff}
 
-// Shapes in a unit square, (0,0) top left.
-var (
-	pageShape = []point{{0.22, 0.14}, {0.60, 0.14}, {0.78, 0.32}, {0.78, 0.86}, {0.22, 0.86}}
-	foldShape = []point{{0.60, 0.14}, {0.60, 0.32}, {0.78, 0.32}}
-	lines     = [][2]point{
-		{{0.31, 0.27}, {0.52, 0.31}},
-		{{0.31, 0.43}, {0.69, 0.47}},
-		{{0.31, 0.55}, {0.69, 0.59}},
-		{{0.31, 0.67}, {0.69, 0.71}},
-	}
-)
+// shape is one filled area. The path uses absolute M, C, L and Z commands
+// in a 200 × 200 square.
+type shape struct {
+	fill string
+	path string
+}
+
+var corgi = []shape{
+	// Upright ear.
+	{"#d9853b", "M46 100 C35 66 32 38 41 20 C45 12 53 12 60 19 C77 36 93 54 99 72 Z"},
+	{"#f6cfae", "M56 82 C48 61 45 43 49 32 C62 43 75 56 82 69 Z"},
+	// Flopped ear: its base, behind the head.
+	{"#d9853b", "M101 72 C108 59 117 49 128 42 L164 60 C164 74 159 88 154 100 Z"},
+	// Head.
+	{"#d9853b", "M100 59 C135 57 159 80 165 108 C169 130 153 144 140 154 C127 166 114 175 100 175 C86 175 73 166 60 154 C47 144 31 130 35 108 C41 80 65 57 100 59 Z"},
+	// White blaze and cheeks.
+	{"#fffaf0", "M100 60 C107 70 108 88 111 101 C116 113 139 116 148 136 C142 153 121 175 100 175 C79 175 58 153 52 136 C61 116 84 113 89 101 C92 88 93 70 100 60 Z"},
+	// The fold: the ear's tip hangs over the front, lighter along the crease.
+	{"#a9571f", "M125 43 C141 38 160 45 169 59 C178 74 179 93 171 110 C153 99 134 73 125 43 Z"},
+	{"#c9702c", "M125 43 C141 38 160 45 169 59 C158 51 141 47 125 43 Z"},
+	// Eyes.
+	{"#2a1a10", circle(73, 108, 7.8)},
+	{"#2a1a10", circle(127, 108, 7.8)},
+	{"#ffffff", circle(75.6, 105.2, 2.5)},
+	{"#ffffff", circle(129.6, 105.2, 2.5)},
+	// Tongue, mouth, nose.
+	{"#e8808a", "M92.500 152 C92.500 170 107.500 170 107.500 152 Z"},
+	{"#2a1a10", "M98.200 139 L98.200 148 C95 154 86 154 83 148 C81.500 145.500 78 147 79 149.500 C82 159 96 160 100 152 C104 160 118 159 121 149.500 C122 147 118.500 145.500 117 148 C114 154 105 154 101.800 148 L101.800 139 Z"},
+	{"#2a1a10", "M86.500 129 C86.500 120.500 113.500 120.500 113.500 129 C113.500 137.500 105 142.500 100 142.500 C95 142.500 86.500 137.500 86.500 129 Z"},
+}
+
+// sadCorgi has both ears down, worried brows and a tear.
+var sadCorgi = []shape{
+	{"#d9853b", "M99 72 C92 59 83 49 72 42 L36 60 C36 74 41 88 46 100 Z"},
+	corgi[2], corgi[3], corgi[4],
+	{"#a9571f", "M75 43 C59 38 40 45 31 59 C22 74 21 93 29 110 C47 99 66 73 75 43 Z"},
+	{"#c9702c", "M75 43 C59 38 40 45 31 59 C42 51 59 47 75 43 Z"},
+	corgi[5], corgi[6],
+	// Brows, raised in the middle.
+	{"#8a4516", "M59 97 C64 89 72 85 81 83.500 C85 83 86 87.500 82 88.500 C74 90.500 68 94 63 99.500 C60.500 102 57 100 59 97 Z"},
+	{"#8a4516", "M141 97 C136 89 128 85 119 83.500 C115 83 114 87.500 118 88.500 C126 90.500 132 94 137 99.500 C139.500 102 143 100 141 97 Z"},
+	// Eyes, looking up.
+	{"#2a1a10", circle(74, 110, 8.6)},
+	{"#2a1a10", circle(126, 110, 8.6)},
+	{"#ffffff", circle(76.5, 106.4, 3.2)},
+	{"#ffffff", circle(128.5, 106.4, 3.2)},
+	{"#ffffff", circle(71.2, 112.6, 1.5)},
+	{"#ffffff", circle(123.2, 112.6, 1.5)},
+	{"#6cb8e0", "M69 121 C74 128 76 131 76 134.500 C76 138.500 73 141 69 141 C65 141 62 138.500 62 134.500 C62 131 64 128 69 121 Z"},
+	// Mouth turned down, nose.
+	{"#2a1a10", "M98.200 139 L98.200 147.500 C91 148 84.500 151 81.500 157 C80 160 83.500 161.500 85 159 C88 154 94 151.500 100 151.500 C106 151.500 112 154 115 159 C116.500 161.500 120 160 118.500 157 C115.500 151 109 148 101.800 147.500 L101.800 139 Z"},
+	corgi[len(corgi)-1],
+}
+
+// circle returns a circle as four curves.
+func circle(x, y, r float64) string {
+	k := r * 0.5523
+	return fmt.Sprintf("M%[1]g %[2]g C%[1]g %[3]g %[4]g %[5]g %[6]g %[5]g C%[7]g %[5]g %[8]g %[3]g %[8]g %[2]g C%[8]g %[9]g %[7]g %[10]g %[6]g %[10]g C%[4]g %[10]g %[1]g %[9]g %[1]g %[2]g Z",
+		x+r, y, y+k, x+k, y+r, x, x-k, x-r, y-k, y-r)
+}
 
 func main() {
-	out := filepath.Join("web", "static", "icons")
-	if err := os.MkdirAll(out, 0o755); err != nil {
+	static := filepath.Join("web", "static")
+	icons := filepath.Join(static, "icons")
+	if err := os.MkdirAll(icons, 0o755); err != nil {
 		log.Fatal(err)
 	}
 	for _, size := range []int{192, 512} {
-		// "any": the page fills most of the square.
-		write(filepath.Join(out, name("icon", size)), draw(size, 1.0))
-		// "maskable": content shrunk into the central safe zone (80 %).
-		write(filepath.Join(out, name("maskable", size)), draw(size, 0.78))
+		// "any": the head fills most of the square.
+		write(filepath.Join(icons, fileName(iconName, size)), icon(size, 0.86))
+		// "maskable": content stays inside the central safe zone, so any
+		// crop a phone applies keeps both ears.
+		write(filepath.Join(icons, fileName(iconName+"-maskable", size)), icon(size, 0.66))
 	}
-	// Home Assistant app store icon.
-	write(filepath.Join("dogear", "icon.png"), draw(128, 1.0))
+	write(filepath.Join("dogear", "icon.png"), icon(128, 0.86))
+
+	writeSVG(filepath.Join(static, "corgi.svg"), "26 6 152 172", corgi)
+	writeSVG(filepath.Join(static, "corgi-sad.svg"), "18 18 164 164", sadCorgi)
 }
 
-func name(kind string, size int) string {
+func writeSVG(path, viewBox string, shapes []shape) {
+	var svg strings.Builder
+	fmt.Fprintf(&svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=%q>\n", viewBox)
+	for _, s := range shapes {
+		fmt.Fprintf(&svg, "<path fill=%q d=%q/>\n", s.fill, s.path)
+	}
+	svg.WriteString("</svg>\n")
+	if err := os.WriteFile(path, []byte(svg.String()), 0o644); err != nil {
+		log.Fatal(err)
+	}
+	log.Println("wrote", path)
+}
+
+func fileName(kind string, size int) string {
 	return kind + "-" + strconv.Itoa(size) + ".png"
 }
 
-// draw renders the icon at size×size, with the content scaled around the
-// centre by scale. Each pixel is supersampled 4×4 for smooth edges.
-func draw(size int, scale float64) *image.RGBA {
+// icon draws the corgi on a green square, scaled around the centre.
+func icon(size int, scale float64) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
-	const ss = 4
-	for py := range size {
-		for px := range size {
-			var r, g, b float64
-			for sy := range ss {
-				for sx := range ss {
-					x := (float64(px) + (float64(sx)+0.5)/ss) / float64(size)
-					y := (float64(py) + (float64(sy)+0.5)/ss) / float64(size)
-					// Undo the scaling to look up the unscaled design.
-					ux := 0.5 + (x-0.5)/scale
-					uy := 0.5 + (y-0.5)/scale
-					c := colorAt(ux, uy)
-					r += float64(c.R)
-					g += float64(c.G)
-					b += float64(c.B)
-				}
-			}
-			n := float64(ss * ss)
-			img.SetRGBA(px, py, color.RGBA{uint8(r/n + 0.5), uint8(g/n + 0.5), uint8(b/n + 0.5), 0xff})
-		}
+	draw.Draw(img, img.Bounds(), image.NewUniform(green), image.Point{}, draw.Src)
+	// The drawing's own centre is (102, 93) in its 200 × 200 square.
+	unit := float64(size) / 200 * scale * 200 / 172
+	tx := func(x float64) float32 { return float32(float64(size)/2 + (x-102)*unit) }
+	ty := func(y float64) float32 { return float32(float64(size)/2 + (y-93)*unit) }
+	for _, s := range corgi {
+		r := vector.NewRasterizer(size, size)
+		trace(r, s.path, tx, ty)
+		r.Draw(img, img.Bounds(), image.NewUniform(parseColor(s.fill)), image.Point{})
 	}
 	return img
 }
 
-func colorAt(x, y float64) color.RGBA {
-	p := point{x, y}
-	switch {
-	case inside(p, foldShape):
-		return fold
-	case inside(p, pageShape):
-		for _, l := range lines {
-			if x >= l[0].x && x <= l[1].x && y >= l[0].y && y <= l[1].y {
-				return line
-			}
+// trace feeds a path to the rasterizer.
+func trace(r *vector.Rasterizer, path string, tx, ty func(float64) float32) {
+	f := strings.Fields(strings.NewReplacer("M", " M ", "C", " C ", "L", " L ", "Z", " Z ").Replace(path))
+	num := func(i int) float64 {
+		v, err := strconv.ParseFloat(f[i], 64)
+		if err != nil {
+			log.Fatalf("path %q: %v", path, err)
 		}
-		return page
-	default:
-		return background
+		return v
+	}
+	for i := 0; i < len(f); {
+		switch f[i] {
+		case "M":
+			r.MoveTo(tx(num(i+1)), ty(num(i+2)))
+			i += 3
+		case "L":
+			r.LineTo(tx(num(i+1)), ty(num(i+2)))
+			i += 3
+		case "C":
+			r.CubeTo(tx(num(i+1)), ty(num(i+2)), tx(num(i+3)), ty(num(i+4)), tx(num(i+5)), ty(num(i+6)))
+			i += 7
+		case "Z":
+			r.ClosePath()
+			i++
+		default:
+			log.Fatalf("path %q: unexpected %q", path, f[i])
+		}
 	}
 }
 
-// inside reports whether p is inside the polygon (even-odd rule).
-func inside(p point, poly []point) bool {
-	in := false
-	for i, j := 0, len(poly)-1; i < len(poly); j, i = i, i+1 {
-		a, b := poly[i], poly[j]
-		if (a.y > p.y) != (b.y > p.y) && p.x < (b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x {
-			in = !in
-		}
+func parseColor(hex string) color.RGBA {
+	v, err := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 32)
+	if err != nil {
+		log.Fatal(err)
 	}
-	return in
+	return color.RGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 0xff}
 }
 
 func write(path string, img image.Image) {

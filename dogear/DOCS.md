@@ -1,6 +1,8 @@
 # Dogear
 
-Save recipes by sharing a link from TikTok, Instagram or Chrome on Android.
+Your household's cookbook. Write recipes on a phone or computer, rate them,
+find them again, and save links from TikTok, Instagram or Chrome by sharing
+them.
 
 **Home network only.** Dogear has no login. Never expose it to the internet.
 
@@ -49,8 +51,24 @@ On each phone, open `https://<your domain>` in Chrome, then ⋮ → *Add to home
 screen* → **Install**. If Android asks about access to devices on the local
 network, allow it. Dogear then appears in the share menu of other apps.
 
+## Using Dogear
+
+- **+** writes a new recipe. Only the name is required. Type one ingredient
+  per line, such as "2 tbsp butter", or paste a whole list.
+- The folded corner shows the rating. Tap it on a recipe page to rate.
+- **To review** holds shared links. *Write recipe* opens an empty recipe with
+  the link as its source.
+- Deleted recipes stay in the trash for 30 days.
+- Drag and zoom a picture on its plate in the form. The cookbook shows exactly
+  that part.
+- Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
+  camera to JPEG. Dogear stores a smaller copy without the photo's location.
+
 ## Data and backups
 
 Everything Dogear stores is in the app's data folder, which Home Assistant
-backups include. The app is stopped briefly during a backup so the database
-is copied whole.
+backups include: the database and the `pictures` folder. The app is stopped
+briefly during a backup so the database is copied whole.
+
+Make a backup before every update. An older version cannot open data that a
+newer one has changed.

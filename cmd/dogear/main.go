@@ -20,6 +20,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/config"
 	"github.com/TZdybel/dogear/internal/i18n"
+	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/server"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/tlsserve"
@@ -59,11 +60,17 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	defer func() { _ = st.Close() }()
+	pictures, err := picture.Open(filepath.Join(cfg.DataDir, "pictures"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = pictures.Close() }()
 
 	handler, err := server.New(server.Options{
 		Domain:     cfg.Domain,
 		HTTPS:      cfg.TLS,
 		Store:      st,
+		Pictures:   pictures,
 		Translator: tr,
 		Location:   cfg.Location,
 		Logger:     logger,
@@ -97,6 +104,17 @@ func run(logger *slog.Logger) error {
 		}
 		srv.TLSConfig = tlsCfg
 	}
+
+	go func() {
+		for {
+			server.CleanUp(ctx, st, pictures, time.Now(), logger)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(24 * time.Hour):
+			}
+		}
+	}()
 
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.Listen)
