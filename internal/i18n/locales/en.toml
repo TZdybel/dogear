@@ -1,0 +1,18 @@
+# Dogear interface text, English.
+# Every key here must also exist in pl.toml (a test checks this).
+
+app_description = "Your household's recipes, saved from a link."
+keep_screen_on = "Keep screen on"
+paste_label = "Paste a link or shared text"
+paste_button = "Save"
+paste_placeholder = "https://…"
+links_heading = "Shared links"
+links_empty = "Nothing here yet. Share a link to Dogear from TikTok, Instagram or Chrome, or paste one above."
+link_added_at = "Added {{.Time}}"
+flash_added = "Saved. The link is at the top of the list."
+flash_existing = "This link is already in the list."
+flash_no_link = "No link found in what was shared."
+error_forbidden = "This request came from another website and was blocked."
+error_wrong_host = "Wrong address. Open Dogear at its own address."
+error_generic = "Something went wrong. Please try again."
+error_too_large = "What was shared is too large."

@@ -1,0 +1,18 @@
+# Dogear interface text, Polish.
+# Every key here must also exist in en.toml (a test checks this).
+
+app_description = "Przepisy domowe, zapisane z linku."
+keep_screen_on = "Nie wygaszaj ekranu"
+paste_label = "Wklej link lub udostępniony tekst"
+paste_button = "Zapisz"
+paste_placeholder = "https://…"
+links_heading = "Udostępnione linki"
+links_empty = "Na razie pusto. Udostępnij link do Dogear z TikToka, Instagrama lub Chrome albo wklej go powyżej."
+link_added_at = "Dodano {{.Time}}"
+flash_added = "Zapisano. Link jest na górze listy."
+flash_existing = "Ten link jest już na liście."
+flash_no_link = "W udostępnionej treści nie ma linku."
+error_forbidden = "To żądanie przyszło z innej strony i zostało zablokowane."
+error_wrong_host = "Zły adres. Otwórz Dogear pod jego własnym adresem."
+error_generic = "Coś poszło nie tak. Spróbuj ponownie."
+error_too_large = "Udostępniona treść jest za duża."

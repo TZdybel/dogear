@@ -1,0 +1,32 @@
+# Home Assistant app definition for Dogear.
+# "version" must match an image tag pushed by .github/workflows/release.yml.
+name: Dogear
+version: "0.1.0"
+slug: dogear
+description: Save recipes from TikTok, Instagram and websites by sharing a link. Home network only.
+url: https://github.com/TZdybel/dogear
+arch:
+  - aarch64
+  - amd64
+image: ghcr.io/tzdybel/dogear
+startup: application
+boot: auto
+# Stop the app during HA backups so the SQLite database is copied whole.
+backup: cold
+ports:
+  8443/tcp: 443
+watchdog: "tcp://[HOST]:[PORT:8443]"
+environment:
+  DOGEAR_OPTIONS_FILE: /data/options.json
+options:
+  domain: ""
+  builtin_https: true
+  cloudflare_api_token: ""
+  language: en
+schema:
+  domain: str
+  builtin_https: bool
+  cloudflare_api_token: password?
+  acme_email: email?
+  language: list(en|pl)
+  timezone: str?

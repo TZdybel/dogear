@@ -1,0 +1,5 @@
+# Marks this GitHub repository as a Home Assistant app repository.
+# Add https://github.com/TZdybel/dogear in Home Assistant's app store.
+name: Dogear
+url: https://github.com/TZdybel/dogear
+maintainer: TZdybel

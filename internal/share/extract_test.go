@@ -1,0 +1,36 @@
+package share
+
+import "testing"
+
+func TestExtractURL(t *testing.T) {
+	tests := []struct {
+		name   string
+		fields []string
+		want   string
+		ok     bool
+	}{
+		{"tiktok text with link", []string{"", "Zobacz ten film! https://vm.tiktok.com/ZNdAbC123/ #przepis", ""}, "https://vm.tiktok.com/ZNdAbC123/", true},
+		{"url field wins when first", []string{"https://example.com/a", "text https://example.com/b"}, "https://example.com/a", true},
+		{"link in title only", []string{"", "", "Recipe https://www.instagram.com/p/DVRa0nUjBex/"}, "https://www.instagram.com/p/DVRa0nUjBex/", true},
+		{"trailing full stop", []string{"See https://aniagotuje.pl/przepis/carbonara."}, "https://aniagotuje.pl/przepis/carbonara", true},
+		{"trailing guillemet", []string{"«https://example.com/x»"}, "https://example.com/x", true},
+		{"trailing curly quote", []string{"“https://example.com/x”"}, "https://example.com/x", true},
+		{"parenthesis around link", []string{"(https://example.com/x)"}, "https://example.com/x", true},
+		{"parenthesis inside link", []string{"https://en.wikipedia.org/wiki/Pierogi_(dish)"}, "https://en.wikipedia.org/wiki/Pierogi_(dish)", true},
+		{"uppercase scheme and host", []string{"HTTPS://WWW.TIKTOK.COM/@a/video/1"}, "https://www.tiktok.com/@a/video/1", true},
+		{"query string kept", []string{"https://www.tiktok.com/@a/video/1?_r=1&lang=pl"}, "https://www.tiktok.com/@a/video/1?_r=1&lang=pl", true},
+		{"no link", []string{"just some text", ""}, "", false},
+		{"other scheme ignored", []string{"javascript:alert(1) ftp://example.com"}, "", false},
+		{"credentials rejected", []string{"https://user:pass@example.com/"}, "", false},
+		{"empty", nil, "", false},
+		{"too long", []string{"https://example.com/" + string(make([]byte, MaxURLLength))}, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := ExtractURL(tt.fields...)
+			if got != tt.want || ok != tt.ok {
+				t.Errorf("ExtractURL(%q) = %q, %v; want %q, %v", tt.fields, got, ok, tt.want, tt.ok)
+			}
+		})
+	}
+}

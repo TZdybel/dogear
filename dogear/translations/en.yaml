@@ -1,0 +1,29 @@
+configuration:
+  domain:
+    name: Domain
+    description: >-
+      The address Dogear is opened at, such as dogear.example.com. A DNS
+      record for it must point to this machine's home network address.
+      Phones install the app for this exact address.
+  builtin_https:
+    name: Built-in HTTPS
+    description: >-
+      Get a trusted certificate automatically (Let's Encrypt, DNS check in
+      Cloudflare). Turn off only if your own reverse proxy handles HTTPS.
+  cloudflare_api_token:
+    name: Cloudflare API token
+    description: >-
+      Token with Zone · Zone · Read and Zone · DNS · Edit, limited to your
+      domain's zone. Needed when built-in HTTPS is on. Never logged.
+  acme_email:
+    name: Certificate e-mail
+    description: Optional contact address for the Let's Encrypt account.
+  language:
+    name: Language
+    description: Interface language.
+  timezone:
+    name: Time zone
+    description: >-
+      Optional, such as Europe/Warsaw. Defaults to Home Assistant's time zone.
+network:
+  8443/tcp: Port Dogear is reached on. Phones install the app for this port too.

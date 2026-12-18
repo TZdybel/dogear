@@ -1,0 +1,14 @@
+# Secrets
+.env
+.env.*
+
+# Private planning files
+prd-prompt.md
+image.png
+milestone1-prompt.md
+PRD.md
+
+# Milestone 0: throwaway import test, kept out of the repository
+milestone0/
+
+.DS_Store
