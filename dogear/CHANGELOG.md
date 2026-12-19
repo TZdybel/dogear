@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- **Open Web UI:** the button on the app's page in Home Assistant opens Dogear.
+- Opening `http://` at Dogear's port leads to its `https://` address instead of
+  an error.
+
 ## 1.0.1
 
 - **Load a copy:** *Settings* can now read a downloaded ZIP back in. It adds what
