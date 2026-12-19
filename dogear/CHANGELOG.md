@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- **Load a copy:** *Settings* can now read a downloaded ZIP back in. It adds what
+  is missing and leaves everything else alone, so it is safe to use at any time.
+  Copies made by 1.0.0 work too. They don't say how far a picture was zoomed in,
+  so check the pictures you had placed yourself.
+
 ## 1.0.0
 
 Make a Home Assistant backup before updating. Going back to 0.3.0 means
