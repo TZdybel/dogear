@@ -125,6 +125,10 @@ func (s *Store) AddImport(ctx context.Context, n NewImport, now time.Time) (id i
 			old, err := q.FindImportByURL(ctx, db.FindImportByURLParams{SourceUrl: nullText(n.SourceURL), PageUrl: nullText(n.PageURL)})
 			if err == nil {
 				id, existed = old.ID, true
+				if n.Wait && s.recipeDeleted(ctx, q, old) {
+					_, err := q.ReopenImport(ctx, old.ID)
+					return err
+				}
 				if n.Wait && !old.RemovedAt.Valid {
 					return nil
 				}
@@ -192,7 +196,7 @@ func (s *Store) startAgain(ctx context.Context, q *db.Queries, old db.Import, te
 			_, err := q.StartVideo(ctx, db.StartVideoParams{Now: nullTime(now), ID: old.ID})
 			return err
 		}
-	case Saved:
+	case Saved, Duplicate: // what a duplicate repeats may be gone by now
 		if !s.recipeLives(ctx, q, old.RecipeID) {
 			_, err := q.StartImport(ctx, db.StartImportParams{Now: nullTime(now), ID: old.ID})
 			return err
@@ -214,8 +218,32 @@ func (s *Store) recipeLives(ctx context.Context, q *db.Queries, id sql.NullInt64
 	return err == nil && !r.DeletedAt.Valid
 }
 
+// recipeDeleted reports whether an import became a recipe that is now in the
+// trash or gone. Such an import is not on the list, and its link counts as
+// new when it is shared again.
+func (s *Store) recipeDeleted(ctx context.Context, q *db.Queries, i db.Import) bool {
+	done := Status(i.Status) == Saved || Status(i.Status) == Duplicate && i.RecipeID.Valid
+	return done && !s.recipeLives(ctx, q, i.RecipeID)
+}
+
+// ListReview returns up to limit imports for the "To review" page, newest
+// first. Those whose recipe was deleted are not among them.
+func (s *Store) ListReview(ctx context.Context, limit int) ([]Import, error) {
+	rows, err := s.queries.ListReview(ctx, int64(limit))
+	if err != nil {
+		return nil, fmt.Errorf("listing links to review: %w", err)
+	}
+	out := make([]Import, 0, len(rows))
+	for _, r := range rows {
+		i := importFrom(r.Import)
+		i.RecipeID = r.LiveRecipe
+		out = append(out, i)
+	}
+	return out, nil
+}
+
 // ListImports returns up to limit imports that are not removed, newest
-// first.
+// first, also those whose recipe was deleted.
 func (s *Store) ListImports(ctx context.Context, limit int) ([]Import, error) {
 	rows, err := s.queries.ListImports(ctx, int64(limit))
 	if err != nil {
@@ -253,7 +281,7 @@ func (s *Store) GetImport(ctx context.Context, id int64) (*Import, error) {
 	return &out, nil
 }
 
-// CountOpenImports returns how many imports have no recipe yet.
+// CountOpenImports returns how many imports did not become a recipe yet.
 func (s *Store) CountOpenImports(ctx context.Context) (int, error) {
 	n, err := s.queries.CountOpenImports(ctx)
 	if err != nil {
@@ -460,7 +488,7 @@ func (s *Store) FindOther(ctx context.Context, id int64, pageURL string) (import
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if err == nil && other.ID != id && !other.RemovedAt.Valid {
+		if err == nil && other.ID != id && !other.RemovedAt.Valid && !s.recipeDeleted(ctx, q, other) {
 			importID = other.ID
 			if s.recipeLives(ctx, q, other.RecipeID) {
 				recipeID = other.RecipeID.Int64

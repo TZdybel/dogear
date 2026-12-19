@@ -8,10 +8,13 @@ RETURNING id;
 SELECT * FROM imports WHERE id = ?;
 
 -- name: FindImportByURL :one
--- The same post may have been shared under another address before.
+-- The same post may have been shared under another address before. One that
+-- is still of use comes before one whose recipe was deleted.
 SELECT * FROM imports
 WHERE source_url = sqlc.arg(source_url) OR source_url = sqlc.arg(page_url) OR page_url = sqlc.arg(page_url)
-ORDER BY id LIMIT 1;
+ORDER BY status IN ('saved', 'duplicate')
+         AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL), id
+LIMIT 1;
 
 -- name: FindRecipeByURL :one
 SELECT id FROM recipes
@@ -27,11 +30,19 @@ WHERE i.removed_at IS NULL
 ORDER BY i.id DESC
 LIMIT ?;
 
--- name: CountOpenImports :one
-SELECT COUNT(*)
+-- name: ListReview :many
+-- The same without those whose recipe is in the trash or was deleted for
+-- good. A duplicate without a recipe repeats another import.
+SELECT sqlc.embed(i), CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
 FROM imports i
-WHERE i.removed_at IS NULL AND i.status <> 'duplicate'
-  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = i.recipe_id AND r.deleted_at IS NULL);
+LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted_at IS NULL
+WHERE i.removed_at IS NULL
+  AND (r.id IS NOT NULL OR i.status NOT IN ('saved', 'duplicate') OR (i.status = 'duplicate' AND i.recipe_id IS NULL))
+ORDER BY i.id DESC
+LIMIT ?;
+
+-- name: CountOpenImports :one
+SELECT COUNT(*) FROM imports WHERE removed_at IS NULL AND status NOT IN ('saved', 'duplicate');
 
 -- name: StartImport :execrows
 -- Puts an import in the queue and forgets what an earlier try left behind.
@@ -40,6 +51,12 @@ SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), nex
     recipe_id = NULL, source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = '',
     stage = '', video = '', uploaded = 0, busy_since = NULL
 WHERE id = sqlc.arg(id) AND status <> 'working';
+
+-- name: ReopenImport :execrows
+-- For an import whose recipe was deleted, while nothing can be started.
+UPDATE imports
+SET status = 'received', reason = '', stage = '', recipe_id = NULL, removed_at = NULL
+WHERE id = ?;
 
 -- name: StartImportFromText :execrows
 UPDATE imports
@@ -236,6 +253,11 @@ SELECT id, title, deleted_at
 FROM recipes
 WHERE deleted_at IS NOT NULL
 ORDER BY deleted_at DESC, id DESC;
+
+-- name: CloseDuplicates :exec
+-- Without its recipe, a duplicate would look like one of an open import.
+UPDATE imports SET status = 'saved'
+WHERE status = 'duplicate' AND recipe_id IN (SELECT r.id FROM recipes r WHERE r.deleted_at < ?);
 
 -- name: PurgeTrash :execrows
 DELETE FROM recipes WHERE deleted_at < ?;

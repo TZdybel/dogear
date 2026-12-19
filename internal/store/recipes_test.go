@@ -246,5 +246,5 @@ func TestLinksWithRecipes(t *testing.T) {
 	id, _ := st.CreateRecipe(ctx, sample(), t0)
 	check("recipe written", 0, id)
 	_ = st.TrashRecipe(ctx, id, t0)
-	check("recipe in the trash", 1, 0)
+	check("recipe in the trash", 0, 0)
 }

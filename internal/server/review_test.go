@@ -273,6 +273,17 @@ func TestReviewList(t *testing.T) {
 	// An idea needs only its name.
 	mustSave(t, h, importAddress(none), fields(body(t, h, importAddress(none), nil)))
 
+	// In the trash it is not to review, and restored it is in the cookbook.
+	wantText(t, body(t, h, "/review", nil), `id="import-2"`, `class="badge">2<`)
+	do(h, "POST", "/recipes/1/trash", nil, nil)
+	page = body(t, h, "/review", nil)
+	wantText(t, page, `class="badge">2<`)
+	if strings.Contains(page, `id="import-2"`) {
+		t.Error("a recipe in the trash is still to review")
+	}
+	do(h, "POST", "/recipes/1/restore", nil, nil)
+	wantText(t, body(t, h, "/review", nil), `id="import-2"`, `href="/recipes/1"`)
+
 	do(h, "POST", importAddress(failed)+"/remove", nil, nil)
 	page = body(t, h, "/review?removed=3", nil)
 	wantText(t, page, `action="/review/3/restore"`)

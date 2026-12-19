@@ -217,6 +217,17 @@ func (q *Queries) ClaimImport(ctx context.Context, now sql.NullInt64) (Import, e
 	return i, err
 }
 
+const closeDuplicates = `-- name: CloseDuplicates :exec
+UPDATE imports SET status = 'saved'
+WHERE status = 'duplicate' AND recipe_id IN (SELECT r.id FROM recipes r WHERE r.deleted_at < ?)
+`
+
+// Without its recipe, a duplicate would look like one of an open import.
+func (q *Queries) CloseDuplicates(ctx context.Context, deletedAt sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, closeDuplicates, deletedAt)
+	return err
+}
+
 const closeImport = `-- name: CloseImport :execrows
 UPDATE imports SET status = 'saved', reason = '', recipe_id = ?, draft = '', cover = '', source_extra = '', next_at = NULL
 WHERE id = ? AND removed_at IS NULL AND status <> 'saved'
@@ -253,10 +264,7 @@ func (q *Queries) CloseImportsByURL(ctx context.Context, arg CloseImportsByURLPa
 }
 
 const countOpenImports = `-- name: CountOpenImports :one
-SELECT COUNT(*)
-FROM imports i
-WHERE i.removed_at IS NULL AND i.status <> 'duplicate'
-  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = i.recipe_id AND r.deleted_at IS NULL)
+SELECT COUNT(*) FROM imports WHERE removed_at IS NULL AND status NOT IN ('saved', 'duplicate')
 `
 
 func (q *Queries) CountOpenImports(ctx context.Context) (int64, error) {
@@ -379,7 +387,9 @@ func (q *Queries) DeleteSteps(ctx context.Context, recipeID int64) error {
 const findImportByURL = `-- name: FindImportByURL :one
 SELECT id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at, stage, video, uploaded, busy_since FROM imports
 WHERE source_url = ?1 OR source_url = ?2 OR page_url = ?2
-ORDER BY id LIMIT 1
+ORDER BY status IN ('saved', 'duplicate')
+         AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL), id
+LIMIT 1
 `
 
 type FindImportByURLParams struct {
@@ -387,7 +397,8 @@ type FindImportByURLParams struct {
 	PageUrl   sql.NullString
 }
 
-// The same post may have been shared under another address before.
+// The same post may have been shared under another address before. One that
+// is still of use comes before one whose recipe was deleted.
 func (q *Queries) FindImportByURL(ctx context.Context, arg FindImportByURLParams) (Import, error) {
 	row := q.db.QueryRowContext(ctx, findImportByURL, arg.SourceUrl, arg.PageUrl)
 	var i Import
@@ -787,6 +798,73 @@ func (q *Queries) ListIngredients(ctx context.Context, recipeID int64) ([]Ingred
 	return items, nil
 }
 
+const listReview = `-- name: ListReview :many
+SELECT i.id, i.source_url, i.page_url, i.pasted, i.status, i.reason, i.attempts, i.queued_at, i.next_at, i.source_text, i.source_extra, i.title, i.author, i.cover, i.draft, i.ai_model, i.tokens_in, i.tokens_out, i.recipe_id, i.created_at, i.removed_at, i.stage, i.video, i.uploaded, i.busy_since, CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
+FROM imports i
+LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted_at IS NULL
+WHERE i.removed_at IS NULL
+  AND (r.id IS NOT NULL OR i.status NOT IN ('saved', 'duplicate') OR (i.status = 'duplicate' AND i.recipe_id IS NULL))
+ORDER BY i.id DESC
+LIMIT ?
+`
+
+type ListReviewRow struct {
+	Import     Import
+	LiveRecipe int64
+}
+
+// The same without those whose recipe is in the trash or was deleted for
+// good. A duplicate without a recipe repeats another import.
+func (q *Queries) ListReview(ctx context.Context, limit int64) ([]ListReviewRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReview, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReviewRow
+	for rows.Next() {
+		var i ListReviewRow
+		if err := rows.Scan(
+			&i.Import.ID,
+			&i.Import.SourceUrl,
+			&i.Import.PageUrl,
+			&i.Import.Pasted,
+			&i.Import.Status,
+			&i.Import.Reason,
+			&i.Import.Attempts,
+			&i.Import.QueuedAt,
+			&i.Import.NextAt,
+			&i.Import.SourceText,
+			&i.Import.SourceExtra,
+			&i.Import.Title,
+			&i.Import.Author,
+			&i.Import.Cover,
+			&i.Import.Draft,
+			&i.Import.AiModel,
+			&i.Import.TokensIn,
+			&i.Import.TokensOut,
+			&i.Import.RecipeID,
+			&i.Import.CreatedAt,
+			&i.Import.RemovedAt,
+			&i.Import.Stage,
+			&i.Import.Video,
+			&i.Import.Uploaded,
+			&i.Import.BusySince,
+			&i.LiveRecipe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSections = `-- name: ListSections :many
 SELECT id, recipe_id, position, name
 FROM ingredient_sections
@@ -1041,6 +1119,21 @@ type RemoveImportParams struct {
 
 func (q *Queries) RemoveImport(ctx context.Context, arg RemoveImportParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, removeImport, arg.RemovedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const reopenImport = `-- name: ReopenImport :execrows
+UPDATE imports
+SET status = 'received', reason = '', stage = '', recipe_id = NULL, removed_at = NULL
+WHERE id = ?
+`
+
+// For an import whose recipe was deleted, while nothing can be started.
+func (q *Queries) ReopenImport(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, reopenImport, id)
 	if err != nil {
 		return 0, err
 	}

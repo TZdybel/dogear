@@ -341,7 +341,14 @@ func (s *Store) ListTrash(ctx context.Context) ([]Trashed, error) {
 
 // PurgeTrash deletes for good what went to the trash before the given time.
 func (s *Store) PurgeTrash(ctx context.Context, before time.Time) (int64, error) {
-	n, err := s.queries.PurgeTrash(ctx, sql.NullInt64{Int64: before.UTC().UnixMilli(), Valid: true})
+	var n int64
+	err := s.inTx(ctx, func(q *db.Queries) error {
+		err := q.CloseDuplicates(ctx, nullTime(before))
+		if err == nil {
+			n, err = q.PurgeTrash(ctx, nullTime(before))
+		}
+		return err
+	})
 	if err != nil {
 		return 0, fmt.Errorf("emptying trash: %w", err)
 	}

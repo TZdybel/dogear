@@ -47,7 +47,7 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 	if id, err := strconv.ParseInt(q.Get("removed"), 10, 64); err == nil {
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_removed"), Undo: importAddress(id) + "/restore"}
 	}
-	rows, err := s.Store.ListImports(r.Context(), listLimit)
+	rows, err := s.Store.ListReview(r.Context(), listLimit)
 	if err != nil {
 		s.fail(w, "loading links", err)
 		return
@@ -99,14 +99,10 @@ func (s *server) linkView(i *store.Import) linkView {
 	if i.Draft != nil && i.Draft.Recipe.Title != "" {
 		v.Title = i.Draft.Recipe.Title
 	}
-	status := i.Status
-	if status == store.Saved && i.RecipeID == 0 {
-		status = store.Received // its recipe was deleted
-	}
 	on := s.Wake != nil
 	canWatch := on && i.Stage == store.StageWatch && share.Platform(i.URL()) != ""
 	v.CanUpload = on
-	switch status {
+	switch i.Status {
 	case store.Received:
 		v.CanStart = on
 	case store.Queued:

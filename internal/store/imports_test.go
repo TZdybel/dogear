@@ -64,8 +64,8 @@ func TestUpgradeFrom020(t *testing.T) {
 	if !reflect.DeepEqual(links, want) {
 		t.Errorf("links after the upgrade:\n got %+v\nwant %+v", links, want)
 	}
-	if n, _ := st.CountOpenImports(ctx); n != 2 {
-		t.Errorf("%d open links, want 2 as before", n)
+	if n, _ := st.CountOpenImports(ctx); n != 1 {
+		t.Errorf("%d open links, want 1: one has a recipe, and one is in the trash", n)
 	}
 	// Nothing starts by itself.
 	if i, err := st.ClaimImport(ctx, t0); i != nil || err != nil {
@@ -326,6 +326,114 @@ func TestSharedAgain(t *testing.T) {
 	}
 	if iid, rid, err := st.FindOther(ctx, id, "https://e.com/a"); iid != 0 || rid != 0 || err != nil {
 		t.Errorf("an import found itself: %d %d %v", iid, rid, err)
+	}
+}
+
+// TestRecipeDeleted: an import whose recipe went to the trash is not on the
+// list, also when the recipe is deleted for good. Its link is new again.
+func TestRecipeDeleted(t *testing.T) {
+	ctx := context.Background()
+	const post = "https://e.com/post"
+	listed := func(t *testing.T, st *Store, when string, open int, want ...int64) {
+		t.Helper()
+		list, err := st.ListReview(ctx, 10)
+		n, err2 := st.CountOpenImports(ctx)
+		must(t, err, err2)
+		var got []int64
+		for _, i := range list {
+			got = append(got, i.ID)
+		}
+		if !slices.Equal(got, want) || n != open {
+			t.Errorf("%s: imports %v and %d open, want %v and %d", when, got, n, want, open)
+		}
+	}
+	// An import with a recipe, and the same post by another short link.
+	start := func(t *testing.T) (st *Store, first, double, recipe int64) {
+		t.Helper()
+		st = open(t)
+		first, _, err := st.AddImport(ctx, NewImport{SourceURL: "https://sho.rt/1"}, t0)
+		must(t, err)
+		i := claim(t, st, t0, first)
+		i.PageURL = post
+		must(t, st.SaveImportSource(ctx, i), st.FinishImport(ctx, first, Result{Status: Ready, Draft: draft()}))
+		r := draft().Recipe
+		recipe, err = st.SaveDraft(ctx, first, &r, t0)
+		must(t, err)
+		double, _, err = st.AddImport(ctx, NewImport{SourceURL: "https://sho.rt/2"}, t0)
+		must(t, err)
+		claim(t, st, t0, double)
+		_, known, err := st.FindOther(ctx, double, post)
+		if known != recipe {
+			t.Fatalf("the post is known as recipe %d, want %d", known, recipe)
+		}
+		must(t, err, st.MarkDuplicate(ctx, double, recipe))
+		return st, first, double, recipe
+	}
+
+	t.Run("list", func(t *testing.T) {
+		st, first, double, recipe := start(t)
+		listed(t, st, "saved", 0, double, first)
+		must(t, st.TrashRecipe(ctx, recipe, t0))
+		listed(t, st, "in the trash", 0)
+		if all, _ := st.ListImports(ctx, 10); len(all) != 2 {
+			t.Errorf("%d imports for the export, want 2", len(all))
+		}
+		must(t, st.RestoreRecipe(ctx, recipe))
+		listed(t, st, "restored", 0, double, first)
+		must(t, st.TrashRecipe(ctx, recipe, t0))
+		if n, err := st.PurgeTrash(ctx, t0.Add(time.Hour)); n != 1 || err != nil {
+			t.Fatalf("purged %d %v", n, err)
+		}
+		listed(t, st, "deleted for good", 0)
+	})
+	for _, purged := range []bool{false, true} {
+		trash := func(t *testing.T) (st *Store, first, double int64) {
+			t.Helper()
+			st, first, double, recipe := start(t)
+			must(t, st.TrashRecipe(ctx, recipe, t0))
+			if purged {
+				_, err := st.PurgeTrash(ctx, t0.Add(time.Hour))
+				must(t, err)
+			}
+			return st, first, double
+		}
+		name := map[bool]string{false: "in the trash", true: "deleted for good"}[purged]
+		t.Run("shared again, "+name, func(t *testing.T) {
+			st, first, double := trash(t)
+			for n, link := range []string{"https://sho.rt/1", "https://sho.rt/2"} {
+				id, _, err := st.AddImport(ctx, NewImport{SourceURL: link}, t0)
+				must(t, err)
+				if i, _ := st.GetImport(ctx, id); id != []int64{first, double}[n] || i.Status != Queued {
+					t.Errorf("%s: import %d is %s", link, id, i.Status)
+				}
+			}
+			listed(t, st, "both started", 2, double, first)
+		})
+		t.Run("shared by a new link, "+name, func(t *testing.T) {
+			st, _, _ := trash(t)
+			id, existed, err := st.AddImport(ctx, NewImport{SourceURL: "https://sho.rt/3"}, t0)
+			must(t, err)
+			i := claim(t, st, t0, id)
+			if other, r, err := st.FindOther(ctx, id, post); existed || other != 0 || r != 0 || err != nil {
+				t.Errorf("a deleted recipe makes it a duplicate: %v %d %d %v", existed, other, r, err)
+			}
+			i.PageURL = post
+			must(t, st.SaveImportSource(ctx, i), st.FinishImport(ctx, id, Result{Status: Ready, Draft: draft()}))
+			// From now on the post is known by its new import.
+			if again, existed, err := st.AddImport(ctx, NewImport{SourceURL: post, PageURL: post}, t0); again != id || !existed || err != nil {
+				t.Errorf("the post is import %d (%v %v), want %d", again, existed, err, id)
+			}
+			listed(t, st, "imported anew", 1, id)
+		})
+		t.Run("shared without an AI key, "+name, func(t *testing.T) {
+			st, first, _ := trash(t)
+			id, _, err := st.AddImport(ctx, NewImport{SourceURL: "https://sho.rt/1", Wait: true}, t0)
+			must(t, err)
+			if i, _ := st.GetImport(ctx, id); id != first || i.Status != Received {
+				t.Errorf("import %d is %s", id, i.Status)
+			}
+			listed(t, st, "saved for later", 1, first)
+		})
 	}
 }
 
