@@ -1,9 +1,9 @@
 # Home Assistant app definition for Dogear.
 # "version" must match an image tag pushed by .github/workflows/release.yml.
 name: Dogear
-version: "0.2.0"
+version: "0.3.0"
 slug: dogear
-description: Your household's cookbook. Write, rate and find recipes, and save links by sharing them. Home network only.
+description: Your household's cookbook. Share a link and get a recipe draft, write, rate and find recipes. Home network only.
 url: https://github.com/TZdybel/dogear
 arch:
   - aarch64
@@ -22,11 +22,14 @@ options:
   domain: ""
   builtin_https: true
   cloudflare_api_token: ""
+  gemini_api_key: ""
   language: en
 schema:
   domain: str
   builtin_https: bool
   cloudflare_api_token: password?
+  gemini_api_key: password?
+  gemini_model: str?
   acme_email: email?
   language: list(en|pl)
   timezone: str?
