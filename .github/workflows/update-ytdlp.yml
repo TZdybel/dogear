@@ -1,0 +1,104 @@
+# Looks for a new yt-dlp every day and proposes it in a pull request. Merging
+# that pull request releases it: see release-ytdlp.yml.
+#
+# Nobody outside can start this. It runs on a timer, or by hand by someone
+# with write access, and it uses no stored secrets. tools/ytdlp takes only
+# versions that are signed by yt-dlp and at least three days old.
+name: Update yt-dlp
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      now:
+        description: Don't wait until the version is three days old
+        type: boolean
+        default: false
+      dry_run:
+        description: Only show what would change
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-ytdlp
+
+env:
+  BRANCH: update/yt-dlp
+
+jobs:
+  check:
+    name: Look for a new version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.update.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Update the Dockerfile
+        id: update
+        env:
+          NOW: ${{ inputs.now }}
+        run: |
+          if [ "$NOW" = "true" ]; then go run ./tools/ytdlp -now; else go run ./tools/ytdlp; fi
+          git diff --exit-code Dockerfile || echo "version=$(sed -n 's/^ARG YTDLP_VERSION=//p' Dockerfile)" >> "$GITHUB_OUTPUT"
+
+  propose:
+    name: Open a pull request
+    needs: check
+    if: needs.check.outputs.version != '' && !inputs.dry_run
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the branch
+      pull-requests: write
+      actions: write # to start CI: pull requests made here don't do so themselves
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Commit, push and propose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOW: ${{ inputs.now }}
+        run: |
+          if [ "$NOW" = "true" ]; then go run ./tools/ytdlp -now; else go run ./tools/ytdlp; fi
+          version="$(sed -n 's/^ARG YTDLP_VERSION=//p' Dockerfile)"
+          open="$(gh pr list --head "$BRANCH" --base master --state open --json number,title --jq '.[0] // empty')"
+          if [ "$(echo "$open" | jq -r '.title // empty')" = "yt-dlp $version" ]; then
+            echo "already proposed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -m "yt-dlp $version" Dockerfile
+          git push --force origin "$BRANCH"
+          {
+            echo "Imports from TikTok and Instagram depend on yt-dlp. [What is new](https://github.com/yt-dlp/yt-dlp/releases/tag/$version)"
+            echo
+            echo "**Merging this releases a new version of Dogear.** Wait for the green check of CI first. It proves that the app builds and that yt-dlp starts, not that the platforms let it in."
+            echo
+            echo "Everything on master since the last release goes out with it:"
+            echo
+            echo '```'
+            git log --oneline "$(git describe --tags --abbrev=0 origin/master)..origin/master"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if [ -n "$open" ]; then
+            gh pr edit "$(echo "$open" | jq -r .number)" --title "yt-dlp $version" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$BRANCH" --base master --title "yt-dlp $version" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"

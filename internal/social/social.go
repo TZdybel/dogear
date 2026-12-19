@@ -1,5 +1,6 @@
-// Package social reads the descriptions of TikTok and Instagram posts with
-// yt-dlp, a separate program. The video itself is not downloaded.
+// Package social reads TikTok and Instagram posts with yt-dlp, a separate
+// program: the description, and the video if that is needed. yt-dlp talks to
+// strangers all day, so it is kept away from everything that is ours.
 package social
 
 import (
@@ -7,36 +8,72 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/TZdybel/dogear/internal/fetch"
 	"github.com/TZdybel/dogear/internal/importer"
+	"github.com/TZdybel/dogear/internal/video"
 )
 
 const (
-	timeout   = 90 * time.Second
+	readTime  = 90 * time.Second
+	videoTime = 4 * time.Minute
 	maxOutput = 8 << 20
+	// maxRead limits what yt-dlp downloads to find the description.
+	maxRead = 50 << 20
+	// maxLength is the longest video, in seconds.
+	maxLength = 20 * 60
+	// nobody is the user yt-dlp runs as, if Dogear may choose one. It can't
+	// read Dogear's data folder or its environment.
+	nobody = 65534
 )
 
-// Web follows short links.
+// Web follows short links, and lets yt-dlp reach public addresses only.
 type Web interface {
 	Follow(ctx context.Context, link string, final func(string) bool) (string, error)
+	Proxy(ctx context.Context, limit int64) (*fetch.Proxy, error)
+}
+
+// tempName begins the names of the folders that yt-dlp works in.
+const tempName = "dogear-ytdlp-"
+
+// CleanTemp deletes what a crash left of downloads. In the image nobody else
+// uses the folder; elsewhere another Dogear could be running.
+func CleanTemp(logger *slog.Logger) {
+	old, _ := filepath.Glob(filepath.Join(os.TempDir(), tempName+"*"))
+	for _, dir := range old {
+		info, err := os.Lstat(dir)
+		if err != nil || os.Geteuid() != 0 && time.Since(info.ModTime()) < time.Hour {
+			continue
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			logger.Warn("deleting an old download", "err", err)
+		}
+	}
 }
 
 // Reader reads posts.
 type Reader struct {
 	web     Web
+	logger  *slog.Logger
 	program string // yt-dlp
 }
 
 // New returns a reader that uses the yt-dlp on the PATH.
-func New(web Web) *Reader { return &Reader{web: web, program: "yt-dlp"} }
+func New(web Web, logger *slog.Logger) *Reader {
+	return &Reader{web: web, logger: logger, program: "yt-dlp"}
+}
 
 var (
 	tiktokPost    = regexp.MustCompile(`^/(?:@([\w.-]*)/(?:video|photo)|v|embed(?:/v2)?)/(\d{5,25})(?:\.html)?/?$`)
@@ -87,42 +124,134 @@ func (r *Reader) Resolve(ctx context.Context, link string) (string, error) {
 // Read returns the description and cover of a post. link must come from
 // Resolve.
 func (r *Reader) Read(ctx context.Context, link string) (*importer.Post, error) {
+	run, err := r.run(ctx, link, readTime, maxRead, "--skip-download", "--ignore-no-formats-error", "--no-playlist", "--dump-single-json")
+	if err != nil {
+		return nil, err
+	}
+	defer run.close()
+	if run.err != nil {
+		return nil, run.explain()
+	}
+	return parse(run.out.buf.Bytes())
+}
+
+// Video downloads the video of a post and hands it to save. A video in which
+// picture and sound already are in one file needs no other program.
+func (r *Reader) Video(ctx context.Context, link string, save func(io.Reader) error) error {
+	run, err := r.run(ctx, link, videoTime, video.Limit,
+		"--format", "b[width<=720]/b/bv*[width<=720]/bv*", "--fixup", "never",
+		"--match-filters", "duration <=? "+strconv.Itoa(maxLength), "--max-filesize", strconv.Itoa(video.Limit),
+		// Of a post with several pictures and videos, the first video.
+		"--no-playlist", "--playlist-items", "1:10", "--ignore-errors", "--max-downloads", "1",
+		"--no-progress", "--output", "video.%(ext)s")
+	if err != nil {
+		return err
+	}
+	defer run.close()
+	// Anything could be in the folder now. A root can't be left through a
+	// link, and only an ordinary file is opened.
+	root, err := os.OpenRoot(run.home)
+	if err != nil {
+		return &importer.Problem{Reason: importer.Internal, Err: err}
+	}
+	defer func() { _ = root.Close() }()
+	name := ""
+	entries, _ := os.ReadDir(run.home)
+	for _, e := range entries { // an unfinished download ends with ".part"
+		if strings.HasPrefix(e.Name(), "video.") && !strings.Contains(e.Name(), ".part") && e.Type().IsRegular() {
+			name = e.Name()
+		}
+	}
+	if name == "" || run.ended != nil {
+		return run.explain()
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return &importer.Problem{Reason: importer.Internal, Err: err}
+	}
+	defer func() { _ = file.Close() }()
+	return save(file)
+}
+
+// finished is what yt-dlp left behind.
+type finished struct {
+	home     string // its folder; close deletes it
+	out      *limited
+	said     *limited
+	err      error // how it ended
+	ended    error // it was stopped from outside, or took too long
+	tooLarge bool  // it was stopped because it downloaded too much
+}
+
+func (f *finished) close() { _ = os.RemoveAll(f.home) }
+
+// run starts yt-dlp for one post and waits for it.
+func (r *Reader) run(ctx context.Context, link string, limit time.Duration, size int64, options ...string) (*finished, error) {
 	link, ok := address(link)
 	if !ok {
 		return nil, &importer.Problem{Reason: importer.NotPage, Err: errors.New("not a post")}
 	}
-	home, err := os.MkdirTemp("", "dogear-ytdlp-")
+	internal := func(err error) error { return &importer.Problem{Reason: importer.Internal, Err: err} }
+	home, err := os.MkdirTemp("", tempName)
 	if err != nil {
-		return nil, &importer.Problem{Reason: importer.Internal, Err: err}
+		return nil, internal(err)
 	}
-	defer func() { _ = os.RemoveAll(home) }()
+	f := &finished{home: home, out: &limited{max: maxOutput}, said: &limited{max: 64 << 10}}
+	proxy, err := r.web.Proxy(ctx, size)
+	if err != nil {
+		f.close()
+		return nil, internal(err)
+	}
+	defer proxy.Close()
 
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	// No shell. The address was put together by us, from a checked number.
-	cmd := exec.CommandContext(ctx, "nice", "-n", "10", r.program, //nolint:gosec // see above
+	args := append([]string{
+		"-n", "10", r.program,
 		"--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-update",
 		"--use-extractors", "TikTok,Instagram", // never the one for any website
-		"--no-playlist", "--skip-download", "--ignore-no-formats-error",
+		"--proxy", proxy.URL,
 		"--socket-timeout", "20", "--retries", "2", "--extractor-retries", "1",
-		"--dump-single-json", "--", link)
+	}, options...)
+	// No shell. The address was put together by us, from a checked number.
+	cmd := exec.CommandContext(ctx, "nice", append(args, "--", link)...) //nolint:gosec // see above
 	// Our own environment holds secrets that yt-dlp must not see.
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "TMPDIR=" + home, "LANG=C.UTF-8"}
 	cmd.Dir = home
-	out, said := &limited{max: maxOutput}, &limited{max: 64 << 10}
-	cmd.Stdout, cmd.Stderr = out, said
-	// Stop everything it started as well.
+	cmd.Stdout, cmd.Stderr = f.out, f.said
+	// A group of its own, to stop everything it started as well.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if os.Geteuid() == 0 { // in the image
+		if err := os.Chown(home, nobody, nobody); err != nil {
+			f.close()
+			return nil, internal(err)
+		}
+		cmd.SysProcAttr.Credential = &syscall.Credential{Uid: nobody, Gid: nobody}
+	}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second
 
-	if err := cmd.Run(); err != nil {
-		if errors.Is(err, exec.ErrNotFound) || ctx.Err() == nil && said.String() == "" {
-			return nil, &importer.Problem{Reason: importer.Internal, Err: err}
-		}
-		return nil, explain(said.String(), ctx.Err())
+	started := time.Now()
+	f.err = cmd.Run()
+	f.ended, f.tooLarge = ctx.Err(), proxy.TooLarge()
+	if cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // whatever it left running
 	}
-	return parse(out.Bytes())
+	if cmd.ProcessState == nil { // it did not even start
+		f.close()
+		return nil, internal(f.err)
+	}
+	if use, ok := cmd.ProcessState.SysUsage().(*syscall.Rusage); ok {
+		memory := int64(use.Maxrss) //nolint:unconvert // the type differs between systems
+		if runtime.GOOS == "linux" {
+			memory <<= 10 // in kilobytes there
+		}
+		r.logger.Info("yt-dlp finished", "took", time.Since(started).Round(time.Millisecond), "memory_mb", memory>>20, "exit", cmd.ProcessState.ExitCode())
+	}
+	if proxy.Refused() {
+		r.logger.Warn("yt-dlp asked for an address that is not allowed")
+	}
+	return f, nil
 }
 
 // info is the part of yt-dlp's answer that matters here.
@@ -183,6 +312,9 @@ var reasons = []struct {
 	retry  bool
 }{
 	{"may not be comfortable", importer.Login, false},
+	{"no video in this post", importer.NoVideo, false},
+	{"no video formats", importer.NoVideo, false},
+	{"requested format is not available", importer.NoVideo, false}, // a post with pictures and music
 	{"account is private", importer.Private, false},
 	{"private", importer.Private, false},
 	{"rate-limit", importer.Blocked, true},
@@ -202,15 +334,22 @@ var reasons = []struct {
 	{"failed to resolve", importer.Unreachable, true},
 }
 
-func explain(said string, ended error) error {
+// explain turns yt-dlp's words into a Problem.
+func (f *finished) explain() error {
 	message := ""
-	for line := range strings.Lines(said) {
+	for line := range strings.Lines(f.said.String()) {
 		if strings.HasPrefix(line, "ERROR:") {
 			message = strings.TrimSpace(line)
 		}
 	}
-	if ended != nil {
-		return &importer.Problem{Reason: importer.Unreachable, Retry: true, Err: ended}
+	said := f.out.String()
+	switch {
+	case f.tooLarge, strings.Contains(said, "larger than max-filesize"):
+		return &importer.Problem{Reason: importer.VideoLarge, Err: errors.New("more than the limit")}
+	case f.ended != nil:
+		return &importer.Problem{Reason: importer.Unreachable, Retry: true, Err: f.ended}
+	case strings.Contains(said, "does not pass filter"):
+		return &importer.Problem{Reason: importer.VideoLong, Err: errors.New("longer than the limit")}
 	}
 	low := strings.ToLower(message)
 	for _, r := range reasons {
@@ -237,15 +376,18 @@ func first(all ...string) string {
 	return ""
 }
 
-// limited keeps only the beginning of what is written to it.
+// limited keeps only the beginning of what is written to it. The buffer is a
+// field and not embedded: its ReadFrom would go around the limit.
 type limited struct {
-	bytes.Buffer
+	buf bytes.Buffer
 	max int
 }
 
 func (l *limited) Write(p []byte) (int, error) {
-	if room := l.max - l.Len(); room > 0 {
-		l.Buffer.Write(p[:min(len(p), room)])
+	if room := l.max - l.buf.Len(); room > 0 {
+		l.buf.Write(p[:min(len(p), room)])
 	}
 	return len(p), nil
 }
+
+func (l *limited) String() string { return l.buf.String() }

@@ -5,7 +5,7 @@
     <a class="round" href="{{.Cancel}}" data-discard aria-label="{{t "cancel"}}">{{template "icon" "close"}}</a>
   </header>
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
-  {{if or .Note .Guesses}}<p class="notice">{{with .Note}}{{.}} {{end}}{{if .Guesses}}{{t "guesses_hint"}}{{end}}</p>{{end}}
+  {{if or .Note .Guesses .Heard}}<div class="notice">{{with .Note}}<p>{{.}}</p>{{end}}{{if .Heard}}<p>{{t "video_hint"}}</p>{{end}}{{if .Guesses}}<p>{{t "guesses_hint"}}</p>{{end}}</div>{{end}}
   <div class="flash flash-ok" id="draft-restored" role="status" hidden>
     <span>{{t "draft_restored"}}</span>
     <button class="text-button" type="button" data-draft-discard>{{t "draft_discard"}}</button>
@@ -82,14 +82,14 @@
 {{define "row-buttons"}}<span class="row-buttons">
   <button type="button" data-move="up" aria-label="{{t "move_up"}}">{{template "icon" "up"}}</button><button type="button" data-move="down" aria-label="{{t "move_down"}}">{{template "icon" "down"}}</button><button type="button" data-remove aria-label="{{t "remove"}}">{{template "icon" "close"}}</button></span>{{end}}
 
-{{define "row-ingredient"}}<li class="row{{if .Guessed}} guessed{{end}}" data-kind="ingredient">
+{{define "row-ingredient"}}<li class="row{{with .Mark}} unchecked {{.}}{{end}}" data-kind="ingredient">
   <input type="hidden" name="row_kind" value="ingredient"><input type="hidden" name="row_id" value="{{.ID}}">
-  <textarea name="row_text" rows="1" maxlength="300" aria-label="{{t "ingredient"}}" placeholder="{{t "ingredient_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}{{if .Guessed}}<div class="mark"><span>{{t "guessed_mark"}}</span><label><input class="sr-only" type="checkbox" name="agreed" value="{{.ID}}"><span>{{template "icon" "check"}}{{t "guess_agree"}}</span></label></div>{{end}}</li>{{end}}
+  <textarea name="row_text" rows="1" maxlength="300" aria-label="{{t "ingredient"}}" placeholder="{{t "ingredient_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}{{if .Mark}}<div class="mark"><span>{{if eq .Mark "video"}}{{t "from_video_mark"}}{{with .Quote}} <q class="quote">{{.}}</q>{{end}}{{else}}{{t "guessed_mark"}}{{end}}</span><label><input class="sr-only" type="checkbox" name="agreed" value="{{.ID}}"><span>{{template "icon" "check"}}{{t "guess_agree"}}</span></label></div>{{end}}</li>{{end}}
 
 {{define "row-section"}}<li class="row row-section" data-kind="section">
   <input type="hidden" name="row_kind" value="section"><input type="hidden" name="row_id" value="">
   <textarea name="row_text" rows="1" maxlength="100" aria-label="{{t "section"}}" placeholder="{{t "section_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}</li>{{end}}
 
-{{define "row-step"}}<li class="row row-step{{if .Guessed}} guessed{{end}}" data-kind="step">
+{{define "row-step"}}<li class="row row-step{{with .Mark}} unchecked {{.}}{{end}}" data-kind="step">
   <input type="hidden" name="step_id" value="{{.ID}}">
-  <textarea name="step" rows="2" maxlength="3000" aria-label="{{t "step"}}" placeholder="{{t "step_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}{{if .Guessed}}<div class="mark"><span>{{t "guessed_mark"}}</span><label><input class="sr-only" type="checkbox" name="agreed_step" value="{{.ID}}"><span>{{template "icon" "check"}}{{t "guess_agree"}}</span></label></div>{{end}}</li>{{end}}
+  <textarea name="step" rows="2" maxlength="3000" aria-label="{{t "step"}}" placeholder="{{t "step_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}{{if .Mark}}<div class="mark"><span>{{if eq .Mark "video"}}{{t "from_video_mark"}}{{with .Quote}} <q class="quote">{{.}}</q>{{end}}{{else}}{{t "guessed_mark"}}{{end}}</span><label><input class="sr-only" type="checkbox" name="agreed_step" value="{{.ID}}"><span>{{template "icon" "check"}}{{t "guess_agree"}}</span></label></div>{{end}}</li>{{end}}

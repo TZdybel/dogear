@@ -5,11 +5,6 @@ Instagram or Chrome on an Android phone, pick Dogear, and get a recipe draft in
 Polish to check and save. Write recipes by hand, rate them after the meal, and
 find them again.
 
-> **Status: early (Milestone 3).** Dogear reads the descriptions of posts,
-> recipe websites and pasted text. It can't watch videos yet: a post whose
-> description is not a whole recipe waits for a later version, or for you to
-> add what is missing.
-
 ## ⚠️ Home network only
 
 Dogear has **no login**. Anyone who can reach it can use it. Run it only on
@@ -23,17 +18,21 @@ forwarding, no tunnels, no public reverse proxy).
   `dogear.db` and `pictures/`.
 - Shared links are imported in the background, one at a time.
   [yt-dlp](https://github.com/yt-dlp/yt-dlp) reads TikTok and Instagram
-  descriptions, without the video. Google's Gemini finds the recipe in the text.
+  descriptions, and Google's Gemini finds the recipe in the text.
+- If the description is not the whole recipe, Dogear downloads the video and
+  Gemini watches it: speech, captions and the cooking itself. The video is
+  deleted right afterwards, here and at Google.
+- If a platform doesn't let Dogear in, you can upload the saved video (up to
+  200 MB) or paste the text. The link is kept.
 - Every amount the AI claims to have read is looked up in the original text.
   What is not there is **marked as a guess** until a person confirms or
-  changes it. American measures are converted by Dogear's own tables.
+  changes it. Amounts from a video can't be looked up, and the AI can mishear.
+  They are marked as well, with the words that were said. Amounts from the text
+  always win. American measures are converted by Dogear's own tables.
 - A draft is not in the cookbook until someone saves it.
-- Links can't reach devices in your home network: private addresses are blocked,
-  also after redirects.
 - Ingredients are typed as one line and stored as amount, unit and name, next
   to the original wording.
-- Uploaded pictures are always decoded, shrunk and saved as new JPEG files,
-  without location data.
+- Uploaded pictures are shrunk and saved without location data.
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
   so Chrome on Android lists it in the share menu once installed.
@@ -42,8 +41,6 @@ forwarding, no tunnels, no public reverse proxy).
   in Cloudflare: it briefly writes a TXT record, so your server never has to
   be reachable from the internet. You can switch this off if your own
   reverse proxy handles HTTPS.
-- It rejects requests from other websites and requests for any host name but
-  its own.
 
 ## What you need
 
@@ -65,8 +62,10 @@ forwarding, no tunnels, no public reverse proxy).
   Dogear only saves links.
 
 **Privacy:** to import, Dogear sends the text of the post, the page or what you
-pasted to Google. On the free tier Google may use it to improve its products.
-Don't paste anything private.
+pasted to Google, and the **whole video** if it has to be watched or if you
+upload one. On the free tier Google may use all of it to improve its products.
+Dogear deletes Google's copy of a video after the import; if that fails, Google
+does after two days. Don't paste or upload anything private.
 
 Phones install Dogear for one exact address (host name and port). Choose it
 before installing; changing it later means reinstalling on every phone.
@@ -101,8 +100,81 @@ docker run -d --name dogear --restart unless-stopped \
   ghcr.io/tzdybel/dogear:latest
 ```
 
-The image runs on `linux/amd64` and `linux/arm64`. To move Dogear to another
-machine, copy the data folder and start the same image there.
+The image runs on `linux/amd64` and `linux/arm64`.
+
+## Your data
+
+Everything is in the data folder (`/data` in the container):
+
+| | |
+|---|---|
+| `dogear.db` | The database: recipes, links, drafts |
+| `pictures/` | Cover pictures |
+| `snapshots/` | A copy of the database from each of the last 7 days |
+| `videos/` | Videos while an import needs them, otherwise empty |
+| `certmagic/` | The certificate **with its private key**, if built-in HTTPS is on |
+| `options.json` | In Home Assistant: the settings **with both keys** |
+
+- **Backup:** stop Dogear and copy the folder, or let Home Assistant do it. Treat
+  the copy as a secret, because of the last two rows. The daily copies are on the
+  same disk: they help after a mistake, not after a broken disk.
+- **Move to another machine, or restore a backup:** put the data folder there
+  and start the same image, or a newer one. A newer version can open older data,
+  but not the other way round.
+- **Go back to a daily copy:** stop Dogear, delete `dogear.db`, `dogear.db-wal`
+  and `dogear.db-shm`, copy the file you want from `snapshots/` to `dogear.db`,
+  and start Dogear. Pictures are not in these copies. One that was deleted in the
+  meantime stays gone.
+- **Export:** *Settings* → *Download ZIP* gives everything in a form that other
+  programs can read: `dogear.json` and the pictures. It holds no keys or
+  settings. Dogear can't read it back in; that is what backups are for.
+
+### Restore a Home Assistant backup on a computer with Docker
+
+1. Download the backup in Home Assistant and unpack it **outside of any synced or
+   shared folder**: `tar -xf backup.tar`. An encrypted backup needs its key first;
+   Home Assistant can download it decrypted.
+2. Inside is one archive per app. Unpack the one whose name ends in `_dogear`:
+   `mkdir restored && tar -xzf ./*_dogear.tar.gz -C restored`. The data folder is
+   `restored/data`.
+3. Start the same version without a certificate and without the saved settings:
+
+   ```sh
+   docker run --rm -p 127.0.0.1:8080:8443 -v "$PWD/restored/data:/data" \
+     -e DOGEAR_DOMAIN=127.0.0.1 -e DOGEAR_TLS=false \
+     ghcr.io/tzdybel/dogear:1.0.0
+   ```
+
+4. Open `http://127.0.0.1:8080`. Delete the unpacked files when you are done: they
+   hold your keys.
+
+## Security
+
+Dogear is built for a home network and has no login. What it does protect
+against:
+
+- **Other websites** can't send it anything or read from it: requests from other
+  origins and for any host name but its own are rejected, and pages allow no
+  foreign scripts.
+- **Links** can't reach devices in your home network: private addresses are
+  blocked, also after redirects. Downloads have size and time limits.
+- **yt-dlp** is a large program that talks to other people's servers. It gets
+  only addresses of TikTok and Instagram posts, runs without a shell and in the
+  image as a separate user who can't read Dogear's data or keys. Its connections
+  go through a small proxy with the same address checks. A new version is taken
+  over only if yt-dlp's authors signed it and it is three days old.
+- **Descriptions, web pages, videos and AI answers** are untrusted. Answers must
+  fit a fixed format, are checked, and are shown as plain text. Uploaded videos
+  are never opened by Dogear itself, only stored and passed on. Uploaded pictures
+  are always decoded and saved again.
+- **Keys** come from the settings only. They are never in logs, pages or the
+  export. They are in backups of the data folder.
+
+What it does not protect against: anyone on your home network can read, change
+and delete everything. The trash and the daily copies help after that.
+
+Found a problem? Please open an issue that says so without the details, and I will
+ask for them.
 
 ## Settings
 
@@ -145,9 +217,12 @@ DOGEAR_DOMAIN=dogear.test DOGEAR_TLS=false DOGEAR_LISTEN=127.0.0.1:8080 \
   `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate`.
 - Imports need `yt-dlp` on the `PATH` and a Gemini key. Automated tests need
   neither: they use saved answers.
-- `go run ./tools/ytdlp` puts the newest yt-dlp and its checksums into the
-  Dockerfile. TikTok and Instagram change often, so this is needed regularly.
-- The instructions for the AI are in `internal/ai/rules.txt`.
+- TikTok and Instagram change often, so yt-dlp needs regular updates. A workflow
+  looks for a new version every day and opens a pull request. Merging it releases
+  a new patch version of Dogear. `go run ./tools/ytdlp` does the same step by
+  hand; with `-now` it doesn't wait three days.
+- The instructions for the AI are in `internal/ai/rules.txt` and, for videos,
+  `rules_video.txt`.
 - Icons are drawn by `go run ./tools/icons`.
 - A release is a tag `vX.Y.Z` matching `version` in `dogear/config.yaml`;
   GitHub Actions builds and pushes the image.

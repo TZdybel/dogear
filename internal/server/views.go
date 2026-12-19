@@ -86,7 +86,7 @@ type recipePage struct {
 	Rating      ratingView
 	Facts       []factView
 	Sections    []sectionView
-	Steps       []store.Step
+	Steps       []stepView
 	Calories    string // as the author wrote it
 	Original    string // the text the recipe was read from
 	Notes       notesView
@@ -105,7 +105,39 @@ type sectionView struct {
 // "2 łyżki" + "masła", or "sól" + "do smaku".
 type ingredientView struct {
 	ingredient.Line
-	Guessed bool // an estimate that nobody has checked
+	Mark  string // what nobody has checked yet: "guessed", "video" or ""
+	Quote string // the words from the video
+}
+
+type stepView struct {
+	Text string
+	Mark string // like in ingredientView
+}
+
+// The marks of values that nobody has checked.
+const (
+	markGuessed = "guessed"
+	markVideo   = "video"
+)
+
+func amountMark(s store.AmountSource) string {
+	switch s {
+	case store.Guessed:
+		return markGuessed
+	case store.FromVideo:
+		return markVideo
+	}
+	return ""
+}
+
+func stepMark(s store.Step) string {
+	switch {
+	case s.Guessed:
+		return markGuessed
+	case s.FromVideo:
+		return markVideo
+	}
+	return ""
 }
 
 type ratingView struct {
@@ -154,7 +186,8 @@ type formPage struct {
 	SourceURL   string
 	Original    string   // the text the recipe was read from
 	Note        string   // what to look at in a draft
-	Guesses     bool     // some lines are marked
+	Guesses     bool     // some lines are guessed
+	Heard       bool     // some lines are from the video
 	Agreed      []string // marked lines that were confirmed before an error
 	AgreedSteps []string
 	Blank       rowView
@@ -162,15 +195,17 @@ type formPage struct {
 
 // rowView is one editable line: an ingredient, a section name or a step.
 type rowView struct {
-	Kind    string // "ingredient" or "section"; unused for steps
-	ID      string
-	Text    string
-	Guessed bool // marked, with a button to confirm it
+	Kind  string // "ingredient" or "section"; unused for steps
+	ID    string
+	Text  string
+	Mark  string // like in ingredientView, with a button to confirm it
+	Quote string
 }
 
 type reviewPage struct {
 	page
 	ImportsOff bool // there is no key for the AI
+	Waiting    int  // posts whose video nobody has started yet
 	Highlight  int64
 	Links      []linkView
 	Saved      []linkView // those with a recipe
@@ -190,11 +225,28 @@ type linkView struct {
 	CreatedAtLocal string
 	RecipeID       int64
 	// What can be done. The first one that is set is the main button.
-	CanReview, CanStart, CanRetry, CanPaste, CanIdea, CanWrite bool
+	CanReview, CanWatch, CanStart, CanRetry, CanIdea, CanUpload, CanPaste, CanWrite bool
+}
+
+// uploadView is the form for a video.
+type uploadView struct {
+	Action string
+	Limit  int64 // in bytes
+}
+
+type videoPage struct {
+	page
+	uploadView
+	ID         int64
+	Title      string
+	SourceURL  string
+	ImportsOff bool
+	Error      string
 }
 
 type addPage struct {
 	page
+	uploadView
 	ImportsOff bool
 	Text       string
 	Error      string
@@ -220,6 +272,12 @@ type trashView struct {
 	ID    int64
 	Title string
 	Left  string
+}
+
+type settingsPage struct {
+	page
+	Snapshot string // when the last daily copy was made, or ""
+	YTDLP    string // its version, or ""
 }
 
 type messagePage struct {

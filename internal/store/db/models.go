@@ -30,6 +30,10 @@ type Import struct {
 	RecipeID    sql.NullInt64
 	CreatedAt   int64
 	RemovedAt   sql.NullInt64
+	Stage       string
+	Video       string
+	Uploaded    int64
+	BusySince   sql.NullInt64
 }
 
 type Ingredient struct {
@@ -44,6 +48,7 @@ type Ingredient struct {
 	Remark          string
 	OriginalText    string
 	AmountSource    string
+	AmountQuote     string
 }
 
 type IngredientSection struct {
@@ -79,9 +84,10 @@ type RecipeCategory struct {
 }
 
 type Step struct {
-	ID       int64
-	RecipeID int64
-	Position int64
-	Text     string
-	Guessed  int64
+	ID        int64
+	RecipeID  int64
+	Position  int64
+	Text      string
+	Guessed   int64
+	FromVideo int64
 }

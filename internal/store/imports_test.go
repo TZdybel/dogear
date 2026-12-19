@@ -87,6 +87,53 @@ func TestUpgradeFrom020(t *testing.T) {
 	}
 }
 
+// TestUpgradeFrom030 opens a database as version 0.3.0 left it: posts that
+// wait for their video, a finished draft and a recipe with marks.
+func TestUpgradeFrom030(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "dogear.db")
+	old, err := sql.Open("sqlite", path)
+	must(t, err)
+	sub, _ := fs.Sub(migrations, "migrations")
+	p, err := goose.NewProvider(goose.DialectSQLite3, old, sub)
+	must(t, err)
+	if _, err := p.UpTo(ctx, 3); err != nil {
+		t.Fatal(err)
+	}
+	const saved = `{"recipe":{"title":"Zupa","language":"pl","sections":[{"ingredients":[{"id":1,"amount":2,"unit":"tbsp","name":"oliwa","name_after_amount":"oliwy","original":"2 łyżki oliwy","source":"stated"},{"id":2,"amount":1,"name":"cebula","original":"cebula","source":"guessed"}]}],"steps":[{"id":3,"text":"Gotuj.","guessed":true}]},"missing":["time"],"where":{"time":["gotowanie zupy"]}}`
+	_, err = old.ExecContext(ctx, `
+		INSERT INTO imports (id, source_url, page_url, status, reason, source_text, draft, pasted, next_at, created_at) VALUES
+			(1, 'https://t.co/1', 'https://t.co/1', 'needs_video', '', 'opis', ?1, 0, NULL, 1),
+			(2, 'https://t.co/2', 'https://t.co/2', 'no_recipe', 'not_in_text', 'opis', '{"recipe":{"title":"Obiad","language":"pl"}}', 0, NULL, 1),
+			(3, 'https://t.co/3', 'https://t.co/3', 'ready', '', 'opis', ?1, 0, NULL, 1),
+			(4, 'https://t.co/4', 'https://t.co/4', 'working', '', 'opis', '', 0, NULL, 1),
+			(5, NULL, '', 'queued', 'ai_busy', 'wklejone', '', 1, 5, 1),
+			(6, 'https://t.co/6', 'https://t.co/6', 'queued', 'blocked', '', '', 0, 5, 1),
+			(7, 'https://t.co/7', 'https://t.co/7', 'no_recipe', '', 'strona', '', 0, NULL, 1);
+		INSERT INTO recipes (id, title, title_search, language, created_at, updated_at) VALUES (1, 'Placki', 'placki', 'pl', 1, 1);
+		INSERT INTO ingredient_sections (id, recipe_id, position) VALUES (1, 1, 0);
+		INSERT INTO ingredients (section_id, position, amount, name, original_text, amount_source) VALUES (1, 0, 2, 'jajko', '2 jajka', 'guessed');
+		INSERT INTO steps (recipe_id, position, text, guessed) VALUES (1, 0, 'Usmaż.', 1);`, saved)
+	must(t, err, old.Close())
+
+	st, err := Open(ctx, path)
+	must(t, err)
+	defer func() { _ = st.Close() }()
+	for id, want := range map[int64]Stage{1: StageWatch, 2: StageWatch, 3: "", 4: StageRead, 5: "", 6: "", 7: ""} {
+		if i, err := st.GetImport(ctx, id); err != nil || i.Stage != want {
+			t.Errorf("import %d: stage %q, want %q (%v)", id, i.Stage, want, err)
+		}
+	}
+	i, _ := st.GetImport(ctx, 1)
+	if i.Status != NeedsVideo || i.SourceText != "opis" || len(i.Draft.Recipe.Sections[0].Ingredients) != 2 || i.Draft.Where["time"][0] != "gotowanie zupy" {
+		t.Errorf("waiting post: %+v", i)
+	}
+	r, err := st.GetRecipe(ctx, 1)
+	if err != nil || r.Sections[0].Ingredients[0].Source != Guessed || !r.Steps[0].Guessed || r.Steps[0].FromVideo {
+		t.Errorf("recipe: %+v %v", r, err)
+	}
+}
+
 func draft() *Draft {
 	return &Draft{Missing: []string{"time"}, Recipe: Recipe{
 		Title: "Ciasto", Language: "pl", Categories: []string{"baking"}, Servings: ptr(8),
@@ -181,7 +228,7 @@ func TestQueueWaitsAndRecovers(t *testing.T) {
 	a, _, _ := st.AddImport(ctx, NewImport{SourceURL: "https://e.com/a"}, t0)
 	b, _, _ := st.AddImport(ctx, NewImport{Text: "Ciasto: 2 jajka"}, t0)
 	claim(t, st, t0, a)
-	must(t, st.RequeueImport(ctx, a, "blocked", 1, t0.Add(time.Minute)))
+	must(t, st.RequeueImport(ctx, a, "blocked", 1, t0.Add(time.Minute), time.Time{}))
 	if at, err := st.NextImportAt(ctx); !at.Equal(t0.Add(time.Minute)) || err != nil {
 		t.Errorf("next try at %v %v", at, err)
 	}
@@ -195,7 +242,7 @@ func TestQueueWaitsAndRecovers(t *testing.T) {
 	}
 
 	// Cut off again and again: the third time is the last.
-	must(t, st.RequeueImport(ctx, a, "", 0, time.Time{}))
+	must(t, st.RequeueImport(ctx, a, "", 0, time.Time{}, time.Time{}))
 	for n := range 3 {
 		claim(t, st, t0, a)
 		if count, err := st.RecoverImports(ctx); count != 1 || err != nil {
@@ -253,6 +300,12 @@ func TestSharedAgain(t *testing.T) {
 	if list, _ := st.ListImports(ctx, 10); len(list) != 1 {
 		t.Error("a removed link did not come back")
 	}
+	must(t, st.StartImport(ctx, id, t0))
+	claim(t, st, t0, id)
+	must(t, st.FinishImport(ctx, id, Result{Status: NeedsVideo, Stage: StageWatch, Draft: draft()}))
+	if _, status = add(link); status != Queued {
+		t.Errorf("a post that waits for its video shared again: %s", status)
+	}
 	withText := link
 	withText.Text = "the whole recipe"
 	if _, status = add(withText); status != Queued {
@@ -273,5 +326,77 @@ func TestSharedAgain(t *testing.T) {
 	}
 	if iid, rid, err := st.FindOther(ctx, id, "https://e.com/a"); iid != 0 || rid != 0 || err != nil {
 		t.Errorf("an import found itself: %d %d %v", iid, rid, err)
+	}
+}
+
+// TestVideoStages follows a post from its text to its video, and what is kept
+// on the way.
+func TestVideoStages(t *testing.T) {
+	ctx := context.Background()
+	st := open(t)
+	id, _, err := st.AddImport(ctx, NewImport{SourceURL: "https://t.co/a"}, t0)
+	must(t, err)
+	i := claim(t, st, t0, id)
+	i.SourceText = "opis"
+	must(t, st.SaveImportSource(ctx, i), st.SaveTextDraft(ctx, id, Result{Draft: draft(), Model: "m", TokensIn: 5}), st.SaveImportVideo(ctx, id, "a.mp4"),
+		st.RequeueImport(ctx, id, "ai_busy", 0, time.Time{}, t0))
+	if i = claim(t, st, t0, id); i.Stage != StageWatch || i.Video != "a.mp4" || !i.BusySince.Equal(t0) || i.Uploaded || i.SourceText != "opis" || i.Draft.Recipe.Sections[0].Ingredients[0].ID != 1 {
+		t.Errorf("after a pause: %+v", i)
+	}
+	if names, err := st.Videos(ctx); !slices.Equal(names, []string{"a.mp4"}) || err != nil {
+		t.Errorf("videos in use: %v %v", names, err)
+	}
+	must(t, st.FinishImport(ctx, id, Result{Status: Ready, Reason: "blocked", Stage: StageWatch, Draft: draft()}))
+	if names, _ := st.Videos(ctx); len(names) != 0 {
+		t.Errorf("videos in use after the end: %v", names)
+	}
+
+	// The video can be tried again, or uploaded. The draft from the text stays.
+	must(t, st.StartVideo(ctx, id, t0))
+	if i = claim(t, st, t0, id); i.Stage != StageWatch || i.Draft == nil || i.Video != "" {
+		t.Errorf("watching again: %+v", i)
+	}
+	if err := st.StartUpload(ctx, id, "b.mp4", t0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an upload into a running import: %v", err)
+	}
+	must(t, st.FinishImport(ctx, id, Result{Status: Failed, Reason: "blocked", Stage: StageWatch, Draft: draft()}), st.StartUpload(ctx, id, "b.mp4", t0))
+	if i = claim(t, st, t0, id); i.Stage != StageWatch || !i.Uploaded || i.Video != "b.mp4" || i.Draft == nil || i.SourceURL == "" {
+		t.Errorf("uploaded: %+v", i)
+	}
+	must(t, st.FinishImport(ctx, id, Result{Status: Ready, Stage: StageWatched, Draft: draft()}))
+	if err := st.StartVideo(ctx, id, t0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("watched twice: %v", err)
+	}
+
+	// An upload without a link, and one for text that nobody has read yet.
+	film, _, err := st.AddImport(ctx, NewImport{Video: "c.mp4"}, t0)
+	must(t, err)
+	if i = claim(t, st, t0, film); i.Stage != StageWatch || !i.Uploaded || i.SourceURL != "" {
+		t.Errorf("only a video: %+v", i)
+	}
+	must(t, st.RemoveImport(ctx, film, t0))
+	if names, _ := st.Videos(ctx); len(names) != 0 {
+		t.Errorf("a removed import keeps its video: %v", names)
+	}
+	text, _, _ := st.AddImport(ctx, NewImport{Text: "Placki: mąka"}, t0)
+	claim(t, st, t0, text)
+	must(t, st.FinishImport(ctx, text, Result{Status: Failed, Reason: "ai_unusable"}), st.StartUpload(ctx, text, "d.mp4", t0))
+	if i = claim(t, st, t0, text); i.Stage != StageRead || i.SourceText == "" {
+		t.Errorf("text with a video: %+v", i)
+	}
+
+	// A recipe that was saved during the upload keeps its import.
+	if _, err := st.SaveDraft(ctx, id, &draft().Recipe, t0); err == nil {
+		if err := st.StartUpload(ctx, id, "e.mp4", t0); !errors.Is(err, ErrNotFound) {
+			t.Errorf("an upload for a saved recipe: %v", err)
+		}
+	} else {
+		t.Error(err)
+	}
+
+	// All that wait start with one tap, and nothing else does.
+	must(t, st.FinishImport(ctx, text, Result{Status: NeedsVideo, Stage: StageWatch}))
+	if n, err := st.StartWaitingVideos(ctx, t0); n != 1 || err != nil {
+		t.Errorf("%d started, want 1 (%v)", n, err)
 	}
 }

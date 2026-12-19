@@ -58,7 +58,28 @@ const (
 	dash   = ` ?- ?| do | to | lub | or | albo | bis `
 )
 
+// minutesIn returns every time that a text names, in minutes. A number
+// without a unit could be minutes as well.
+func minutesIn(text string) map[int]bool {
+	out := map[int]bool{}
+	for _, m := range anyNumber.FindAllString(text, -1) {
+		out[int(math.Round(number(m)))] = true
+	}
+	for _, m := range hoursInText.FindAllStringSubmatch(text, -1) {
+		hours, minutes := number(m[1]), number(m[2])
+		out[int(math.Round(hours*60))], out[int(math.Round(hours*60+minutes))] = true, true
+	}
+	for words, minutes := range map[string]int{"godzinę": 60, "an hour": 60, "pół godziny": 30, "half an hour": 30, "półtorej godziny": 90, "kwadrans": 15} {
+		if strings.Contains(text, words) {
+			out[minutes] = true
+		}
+	}
+	return out
+}
+
 var (
+	whole1      = regexp.MustCompile(`(?:^| )(?:cał[yaąe]|whole|ganze[rs]?) `)
+	hoursInText = regexp.MustCompile(`(\d+(?:[.,]\d+)?) ?(?:godz\pL*|hours?|hrs?|stunden?|std|h)(?:\.? ?(?:i |and |und )?(\d+))?(?:\PL|m|$)`)
 	// A number or a range, perhaps "2x" before it, and the word after it.
 	amountInText = regexp.MustCompile(`(?:(\d+) ?[x×*] ?)?(` + digits + `)(?:(?:` + dash + `)(` + digits + `))?(?: ?(fl\.? ?oz|fluid ounces?|\pL+))?(?: (\pL+))?`)
 	dashes       = strings.NewReplacer("–", "-", "—", "-", "−", "-", "\u00a0", " ", "⁄", "/")
@@ -122,8 +143,8 @@ func check(p ingredient.Parts, unit, source string) (string, bool) {
 	if other != "" {
 		return other, true
 	}
-	// "łyżka oliwy" means one.
-	if *p.Amount == 1 && p.AmountMax == nil && quoted && unitIn(where) == unit {
+	// "łyżka oliwy" and "cały zaczyn" mean one.
+	if *p.Amount == 1 && p.AmountMax == nil && quoted && (unitIn(where) == unit || unit == ai.Piece && whole1.MatchString(where)) {
 		return unit, true
 	}
 	return "", false

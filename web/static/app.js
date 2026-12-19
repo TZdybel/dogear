@@ -144,12 +144,12 @@ function setUpForm() {
 
   // ---- Lines ----
 
-  // A guessed line keeps its mark until its text is changed or someone
-  // confirms it. The server decides the same way when the form is saved.
-  const marks = new Map(); // number of the line → its text and its mark
+  // A guessed line, or one from the video, keeps its mark until its text is
+  // changed or someone confirms it. The server decides the same way when the form is saved.
+  const marks = new Map(); // number of the line → its text, kind and mark
   const idOf = (row) => $("[name=row_id], [name=step_id]", row);
-  for (const row of form.querySelectorAll(".row.guessed")) {
-    marks.set(row.dataset.kind + idOf(row).value, { text: $("textarea", row).value, mark: $(".mark", row).cloneNode(true) });
+  for (const row of form.querySelectorAll(".row.unchecked")) {
+    marks.set(row.dataset.kind + idOf(row).value, { text: $("textarea", row).value, kind: row.classList.contains("video") ? "video" : "guessed", mark: $(".mark", row).cloneNode(true) });
   }
   function showMark(row) {
     const known = marks.get(row.dataset.kind + idOf(row)?.value);
@@ -163,7 +163,7 @@ function setUpForm() {
     const known = id && marks.get(kind + id);
     if (known) {
       row.append(known.mark.cloneNode(true));
-      row.classList.add("guessed");
+      row.classList.add("unchecked", known.kind);
       showMark(row);
     }
     return row;
@@ -462,6 +462,68 @@ function setUpForm() {
   else restoreDraft();
 }
 
+// Sends a video as soon as it is chosen and shows how far it is. Without this
+// script the same form works with its own button.
+function setUpUpload() {
+  const form = $(".upload");
+  if (!form) return;
+  const input = $("input[type=file]", form), state = $(".upload-state", form);
+  const bar = $("progress", state), words = $("span", state);
+  form.classList.add("auto");
+  let request, lock;
+
+  function end(message) {
+    request = null;
+    lock?.release();
+    lock = null;
+    window.removeEventListener("beforeunload", stay);
+    form.classList.remove("busy");
+    state.hidden = true;
+    input.value = "";
+    if (message) toast(message);
+  }
+  const stay = (e) => e.preventDefault(); // the browser asks before leaving
+
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    if (!file || request) return;
+    if (file.size > Number(form.dataset.limit)) { end(form.dataset.large); return; }
+    const body = new FormData();
+    body.append("video", file, "video");
+    request = new XMLHttpRequest();
+    request.open("POST", form.action);
+    request.setRequestHeader("Accept", "text/plain");
+    request.upload.addEventListener("progress", (e) => {
+      if (!e.lengthComputable) return;
+      const percent = Math.floor(100 * e.loaded / e.total);
+      bar.value = percent;
+      words.textContent = percent < 100 ? words.dataset.sending + " " + percent + "%" : words.dataset.sent;
+    });
+    request.addEventListener("load", (e) => {
+      const { status, responseText, responseURL } = e.target;
+      const there = new URL(responseURL || location.href);
+      if (status < 300 && there.pathname === "/review") {
+        end();
+        location.assign(there);
+        return;
+      }
+      end(responseText && responseText.length < 300 && status < 600 && status !== 500 ? responseText.trim() : form.dataset.failed);
+    });
+    request.addEventListener("error", () => end(form.dataset.failed));
+    request.addEventListener("abort", () => end());
+    bar.value = 0;
+    words.textContent = words.dataset.sending;
+    form.classList.add("busy");
+    state.hidden = false;
+    window.addEventListener("beforeunload", stay);
+    request.send(body);
+    // A phone that goes to sleep would stop the upload.
+    try { lock = await navigator.wakeLock?.request("screen"); } catch { /* it works without */ }
+    if (!request) { lock?.release(); lock = null; }
+  });
+  $("button", state).addEventListener("click", () => request?.abort());
+}
+
 // Messages such as "saved" come with the address. Take them out of it, so
 // that reloading or coming back doesn't repeat them.
 function tidyAddress() {
@@ -477,3 +539,4 @@ setUpTheme();
 setUpWakeLock();
 setUpBackLink();
 setUpForm();
+setUpUpload();

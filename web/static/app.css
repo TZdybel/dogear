@@ -34,6 +34,7 @@
   --green: #527c00;
   --accent: light-dark(#477000, #b7e04c);
   --corgi: #ff8a3c;
+  --video: light-dark(#2f6fb0, #7db8f0);
   --on-corgi: #2a0f00;
   --danger: light-dark(#a2341d, #f5a893);
   --radius: 1.15rem;
@@ -179,7 +180,7 @@ legend { padding: 0; }
 .home-head + .flash { margin: -1.2rem 0 3.2rem; }
 .search-row { position: relative; display: flex; gap: .6rem; }
 /* The corgi looks over the top of the search field. */
-.peek { position: absolute; right: 5.4rem; top: -3.2rem; width: 4.6rem; height: auto; pointer-events: none; }
+.peek { position: absolute; right: 10.5rem; top: -3.2rem; width: 4.6rem; height: auto; pointer-events: none; }
 .search {
   position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: .6rem; padding-left: 1.1rem;
   border-radius: 2rem; background: var(--card); color: var(--muted); box-shadow: 0 .4rem 1.5rem var(--shadow);
@@ -331,12 +332,19 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .actions .button { min-height: 3.3rem; }
 .actions .button-plain { box-shadow: 0 0 0 1px var(--rule); }
 
-/* ---------- Guessed values ---------- */
+/* ---------- Values nobody has checked ---------- */
 
-/* Never by colour alone: a dashed line and the word. */
-.guess { text-decoration: underline dashed var(--corgi) 2px; text-underline-offset: .28em; }
-.row.guessed:not(.edited):not(:has(.mark :checked)) textarea { outline: 2px dashed var(--corgi); outline-offset: -2px; }
-.row.guessed textarea:focus-visible { outline: 3px solid var(--corgi) !important; }
+/* Never by colour alone: a line and words. Guesses have a dashed line, what
+   comes from the video a dotted one and the words that were said. */
+.unchecked:not(.row) { text-decoration: underline dashed var(--corgi) 2px; text-underline-offset: .28em; }
+.unchecked.video:not(.row) { text-decoration: underline dotted var(--video) 3px; }
+.row.unchecked:not(.edited):not(:has(.mark :checked)) textarea { outline: 2px dashed var(--corgi); outline-offset: -2px; }
+.row.unchecked.video:not(.edited):not(:has(.mark :checked)) textarea { outline: 3px dotted var(--video); outline-offset: -3px; }
+.quote { color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
+.ingredients .quote { font-size: .85em; }
+.mark .quote { font-weight: 400; }
+.mark:has(.quote) { padding-block: .3rem .6rem; line-height: 1.35; }
+.row.unchecked textarea:focus-visible { outline: 3px solid var(--corgi) !important; }
 .mark { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; padding-left: 1rem; color: var(--muted); font-size: .95rem; font-weight: 600; }
 .row.edited .mark { display: none; }
 .mark label { cursor: pointer; }
@@ -345,6 +353,9 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 /* Confirmed: the word is gone, and the button shows that it is done. */
 .mark:has(:checked) > span { display: none; }
 .mark :checked + span { color: var(--muted); padding-left: 0; }
+.mark label { flex: none; margin-left: auto; }
+.notice > p { margin: 0; }
+.notice > p + p { margin-top: .5rem; }
 .notice { margin: 0 0 1.2rem; padding: .8rem 1.1rem; border-radius: var(--radius); background: light-dark(#ffe3c6, #4d3014); }
 
 .original { margin-top: 1.5rem; }
@@ -361,6 +372,17 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .paste { display: grid; gap: .8rem; }
 .paste label { margin: 0; }
 .paste textarea { field-sizing: content; width: 100%; min-height: 9rem; max-height: 60vh; padding: .8rem 1.1rem; border: 0; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); resize: none; }
+.upload { display: grid; gap: .8rem; margin-bottom: .8rem; }
+.upload .hint { margin: 0 .4rem; }
+/* With our script, choosing a video sends it. */
+.upload.auto input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.upload.auto > button, .upload.busy > label { display: none; }
+.upload .button:has(:focus-visible) { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.upload-state { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: 1rem 1.1rem .4rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); }
+.upload-state[hidden] { display: none; }
+.upload-state progress { width: 100%; height: .7rem; accent-color: var(--green); }
+.upload-state button { margin-left: auto; }
+.waiting { margin-bottom: 1.2rem; }
 .or { display: flex; align-items: center; gap: 1rem; margin: 1.6rem 0; color: var(--muted); }
 .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
 .button-wide { width: 100%; box-shadow: 0 .25rem 1rem var(--shadow); }
@@ -383,6 +405,10 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 
 .box { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; padding: .9rem 1.1rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); }
 .box small { display: block; }
+.card-box { margin-bottom: 1rem; padding: 1.1rem 1.2rem 1.2rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); }
+.card-box h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
+.card-box p { margin: 0; }
+.card-box .button { margin-top: 1rem; }
 
 @media (min-width: 46rem) {
   .cards { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); column-gap: 1.4rem; }

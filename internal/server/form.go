@@ -70,23 +70,29 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 			p.Ingredients = append(p.Ingredients, rowView{Kind: "section", Text: sec.Name})
 		}
 		for _, ing := range sec.Ingredients {
-			row := rowView{Kind: "ingredient", Text: s.lineText(recipe.Language, ing), Guessed: ing.Source == store.Guessed && ing.ID != 0}
-			p.Guesses = p.Guesses || row.Guessed
+			row := rowView{Kind: "ingredient", Text: s.lineText(recipe.Language, ing)}
 			if ing.ID != 0 {
-				row.ID = strconv.FormatInt(ing.ID, 10)
+				row.ID, row.Mark, row.Quote = strconv.FormatInt(ing.ID, 10), amountMark(ing.Source), ing.Quote
 			}
+			p.count(row)
 			p.Ingredients = append(p.Ingredients, row)
 		}
 	}
 	for _, step := range recipe.Steps {
-		row := rowView{Text: step.Text, Guessed: step.Guessed && step.ID != 0}
+		row := rowView{Text: step.Text}
 		if step.ID != 0 {
-			row.ID = strconv.FormatInt(step.ID, 10)
+			row.ID, row.Mark = strconv.FormatInt(step.ID, 10), stepMark(step)
 		}
-		p.Guesses = p.Guesses || row.Guessed
+		p.count(row)
 		p.StepRows = append(p.StepRows, row)
 	}
 	return p
+}
+
+// count notes which kinds of marks the form shows, to explain them.
+func (p *formPage) count(row rowView) {
+	p.Guesses = p.Guesses || row.Mark == markGuessed
+	p.Heard = p.Heard || row.Mark == markVideo
 }
 
 // lineText is an ingredient as one line for the form.
@@ -241,7 +247,7 @@ func (s *server) readIngredients(f url.Values, lang string, current *store.Recip
 				if ing.Name == "" && ing.NameAfterAmount == old.NameAfterAmount {
 					ing.Name = old.Name
 				}
-			case ing.Source == store.Guessed && slices.Contains(f["agreed"], ids[n]):
+			case ing.Source.Unchecked() && slices.Contains(f["agreed"], ids[n]):
 				ing.Source = store.Confirmed
 			}
 			last := &out[len(out)-1]
@@ -254,11 +260,11 @@ func (s *server) readIngredients(f url.Values, lang string, current *store.Recip
 // readSteps reads the steps. One that was not touched keeps its mark until
 // someone confirms it.
 func readSteps(f url.Values, current *store.Recipe) []store.Step {
-	guessed := map[string]store.Step{}
+	marked := map[string]store.Step{}
 	if current != nil {
 		for _, st := range current.Steps {
-			if st.Guessed {
-				guessed[strconv.FormatInt(st.ID, 10)] = st
+			if st.Unchecked() {
+				marked[strconv.FormatInt(st.ID, 10)] = st
 			}
 		}
 	}
@@ -270,7 +276,7 @@ func readSteps(f url.Values, current *store.Recipe) []store.Step {
 		}
 		step := store.Step{Text: text}
 		if n < len(ids) {
-			if old, ok := guessed[ids[n]]; ok && cleanText(old.Text, 3000) == text && !slices.Contains(f["agreed_step"], ids[n]) {
+			if old, ok := marked[ids[n]]; ok && cleanText(old.Text, 3000) == text && !slices.Contains(f["agreed_step"], ids[n]) {
 				step = old
 			}
 		}

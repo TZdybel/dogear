@@ -285,6 +285,14 @@ func (f *Folder) Exists(name string) bool {
 	return ok && f.has(Large(name)) && f.has(Small(name))
 }
 
+// Read opens the whole photo of a picture.
+func (f *Folder) Read(name string) (io.ReadCloser, error) {
+	if _, _, ok := parse(name); !ok {
+		return nil, os.ErrNotExist
+	}
+	return f.root.Open(Large(name))
+}
+
 func (f *Folder) has(file string) bool {
 	_, err := f.root.Stat(file)
 	return err == nil

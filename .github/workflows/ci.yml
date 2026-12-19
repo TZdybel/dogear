@@ -5,12 +5,14 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch: # for the pull requests of update-ytdlp.yml
+  workflow_call: # before release-ytdlp.yml builds an image
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

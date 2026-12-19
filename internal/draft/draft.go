@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -33,24 +34,127 @@ type Words interface {
 	Plural(id string, count any, kv ...any) string
 }
 
-// Build makes a draft. source is the text the AI was given. ok is false if
-// the AI found no recipe in it, or only its name.
+// Build makes a draft from what the AI read in a text. source is that text.
+// ok is false if the AI found no recipe in it, or only its name.
 func Build(a *ai.Answer, source string, words Words) (d *store.Draft, ok bool) {
-	d = &store.Draft{Recipe: store.Recipe{
-		Title: line(a.Title, 200), Language: Language, Calories: line(a.AuthorCalories, 200),
-		Servings: whole(a.Servings, 99), PrepMinutes: whole(a.PrepMinutes, 9999), CookMinutes: whole(a.CookMinutes, 9999),
-	}}
-	r := &d.Recipe
+	b := builder{source: readable(source), words: words}
+	d = &store.Draft{Recipe: b.basics(a)}
 	if !a.HasRecipe {
 		return d, false
 	}
-	for _, c := range store.Categories {
-		if slices.Contains(a.Categories, c) {
-			r.Categories = append(r.Categories, c)
+	return b.finish(d, b.read(a), b.steps(a), a.Missing)
+}
+
+// basics is everything of an answer but the ingredients and steps.
+// Servings and times can't be marked as guessed, so they must be in the text.
+func (b builder) basics(a *ai.Answer) store.Recipe {
+	r := store.Recipe{Title: line(a.Title, 200), Language: Language, Calories: line(a.AuthorCalories, 200), Servings: whole(a.Servings, 99)}
+	if n := r.Servings; n != nil && !b.names(*n) {
+		r.Servings = nil
+	}
+	told := minutesIn(b.source)
+	if n := whole(a.PrepMinutes, 9999); n != nil && told[*n] {
+		r.PrepMinutes = n
+	}
+	if n := whole(a.CookMinutes, 9999); n != nil && told[*n] {
+		r.CookMinutes = n
+	}
+	if a.HasRecipe {
+		for _, c := range store.Categories {
+			if slices.Contains(a.Categories, c) {
+				r.Categories = append(r.Categories, c)
+			}
 		}
 	}
+	return r
+}
 
-	text := readable(source)
+// names reports whether the text has a number, in digits or as a word.
+func (b builder) names(n int) bool {
+	if slices.Contains(anyNumber.FindAllString(b.source, -1), strconv.Itoa(n)) {
+		return true
+	}
+	for word := range strings.FieldsFuncSeq(b.source, func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if v, ok := value(word); ok && v == float64(n) {
+			return true
+		}
+	}
+	return false
+}
+
+type builder struct {
+	source  string // in readable form
+	words   Words
+	watched bool // the AI saw the video
+}
+
+// item is an ingredient on its way into a draft.
+type item struct {
+	store.Ingredient
+	optional bool
+	sameAs   int64 // the ID in an earlier draft, or 0
+}
+
+type section struct {
+	name  string
+	items []item
+}
+
+// read checks the ingredients of an answer.
+func (b builder) read(a *ai.Answer) []section {
+	var out []section
+	count := 0
+	for _, sec := range a.Sections[:min(len(a.Sections), maxSections)] {
+		s := section{name: line(sec.Name, 100)}
+		for _, raw := range sec.Ingredients {
+			ing, known := b.ingredient(raw)
+			if !known || count == maxIngredients {
+				continue
+			}
+			count++
+			i := item{Ingredient: ing, optional: raw.Optional}
+			if raw.SameAs != nil {
+				i.sameAs = *raw.SameAs
+			}
+			s.items = append(s.items, i)
+		}
+		if len(s.items) > 0 {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 1 && len(a.Sections) == 1 {
+		out[0].name = "" // one group needs no name
+	}
+	return out
+}
+
+// steps checks the steps of an answer. They are nil if the AI only made them
+// up: that is worse than none.
+func (b builder) steps(a *ai.Answer) []store.Step {
+	var out []store.Step
+	stated := false
+	for _, st := range a.Steps[:min(len(a.Steps), maxSteps)] {
+		text := celsius(block(st.Text, 3000))
+		if text == "" {
+			continue
+		}
+		step := store.Step{Text: text, Guessed: st.Source != ai.FromText && (!b.watched || st.Source != ai.FromVideo)}
+		stated = stated || !step.Guessed
+		// Temperatures and times are often only spoken, and the AI can
+		// mishear them. Those that the text has as well are safe.
+		step.FromVideo = b.watched && !step.Guessed && !b.numbersInSource(block(st.Text, 3000))
+		out = append(out, step)
+	}
+	if !stated {
+		return nil
+	}
+	return out
+}
+
+// finish puts the parts together and finds out what is missing.
+func (b builder) finish(d *store.Draft, sections []section, steps []store.Step, gaps []ai.Gap) (*store.Draft, bool) {
+	r := &d.Recipe
+	r.Sections, r.Steps, d.Missing, d.Where = nil, steps, nil, nil
 	missing := map[string]bool{}
 	where := map[string][]string{}
 	add := func(code, about string) {
@@ -58,46 +162,27 @@ func Build(a *ai.Answer, source string, words Words) (d *store.Draft, ok bool) {
 			where[code] = append(where[code], about)
 		}
 	}
-	count := 0
-	for _, sec := range a.Sections[:min(len(a.Sections), maxSections)] {
-		out := store.Section{Name: line(sec.Name, 100)}
-		for _, raw := range sec.Ingredients {
-			ing, known := ingredientFrom(raw, text, words)
-			if !known || count == maxIngredients {
-				continue
-			}
-			count++
+	for _, sec := range sections {
+		out := store.Section{Name: sec.name}
+		for _, i := range sec.items {
 			// What can be left out may lack an amount. It is still marked.
-			if ing.Source == store.Guessed && !raw.Optional {
+			if i.Source == store.Guessed && !i.optional {
 				missing["amounts"] = true
-				add("amounts", cmp.Or(ing.Name, ing.NameAfterAmount))
+				add("amounts", cmp.Or(i.Name, i.NameAfterAmount))
 			}
-			out.Ingredients = append(out.Ingredients, ing)
+			out.Ingredients = append(out.Ingredients, i.Ingredient)
 		}
 		if len(out.Ingredients) > 0 {
 			r.Sections = append(r.Sections, out)
 		}
 	}
-	if len(r.Sections) == 1 && count > 0 && len(a.Sections) == 1 {
-		r.Sections[0].Name = "" // one group needs no name
-	}
-
-	stated := false
-	for _, st := range a.Steps[:min(len(a.Steps), maxSteps)] {
-		if text := celsius(block(st.Text, 3000)); text != "" {
-			guessed := st.Source != ai.FromText
-			stated = stated || !guessed
-			r.Steps = append(r.Steps, store.Step{Text: text, Guessed: guessed})
-		}
-	}
-	if !stated {
-		r.Steps = nil // a method that is only made up is worse than none
+	if len(steps) == 0 {
 		missing["steps"] = true
 	}
-	if count == 0 {
+	if len(r.Sections) == 0 {
 		missing["ingredients"] = true
 	}
-	for _, gap := range a.Missing {
+	for _, gap := range gaps {
 		// Amounts are judged by our own check alone.
 		if gap.What != "amounts" && slices.Contains(ai.Missing, gap.What) {
 			missing[gap.What] = true
@@ -112,12 +197,18 @@ func Build(a *ai.Answer, source string, words Words) (d *store.Draft, ok bool) {
 	if len(where) > 0 {
 		d.Where = where
 	}
-	return d, count > 0 || stated
+	return d, len(r.Sections) > 0 || len(steps) > 0
 }
 
-// Complete reports whether the text told the whole recipe. Posts for which
-// it did not wait until the app can read their video (Milestone 4).
+// Complete reports whether the text told the whole recipe. If it did not,
+// the video of a post is watched as well.
 func Complete(d *store.Draft) bool { return len(d.Missing) == 0 }
+
+// Useful reports whether a draft holds a part of a recipe, and not only a
+// title.
+func Useful(d *store.Draft) bool {
+	return d != nil && (len(d.Recipe.Sections) > 0 || len(d.Recipe.Steps) > 0)
+}
 
 // Polish reports whether the steps are in Polish. The AI sometimes forgets to
 // translate them. Short texts can't be judged and pass.
@@ -136,9 +227,10 @@ func Polish(d *store.Draft) bool {
 	return all < 120 || own*100 >= all
 }
 
-// ingredientFrom checks and converts one ingredient. ok is false if it has
-// no name.
-func ingredientFrom(raw ai.Ingredient, source string, words Words) (out store.Ingredient, ok bool) {
+// ingredient checks and converts one ingredient. ok is false if it has no
+// name.
+func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
+	source, words := b.source, b.words
 	p := ingredient.Parts{
 		Name: line(raw.Name, 200), NameAfterAmount: line(raw.NameAfterAmount, 200), Remark: line(raw.Remark, 200),
 		Original: line(raw.Original, 300), Amount: amount(raw.Amount), AmountMax: amount(raw.AmountMax),
@@ -180,12 +272,21 @@ func ingredientFrom(raw ai.Ingredient, source string, words Words) (out store.In
 	if unit == ingredient.ToTaste || unit == ingredient.Some {
 		// No number, so nothing to check and nothing guessed.
 		p.Amount, p.AmountMax, p.Unit = nil, nil, unit
+		if p.Remark == "do smaku" {
+			p.Remark = "" // "sól do smaku" says it already
+		}
 		if unit == ingredient.ToTaste && p.Name != "" {
 			p.NameAfterAmount = "" // "sól do smaku", not "soli"
 		}
 		return store.Ingredient{Parts: p, Source: store.Stated}, true
 	}
 	out.Source = store.Guessed
+	heard := b.watched && raw.AmountSource == ai.FromVideo
+	quote := line(raw.Quote, 200)
+	if p.Amount == nil && heard && !metric(unit) && unitIn(readable(quote)) == unit {
+		one := 1.0 // "a pinch of salt"
+		p.Amount = &one
+	}
 	if p.Amount == nil && raw.AmountSource == ai.FromText && !metric(unit) && unitIn(readable(p.Original)) == unit {
 		one := 1.0 // "a pinch of salt"
 		p.Amount = &one
@@ -206,11 +307,16 @@ func ingredientFrom(raw ai.Ingredient, source string, words Words) (out store.In
 			unit, out.Source = found, store.Stated
 		}
 	}
+	if heard {
+		if found, there := spoken(p, unit, quote); there {
+			unit, out.Source, out.Quote = found, store.FromVideo, quote
+		}
+	}
 	if out.Source == store.Guessed && unit == ai.CupUS {
 		unit = "cup_250" // a guess needs no American measure
 	}
 	if !convert(&p, unit, raw.CupGrams, words) {
-		out.Source = store.Guessed
+		out.Source, out.Quote = store.Guessed, ""
 	}
 	if p.Unit == "" && *p.Amount == 1 && p.AmountMax == nil && p.Name != "" {
 		p.NameAfterAmount = p.Name // "1 szalotka": after one, always the basic form

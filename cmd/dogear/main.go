@@ -13,8 +13,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -28,9 +30,11 @@ import (
 	"github.com/TZdybel/dogear/internal/importer"
 	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/server"
+	"github.com/TZdybel/dogear/internal/snapshot"
 	"github.com/TZdybel/dogear/internal/social"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/tlsserve"
+	"github.com/TZdybel/dogear/internal/video"
 )
 
 // version is set at build time with -ldflags "-X main.version=…".
@@ -62,6 +66,13 @@ func run(logger *slog.Logger) error {
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return fmt.Errorf("creating data folder: %w", err)
 	}
+	// In the image, yt-dlp runs as another user. The folder may have been made
+	// by Docker or Home Assistant, readable for everyone.
+	if os.Geteuid() == 0 {
+		if err := os.Chmod(cfg.DataDir, 0o700); err != nil { //nolint:gosec // a folder needs the x
+			return fmt.Errorf("closing the data folder to other users: %w", err)
+		}
+	}
 	st, err := store.Open(ctx, filepath.Join(cfg.DataDir, "dogear.db"))
 	if err != nil {
 		return err
@@ -72,15 +83,26 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	defer func() { _ = pictures.Close() }()
+	videos, err := video.Open(filepath.Join(cfg.DataDir, "videos"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = videos.Close() }()
+
+	snapshots, err := snapshot.Open(filepath.Join(cfg.DataDir, "snapshots"), st)
+	if err != nil {
+		return err
+	}
 
 	// Links are imported only with a key for the AI.
 	var wake func()
+	sweepVideos := func(context.Context, time.Time) {}
 	if cfg.GeminiKey != "" {
-		worker, err := newWorker(ctx, cfg, st, pictures, logger)
+		worker, err := newWorker(ctx, cfg, st, pictures, videos, logger)
 		if err != nil {
 			return err
 		}
-		wake = worker.Wake
+		wake, sweepVideos = worker.Wake, worker.SweepVideos
 		var running sync.WaitGroup
 		running.Go(func() { worker.Run(ctx) })
 		// Before the database closes, an import that was cut off goes back
@@ -94,6 +116,9 @@ func run(logger *slog.Logger) error {
 		HTTPS:      cfg.TLS,
 		Store:      st,
 		Pictures:   pictures,
+		Videos:     videos,
+		Snapshots:  snapshots,
+		YTDLP:      ytdlpVersion(),
 		Translator: tr,
 		Location:   cfg.Location,
 		Logger:     logger,
@@ -130,13 +155,26 @@ func run(logger *slog.Logger) error {
 	}
 
 	go func() {
-		for {
-			server.CleanUp(ctx, st, pictures, time.Now(), logger)
-			select {
-			case <-ctx.Done():
+		var cleaned time.Time
+		for ; ; sleepOneHour(ctx) {
+			if ctx.Err() != nil {
 				return
-			case <-time.After(24 * time.Hour):
 			}
+			// The copy comes before anything is deleted for good.
+			if made, err := snapshots.Daily(ctx, time.Now().In(cfg.Location)); err != nil {
+				logger.Error("daily copy of the database", "err", err)
+			} else if made {
+				logger.Info("daily copy of the database made")
+			}
+			if time.Since(cleaned) < 24*time.Hour {
+				continue
+			}
+			server.CleanUp(ctx, st, pictures, time.Now(), logger)
+			if !cleaned.IsZero() { // at the start, the worker does it
+				// Not those that someone is uploading right now.
+				sweepVideos(ctx, time.Now().Add(-time.Hour))
+			}
+			cleaned = time.Now()
 		}
 	}()
 
@@ -169,14 +207,37 @@ func run(logger *slog.Logger) error {
 		logger.Info("shutting down")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+		// An upload that is still running is cut off. Nothing of it stays.
 		if err := srv.Shutdown(shutdownCtx); err != nil {
-			return err
+			logger.Warn("closing open connections", "err", err)
+			_ = srv.Close()
 		}
 	}
 	return nil
 }
 
-func newWorker(ctx context.Context, cfg config.Config, st *store.Store, pictures *picture.Folder, logger *slog.Logger) (*importer.Worker, error) {
+func sleepOneHour(ctx context.Context) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(time.Hour):
+	}
+}
+
+// ytdlpVersion reads the version that the image notes next to yt-dlp.
+// Asking the program itself would take seconds on a small computer.
+func ytdlpVersion() string {
+	path, err := exec.LookPath("yt-dlp")
+	if err == nil {
+		path, err = filepath.EvalSymlinks(path)
+	}
+	if err != nil {
+		return ""
+	}
+	version, _ := os.ReadFile(filepath.Join(filepath.Dir(path), "VERSION")) //nolint:gosec // part of the image
+	return strings.TrimSpace(string(version))
+}
+
+func newWorker(ctx context.Context, cfg config.Config, st *store.Store, pictures *picture.Folder, videos *video.Folder, logger *slog.Logger) (*importer.Worker, error) {
 	gemini, err := ai.NewGemini(ctx, cfg.GeminiKey.Reveal(), cmp.Or(cfg.GeminiModel, ai.DefaultModel), "")
 	if err != nil {
 		return nil, err
@@ -185,8 +246,9 @@ func newWorker(ctx context.Context, cfg config.Config, st *store.Store, pictures
 	if err != nil {
 		return nil, err
 	}
+	social.CleanTemp(logger)
 	web := fetch.New()
 	return importer.New(importer.Worker{
-		Store: st, Web: web, Social: social.New(web), AI: gemini, Pictures: pictures, Words: words, Logger: logger,
+		Store: st, Web: web, Social: social.New(web, logger), AI: gemini, Pictures: pictures, Videos: videos, Words: words, Logger: logger,
 	}), nil
 }

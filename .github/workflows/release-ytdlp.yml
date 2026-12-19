@@ -1,0 +1,114 @@
+# Releases a new patch version after the pull request of update-ytdlp.yml was
+# merged. The image comes first. Only when it is tested, pushed and scanned
+# do the version, the changelog and the tag follow, so Home Assistant never
+# offers a version without an image.
+#
+# It starts only from a push to master, which nobody without write access can
+# make, and only if that push is the merge of our own pull request.
+name: Release yt-dlp update
+
+on:
+  push:
+    branches: [master]
+    paths: [Dockerfile]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-ytdlp
+
+jobs:
+  decide:
+    name: Is this a merged yt-dlp update?
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.decide.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          merged="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq "[.[] | select(
+            .merged_at != null and .base.ref == \"master\" and .head.ref == \"update/yt-dlp\"
+            and .head.repo.full_name == \"$GITHUB_REPOSITORY\" and .user.login == \"github-actions[bot]\")] | length")"
+          if [ "$merged" = "0" ]; then
+            echo "Not a yt-dlp update: nothing to release."
+            exit 0
+          fi
+          # Master may have a newer version by now, from the merge before.
+          git checkout origin/master -- dogear/config.yaml dogear/CHANGELOG.md
+          current="$(sed -n 's/^version: "\(.*\)"$/\1/p' dogear/config.yaml)"
+          if ! git rev-parse -q --verify "refs/tags/v$current" > /dev/null; then
+            echo "Version $current is not released yet. Release it first." >&2
+            exit 1
+          fi
+          next="$(go run ./tools/ytdlp -next)"
+          if git rev-parse -q --verify "refs/tags/v$next" > /dev/null; then
+            echo "Version $next exists already. An image is never replaced." >&2
+            exit 1
+          fi
+          ytdlp="$(sed -n 's/^ARG YTDLP_VERSION=//p' Dockerfile)"
+          if git show "v$current:Dockerfile" | grep -qx "ARG YTDLP_VERSION=$ytdlp"; then
+            echo "Version $current has yt-dlp $ytdlp already: nothing to release."
+            exit 0
+          fi
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test
+    needs: decide
+    if: needs.decide.outputs.version != ''
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    name: Image
+    needs: [decide, test]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.decide.outputs.version }}
+
+  publish:
+    name: Offer it in Home Assistant
+    needs: [decide, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Write version and changelog, then tag
+        env:
+          VERSION: ${{ needs.decide.outputs.version }}
+        run: |
+          if [ "$(go run ./tools/ytdlp -next)" != "$VERSION" ]; then
+            echo "Master has another version by now." >&2
+            exit 1
+          fi
+          go run ./tools/ytdlp -release
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Release $VERSION" dogear/config.yaml dogear/CHANGELOG.md
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:master "v$VERSION"

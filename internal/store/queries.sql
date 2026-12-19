@@ -1,6 +1,6 @@
 -- name: CreateImport :one
-INSERT INTO imports (source_url, page_url, pasted, source_text, status, queued_at, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO imports (source_url, page_url, pasted, source_text, status, queued_at, created_at, stage, video, uploaded)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_url) DO NOTHING
 RETURNING id;
 
@@ -37,14 +37,37 @@ WHERE i.removed_at IS NULL AND i.status <> 'duplicate'
 -- Puts an import in the queue and forgets what an earlier try left behind.
 UPDATE imports
 SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, draft = '',
-    recipe_id = NULL, source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = ''
+    recipe_id = NULL, source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = '',
+    stage = '', video = '', uploaded = 0, busy_since = NULL
 WHERE id = sqlc.arg(id) AND status <> 'working';
 
 -- name: StartImportFromText :execrows
 UPDATE imports
 SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, draft = '',
-    recipe_id = NULL, pasted = 1, source_text = sqlc.arg(source_text), source_extra = ''
+    recipe_id = NULL, pasted = 1, source_text = sqlc.arg(source_text), source_extra = '',
+    stage = '', video = '', uploaded = 0, busy_since = NULL
 WHERE id = sqlc.arg(id) AND status <> 'working';
+
+-- name: StartVideo :execrows
+-- The text was read before and gave no whole recipe. Only the video is left.
+UPDATE imports
+SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, video = '', uploaded = 0, busy_since = NULL
+WHERE id = sqlc.arg(id) AND stage = 'watch' AND status IN ('needs_video', 'no_recipe', 'failed', 'ready');
+
+-- name: StartWaitingVideos :execrows
+UPDATE imports
+SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, video = '', uploaded = 0, busy_since = NULL
+WHERE stage = 'watch' AND status IN ('needs_video', 'no_recipe') AND removed_at IS NULL;
+
+-- name: StartUpload :execrows
+-- What is known from the text stays, and what the AI found in it as well.
+UPDATE imports
+SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, recipe_id = NULL,
+    video = sqlc.arg(video), uploaded = 1, busy_since = NULL,
+    draft = CASE WHEN stage = 'watch' THEN draft ELSE '' END,
+    stage = CASE WHEN stage = 'watch' OR source_text = '' THEN 'watch' ELSE 'read' END
+WHERE imports.id = sqlc.arg(id) AND status NOT IN ('working', 'duplicate')
+  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL);
 
 -- name: ClaimImport :one
 UPDATE imports
@@ -60,7 +83,7 @@ WHERE status = 'queued' AND removed_at IS NULL AND next_at IS NOT NULL;
 
 -- name: RequeueImport :execrows
 UPDATE imports
-SET status = 'queued', reason = ?, attempts = ?, next_at = ?
+SET status = 'queued', reason = ?, attempts = ?, next_at = ?, busy_since = ?
 WHERE id = ? AND status = 'working';
 
 -- name: RecoverImports :execrows
@@ -73,13 +96,28 @@ WHERE status = 'working';
 
 -- name: SaveImportSource :execrows
 UPDATE imports
-SET page_url = ?, source_text = ?, source_extra = ?, title = ?, author = ?, cover = ?, attempts = 0
+SET page_url = ?, source_text = ?, source_extra = ?, title = ?, author = ?, cover = ?, attempts = 0, stage = 'read'
 WHERE id = ? AND status = 'working';
+
+-- name: SaveTextDraft :execrows
+-- The text was not enough. What it gave is kept, and the video is next.
+UPDATE imports
+SET draft = ?, stage = 'watch', attempts = 0, busy_since = NULL, ai_model = ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?
+WHERE id = ? AND status = 'working';
+
+-- name: SaveImportVideo :execrows
+UPDATE imports SET video = ?, attempts = 0 WHERE id = ? AND status = 'working';
+
+-- name: ListVideos :many
+-- Videos that an import still needs.
+SELECT video FROM imports WHERE video <> '' AND status IN ('queued', 'working') AND removed_at IS NULL;
 
 -- name: FinishImport :execrows
 UPDATE imports
-SET status = ?, reason = ?, draft = ?, ai_model = ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, next_at = NULL
-WHERE id = ? AND status = 'working';
+SET status = sqlc.arg(status), reason = sqlc.arg(reason), stage = sqlc.arg(stage), video = '', draft = sqlc.arg(draft),
+    ai_model = CASE WHEN CAST(sqlc.arg(ai_model) AS TEXT) = '' THEN ai_model ELSE CAST(sqlc.arg(ai_model) AS TEXT) END,
+    tokens_in = tokens_in + sqlc.arg(tokens_in), tokens_out = tokens_out + sqlc.arg(tokens_out), next_at = NULL, busy_since = NULL
+WHERE id = sqlc.arg(id) AND status = 'working';
 
 -- name: MarkDuplicate :execrows
 -- page_url stays empty, so that the first import keeps being the one found.
@@ -118,6 +156,10 @@ SELECT id, title, title_search, language, servings, prep_minutes, cook_minutes, 
 FROM recipes
 WHERE id = ?;
 
+-- name: AllRecipes :many
+-- Also those in the trash.
+SELECT id FROM recipes ORDER BY id;
+
 -- name: ListCategories :many
 SELECT category FROM recipe_categories WHERE recipe_id = ?;
 
@@ -129,14 +171,14 @@ ORDER BY position;
 
 -- name: ListIngredients :many
 SELECT i.id, i.section_id, i.position, i.amount, i.amount_max, i.unit, i.name,
-       i.name_after_amount, i.remark, i.original_text, i.amount_source
+       i.name_after_amount, i.remark, i.original_text, i.amount_source, i.amount_quote
 FROM ingredients i
 JOIN ingredient_sections s ON s.id = i.section_id
 WHERE s.recipe_id = ?
 ORDER BY s.position, i.position;
 
 -- name: ListSteps :many
-SELECT id, text, guessed FROM steps WHERE recipe_id = ? ORDER BY position;
+SELECT id, text, guessed, from_video FROM steps WHERE recipe_id = ? ORDER BY position;
 
 -- name: CreateRecipe :one
 INSERT INTO recipes (title, title_search, language, servings, prep_minutes, cook_minutes,
@@ -161,11 +203,11 @@ INSERT INTO ingredient_sections (recipe_id, position, name) VALUES (?, ?, ?) RET
 
 -- name: AddIngredient :exec
 INSERT INTO ingredients (section_id, position, amount, amount_max, unit, name,
-                         name_after_amount, remark, original_text, amount_source)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                         name_after_amount, remark, original_text, amount_source, amount_quote)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: AddStep :exec
-INSERT INTO steps (recipe_id, position, text, guessed) VALUES (?, ?, ?, ?);
+INSERT INTO steps (recipe_id, position, text, guessed, from_video) VALUES (?, ?, ?, ?, ?);
 
 -- name: DeleteCategories :exec
 DELETE FROM recipe_categories WHERE recipe_id = ?;

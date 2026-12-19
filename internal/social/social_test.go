@@ -3,11 +3,16 @@ package social
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/TZdybel/dogear/internal/fetch"
 	"github.com/TZdybel/dogear/internal/importer"
 )
 
@@ -43,6 +48,12 @@ func (w web) Follow(_ context.Context, _ string, final func(string) bool) (strin
 	return w.to, w.err
 }
 
+func (w web) Proxy(ctx context.Context, limit int64) (*fetch.Proxy, error) {
+	return fetch.New().Proxy(ctx, limit)
+}
+
+func quiet() *slog.Logger { return slog.New(slog.DiscardHandler) }
+
 func reason(err error) (string, bool) {
 	var p *importer.Problem
 	if !errors.As(err, &p) {
@@ -52,15 +63,15 @@ func reason(err error) (string, bool) {
 }
 
 func TestResolve(t *testing.T) {
-	at, err := New(web{to: "https://www.tiktok.com/@a/video/7706154029876808993?_r=1"}).Resolve(context.Background(), "https://vm.tiktok.com/x/")
+	at, err := New(web{to: "https://www.tiktok.com/@a/video/7706154029876808993?_r=1"}, quiet()).Resolve(context.Background(), "https://vm.tiktok.com/x/")
 	if at != "https://www.tiktok.com/@a/video/7706154029876808993" || err != nil {
 		t.Errorf("%q %v", at, err)
 	}
-	_, err = New(web{to: "https://www.tiktok.com/"}).Resolve(context.Background(), "https://vm.tiktok.com/x/")
+	_, err = New(web{to: "https://www.tiktok.com/"}, quiet()).Resolve(context.Background(), "https://vm.tiktok.com/x/")
 	if r, _ := reason(err); r != importer.Gone {
 		t.Errorf("link to the front page: %v", err)
 	}
-	_, err = New(web{err: errors.New("no route")}).Resolve(context.Background(), "https://vm.tiktok.com/x/")
+	_, err = New(web{err: errors.New("no route")}, quiet()).Resolve(context.Background(), "https://vm.tiktok.com/x/")
 	if r, retry := reason(err); r != importer.Unreachable || !retry {
 		t.Errorf("no connection: %v", err)
 	}
@@ -73,7 +84,7 @@ func fake(t *testing.T, script string) *Reader {
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	return &Reader{program: path}
+	return &Reader{web: web{}, logger: quiet(), program: path}
 }
 
 const post = "https://www.tiktok.com/@a/video/7706154029876808993"
@@ -97,7 +108,7 @@ J`)
 		t.Errorf("yt-dlp sees our settings:\n%s", env)
 	}
 	args, _ := os.ReadFile(filepath.Join(dir, "args"))
-	if !strings.HasSuffix(strings.TrimSpace(string(args)), "-- "+post) || !strings.Contains(string(args), "--ignore-config") || !strings.Contains(string(args), "TikTok,Instagram") {
+	if !strings.HasSuffix(strings.TrimSpace(string(args)), "-- "+post) || !strings.Contains(string(args), "--ignore-config") || !strings.Contains(string(args), "TikTok,Instagram") || !strings.Contains(string(args), "--proxy http://dogear:") {
 		t.Errorf("arguments: %s", args)
 	}
 	if _, err := r.Read(context.Background(), "https://evil.example/"); err == nil {
@@ -136,12 +147,82 @@ func TestReasons(t *testing.T) {
 		}
 	}
 	if r, _ := reason(func() error {
-		_, err := (&Reader{program: "no-such-program"}).Read(context.Background(), post)
+		_, err := (&Reader{web: web{}, logger: quiet(), program: "no-such-program"}).Read(context.Background(), post)
 		return err
 	}()); r == "" {
 		t.Error("a missing yt-dlp has no reason")
 	}
 	if _, err := fake(t, "echo '<html>'").Read(context.Background(), post); err == nil {
 		t.Error("an unreadable answer was accepted")
+	}
+}
+
+func TestVideo(t *testing.T) {
+	secret := filepath.Join(t.TempDir(), "options.json")
+	if err := os.WriteFile(secret, []byte("very-secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		script string
+		got    string
+		reason string
+		retry  bool
+	}{
+		"fine": {script: "echo film > video.mp4", got: "film\n"},
+		// After the first video, yt-dlp ends with an error on purpose.
+		"first of several": {script: "echo film > video.mp4; exit 101", got: "film\n"},
+		"half a video":     {script: "echo film > video.mp4.part; echo 'ERROR: Got error: timed out' >&2; exit 1", reason: importer.Unreachable, retry: true},
+		"blocked":          {script: "echo 'ERROR: [TikTok] 1: Unable to extract webpage video data' >&2; exit 1", reason: importer.Blocked, retry: true},
+		"pictures only":    {script: "echo 'ERROR: [TikTok] 1: Requested format is not available. Use --list-formats' >&2; exit 1", reason: importer.NoVideo},
+		"no video":         {script: "echo 'ERROR: [Instagram] X: There is no video in this post' >&2; exit 1", reason: importer.NoVideo},
+		"too long":         {script: "echo '[download] x does not pass filter (duration <=? 1200), skipping ..'", reason: importer.VideoLong},
+		"too large":        {script: "echo '[download] File is larger than max-filesize (300000000 bytes > 209715200 bytes). Aborting.'", reason: importer.VideoLarge},
+		"login":            {script: "echo 'ERROR: [TikTok] 1: This post may not be comfortable for some audiences. Log in for access.' >&2; exit 1", reason: importer.Login},
+		"a trap":           {script: "ln -s " + secret + " video.mp4", reason: importer.Blocked, retry: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := ""
+			err := fake(t, c.script).Video(context.Background(), post, func(r io.Reader) error {
+				data, err := io.ReadAll(r)
+				got = string(data)
+				return err
+			})
+			why, retry := reason(err)
+			if got != c.got || why != c.reason || retry != c.retry || (err != nil) != (c.reason != "") {
+				t.Errorf("got %q, %s %v (%v)", got, why, retry, err)
+			}
+		})
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	stop()
+	if err := fake(t, "echo film > video.mp4").Video(ctx, post, func(io.Reader) error { return nil }); err == nil {
+		t.Error("went on after the app was stopped")
+	}
+}
+
+// TestOutputLimit: whatever yt-dlp says, only the beginning is kept.
+func TestOutputLimit(t *testing.T) {
+	out := &limited{max: 1000}
+	cmd := exec.Command("sh", "-c", "head -c 5000000 /dev/zero")
+	cmd.Stdout = out
+	if err := cmd.Run(); err != nil || out.buf.Len() != 1000 {
+		t.Errorf("kept %d bytes, want 1000 (%v)", out.buf.Len(), err)
+	}
+}
+
+func TestCleanTemp(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	for name, age := range map[string]time.Duration{tempName + "old": 2 * time.Hour, "other": 2 * time.Hour} {
+		dir := filepath.Join(os.TempDir(), name)
+		if err := os.MkdirAll(filepath.Join(dir, "x"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(dir, time.Time{}, time.Now().Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	CleanTemp(quiet())
+	if left, _ := os.ReadDir(os.TempDir()); len(left) != 1 || left[0].Name() != "other" {
+		t.Errorf("left %v", left)
 	}
 }

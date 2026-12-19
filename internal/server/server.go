@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/TZdybel/dogear/internal/i18n"
@@ -32,12 +34,17 @@ type Store interface {
 	GetImport(ctx context.Context, id int64) (*store.Import, error)
 	StartImport(ctx context.Context, id int64, now time.Time) error
 	StartImportFromText(ctx context.Context, id int64, text string, now time.Time) error
+	StartVideo(ctx context.Context, id int64, now time.Time) error
+	StartWaitingVideos(ctx context.Context, now time.Time) (int64, error)
+	StartUpload(ctx context.Context, id int64, video string, now time.Time) error
 	RemoveImport(ctx context.Context, id int64, now time.Time) error
 	RestoreImport(ctx context.Context, id int64) error
 	SaveDraft(ctx context.Context, importID int64, r *store.Recipe, now time.Time) (int64, error)
 
 	ListCards(ctx context.Context) ([]store.Card, error)
 	GetRecipe(ctx context.Context, id int64) (*store.Recipe, error)
+	AllRecipes(ctx context.Context) ([]int64, error)
+	GetAnyRecipe(ctx context.Context, id int64) (*store.Recipe, error)
 	CreateRecipe(ctx context.Context, r *store.Recipe, now time.Time) (int64, error)
 	UpdateRecipe(ctx context.Context, r *store.Recipe, now time.Time) error
 	SetRating(ctx context.Context, id int64, rating *int) error
@@ -51,7 +58,8 @@ type Store interface {
 type Pictures interface {
 	http.Handler // serves the picture named by the path value "name"
 	Save(data []byte) (name string, err error)
-	Prepare(name string) error // fails if the picture can't be used
+	Prepare(name string) error               // fails if the picture can't be used
+	Read(name string) (io.ReadCloser, error) // the whole photo
 }
 
 // Options configures the server.
@@ -60,10 +68,13 @@ type Options struct {
 	HTTPS      bool // built-in HTTPS is on: send HSTS
 	Store      Store
 	Pictures   Pictures
+	Videos     Videos
 	Translator *i18n.Translator
 	Location   *time.Location
 	Logger     *slog.Logger
 	Version    string
+	YTDLP      string // the version of yt-dlp, or ""
+	Snapshots  interface{ Last() time.Time }
 	// Wake tells the import worker that there is something to do. It is nil
 	// if imports are off because there is no key for the AI. Links are then
 	// only saved.
@@ -75,6 +86,8 @@ type server struct {
 	Options
 	tmpl        *template.Template
 	ingredients map[string]*ingredient.Language // by language code
+	uploads     chan struct{}                   // videos that are arriving
+	exporting   sync.Mutex                      // one at a time is enough for the Pi
 }
 
 // New returns the app's root handler with all protections applied.
@@ -85,7 +98,7 @@ func New(opts Options) (http.Handler, error) {
 	if opts.Location == nil {
 		opts.Location = time.UTC
 	}
-	s := &server{Options: opts, ingredients: map[string]*ingredient.Language{}}
+	s := &server{Options: opts, ingredients: map[string]*ingredient.Language{}, uploads: make(chan struct{}, maxUploads)}
 	// Recipes may be written in another language than the interface.
 	for _, lang := range i18n.Supported {
 		tr, err := i18n.New(lang)
@@ -115,6 +128,11 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("POST /review/{id}/import", s.handleStart)
 	mux.HandleFunc("GET /review/{id}/text", s.handleText)
 	mux.HandleFunc("POST /review/{id}/text", s.handleSaveText)
+	mux.HandleFunc("POST /review/{id}/watch", s.handleWatch)
+	mux.HandleFunc("GET /review/{id}/video", s.handleVideoPage)
+	mux.HandleFunc("POST /review/{id}/video", s.handleVideo)
+	mux.HandleFunc("POST /review/videos", s.handleWatchAll)
+	mux.HandleFunc("POST /videos", s.handleNewVideo)
 	mux.HandleFunc("POST /review/{id}/remove", s.handleRemove)
 	mux.HandleFunc("POST /review/{id}/restore", s.handleRestoreImport)
 	mux.HandleFunc("POST /links", s.handlePaste)
@@ -128,6 +146,8 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("POST /recipes/{id}/trash", s.handleTrash)
 	mux.HandleFunc("POST /recipes/{id}/restore", s.handleRestore)
 	mux.HandleFunc("GET /trash", s.handleTrashList)
+	mux.HandleFunc("GET /settings", s.handleSettings)
+	mux.HandleFunc("GET /export", s.handleExport)
 	mux.HandleFunc("POST /pictures", s.handleUpload)
 	mux.Handle("GET /pictures/{name}", opts.Pictures)
 	mux.HandleFunc("POST /share", s.handleShare)

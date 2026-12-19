@@ -38,6 +38,7 @@ RUN apt-get update \
  && echo "$sum  /tmp/yt-dlp.zip" | sha256sum -c - \
  && mkdir /out && unzip -q /tmp/yt-dlp.zip -d /out/yt-dlp \
  && mv "/out/yt-dlp/$name" /out/yt-dlp/yt-dlp \
+ && echo "$YTDLP_VERSION" > /out/yt-dlp/VERSION \
  && chmod -R a+rX /out/yt-dlp && chmod a+x /out/yt-dlp/yt-dlp
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base

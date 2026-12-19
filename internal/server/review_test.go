@@ -132,7 +132,7 @@ func TestGuessMarks(t *testing.T) {
 	}
 
 	page = body(t, h, recipeAt, nil)
-	wantText(t, page, "<span class=\"guess\"><b>~50\u00a0g</b> masła</span> <small class=\"muted\">(guessed)</small>", "<b>100\u00a0g</b> cukru</li>", `<span class="guess">Ostudź.</span>`, "300 kcal", "sugar &lt;i&gt;")
+	wantText(t, page, "<span class=\"unchecked guessed\"><b>~50\u00a0g</b> masła</span> <small class=\"muted\">(guessed)</small>", "<b>100\u00a0g</b> cukru</li>", `<span class="unchecked guessed">Ostudź.</span>`, "300 kcal", "sugar &lt;i&gt;")
 	// Editing the saved recipe treats marks the same way.
 	page = body(t, h, recipeAt+"/edit", nil)
 	if n := strings.Count(page, `class="mark"`); n != 2 {
@@ -155,6 +155,90 @@ func TestGuessMarks(t *testing.T) {
 	if cards, _ := st.ListCards(ctx); len(cards) != 1 {
 		t.Errorf("%d recipes", len(cards))
 	}
+}
+
+// TestVideoMarks: what comes from the video is marked in its own way, with the
+// words that were said, until someone confirms or changes it.
+func TestVideoMarks(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	heard := func(amount float64, name, quote string) store.Ingredient {
+		return store.Ingredient{Parts: ingredient.Parts{Amount: &amount, Unit: "tbsp", NameAfterAmount: name, Original: name}, Source: store.FromVideo, Quote: quote}
+	}
+	d := &store.Draft{Recipe: store.Recipe{Title: "Curry", Language: "pl",
+		Sections: []store.Section{{Ingredients: []store.Ingredient{heard(1, "imbiru", "one tablespoon of <b>ginger"), heard(2, "curry", "two spoons"), heard(3, "oleju", "three")}}},
+		Steps:    []store.Step{{Text: "Piecz 20 minut.", FromVideo: true}, {Text: "Duś 5 minut.", FromVideo: true}, {Text: "Podaj."}}}}
+	id := finished(t, st, store.NewImport{SourceURL: "https://www.tiktok.com/@a/video/1"}, "curry", store.Result{Status: store.Ready, Draft: d})
+	wantText(t, body(t, h, "/review", nil), "5 values from the video.")
+	page := body(t, h, importAddress(id), nil)
+	wantText(t, page, "Lines with a dotted frame", `<q class="quote">one tablespoon of &lt;b&gt;ginger</q>`, `class="row unchecked video"`, `class="row row-step unchecked video"`)
+	if strings.Contains(page, "dashed frame") {
+		t.Error("explains guesses, but there are none")
+	}
+
+	// The first line stays, the second is confirmed, the third changed. All
+	// are in another order, and the form comes back with a mistake once.
+	f := fields(page)
+	for _, name := range []string{"row_id", "row_text"} {
+		f[name][0], f[name][2] = f[name][2], f[name][0]
+	}
+	f["row_text"][0] = "4 łyżki oleju"
+	f["agreed"], f["agreed_step"] = []string{"2"}, []string{"5"}
+	f.Set("servings", "many")
+	rec := do(h, "POST", importAddress(id), f, nil)
+	wantText(t, rec.Body.String(), "one tablespoon of &lt;b&gt;ginger")
+	f = fields(rec.Body.String())
+	f.Set("servings", "2")
+	at := mustSave(t, h, importAddress(id), f)
+	r, err := st.GetRecipe(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := r.Sections[0].Ingredients
+	if got[0].Source != "" || got[0].Quote != "" || got[1].Source != store.Confirmed || got[2].Source != store.FromVideo || got[2].Quote != "one tablespoon of <b>ginger" {
+		t.Errorf("ingredients: %+v", got)
+	}
+	if !r.Steps[0].FromVideo || r.Steps[1].FromVideo || r.Steps[2].FromVideo {
+		t.Errorf("steps: %+v", r.Steps)
+	}
+	page = body(t, h, at, nil)
+	wantText(t, page, "<span class=\"unchecked video\"><b>1\u00a0łyżka</b> imbiru</span> <small class=\"muted\">(from the video, check)</small> <q class=\"quote\">one tablespoon of &lt;b&gt;ginger</q>",
+		`<span class="unchecked video">Piecz 20 minut.</span>`, "<b>2\u00a0łyżki</b> curry</li>")
+	mustSave(t, h, at, fields(body(t, h, at+"/edit", nil)))
+	if page = body(t, h, at, nil); strings.Count(page, "(from the video, check)") != 2 {
+		t.Error("saving an untouched form changed the marks")
+	}
+}
+
+// TestDraftChangedMeanwhile: a form from before the video must not turn
+// guesses into checked amounts.
+func TestDraftChangedMeanwhile(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+	h := newTestServerWake(t, st, func() {})
+	id := finished(t, st, store.NewImport{SourceURL: "https://www.tiktok.com/@a/video/1"}, "opis", store.Result{Status: store.Ready, Reason: "blocked", Stage: store.StageWatch, Draft: cake()})
+	f := fields(body(t, h, importAddress(id), nil))
+	if err := st.StartVideo(ctx, id, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ClaimImport(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	watched := cake()
+	watched.Recipe.Title = "Ciasto z filmu"
+	if err := st.FinishImport(ctx, id, store.Result{Status: store.Ready, Stage: store.StageWatched, Draft: watched}); err != nil {
+		t.Fatal(err)
+	}
+	rec := do(h, "POST", importAddress(id), f, nil)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("%d", rec.Code)
+	}
+	wantText(t, rec.Body.String(), "This draft changed while you were editing", "Ciasto z filmu")
+	if cards, _ := st.ListCards(ctx); len(cards) != 0 {
+		t.Error("the old form was saved")
+	}
+	mustSave(t, h, importAddress(id), fields(rec.Body.String()))
 }
 
 func TestReviewList(t *testing.T) {

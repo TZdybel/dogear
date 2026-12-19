@@ -1,5 +1,5 @@
-// Package importer is the worker that turns shared links and pasted texts
-// into drafts, one at a time. Its queue is in the database, so an import
+// Package importer is the worker that turns shared links, pasted texts and
+// videos into drafts, one at a time. Its queue is in the database, so an import
 // survives a restart.
 package importer
 
@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
@@ -16,8 +17,10 @@ import (
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/draft"
 	"github.com/TZdybel/dogear/internal/fetch"
+	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/share"
 	"github.com/TZdybel/dogear/internal/store"
+	"github.com/TZdybel/dogear/internal/video"
 	"github.com/TZdybel/dogear/internal/webpage"
 )
 
@@ -39,6 +42,15 @@ const (
 	AIFailed    = "ai_failed"
 	AIUnusable  = "ai_unusable"
 	Internal    = "internal"
+
+	// About the video.
+	NoVideo         = "no_video"
+	NotInVideo      = "not_in_video"
+	VideoLong       = "video_long"
+	VideoLarge      = "video_large"
+	VideoUnreadable = "video_unreadable"
+	VideoLost       = "video_lost"
+	NoSpace         = "no_space"
 )
 
 // Problem is a failure with a reason that people can be told.
@@ -71,10 +83,24 @@ type (
 		// Resolve returns the post's own address for a short link.
 		Resolve(ctx context.Context, link string) (string, error)
 		Read(ctx context.Context, link string) (*Post, error)
+		// Video downloads the post's video and hands it to save.
+		Video(ctx context.Context, link string, save func(io.Reader) error) error
 	}
-	// AI finds the recipe in a text.
+	// AI finds the recipe in a text or a video.
 	AI interface {
 		Extract(ctx context.Context, s ai.Source) (*ai.Answer, ai.Usage, error)
+		Watch(ctx context.Context, s ai.Source, v ai.Video) (*ai.Answer, ai.Usage, error)
+		// Forget deletes the AI's copy of a video.
+		Forget(ctx context.Context, name string) error
+	}
+	// Videos keeps videos while they are needed.
+	Videos interface {
+		Save(r io.Reader) (name string, err error)
+		Has(name string) bool
+		Read(name string) (io.ReadCloser, int64, error)
+		Remove(name string) error
+		Room(size int64) error
+		Sweep(used []string, before time.Time) (gone []string, err error)
 	}
 	// Pictures stores covers.
 	Pictures interface {
@@ -85,8 +111,11 @@ type (
 const (
 	maxPage    = 5 << 20
 	maxPicture = 15 << 20
-	maxTime    = 6 * time.Minute // for one import
-	maxWaiting = 24 * time.Hour  // for an AI that stays busy
+	maxTime    = 30 * time.Minute // for one import
+	maxWaiting = 24 * time.Hour   // for an AI that stays busy
+	// maxLimited is for a video that meets the limit per minute every time:
+	// it needs more than a whole minute's share.
+	maxLimited = 30 * time.Minute
 	// A busy AI gets a pause that doubles up to the longest one.
 	busyPause    = 3 * time.Minute
 	longestPause = 30 * time.Minute
@@ -102,6 +131,7 @@ type Worker struct {
 	Social   Social
 	AI       AI
 	Pictures Pictures
+	Videos   Videos
 	Words    draft.Words // in the language of drafts
 	Logger   *slog.Logger
 	Now      func() time.Time                          // for tests
@@ -146,6 +176,7 @@ func (w *Worker) Wake() {
 
 // Run does imports until ctx ends.
 func (w *Worker) Run(ctx context.Context) {
+	w.SweepVideos(ctx, w.Now())
 	if n, err := w.Store.RecoverImports(ctx); err != nil {
 		w.Logger.Error("recovering imports", "err", err)
 	} else if n > 0 {
@@ -199,10 +230,14 @@ func (w *Worker) Step(ctx context.Context) (worked bool, err error) {
 	defer done()
 	if ctx.Err() != nil {
 		log.Info("import stopped, it will start again")
-		return true, w.Store.RequeueImport(keep, i.ID, "", i.Attempts, time.Time{})
+		return true, gone(w.Store.RequeueImport(keep, i.ID, "", i.Attempts, time.Time{}, i.BusySince))
 	}
 	if problem != nil {
-		return true, w.failed(keep, log, i, result, problem)
+		waits, err := w.failed(keep, log, i, result, problem)
+		if !waits || errors.Is(err, store.ErrNotFound) {
+			w.forget(keep, i.Video)
+		}
+		return true, gone(err)
 	}
 	if result == nil {
 		log.Info("import is a duplicate")
@@ -211,7 +246,18 @@ func (w *Worker) Step(ctx context.Context) (worked bool, err error) {
 	w.limits, w.busy = 0, 0
 	log.Info("import finished", "status", result.Status, "reason", result.Reason, "took", w.Now().Sub(started).Round(time.Millisecond),
 		"tokens_in", result.TokensIn, "tokens_out", result.TokensOut)
-	return true, w.Store.FinishImport(keep, i.ID, *result)
+	err = w.Store.FinishImport(keep, i.ID, *result)
+	w.forget(keep, i.Video)
+	return true, gone(err)
+}
+
+// gone is no error: someone saved the draft as a recipe while the import ran,
+// so nobody waits for the result.
+func gone(err error) error {
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 // try runs one import. Pages are made by strangers, so a crash while reading
@@ -223,7 +269,7 @@ func (w *Worker) try(ctx context.Context, i *store.Import) (r *store.Result, p *
 			r, p = nil, &Problem{Reason: Internal, Err: errors.New("crash")}
 		}
 	}()
-	if !i.Pasted && i.SourceText == "" {
+	if !i.Pasted && i.Stage == "" {
 		duplicate, problem := w.read(ctx, i)
 		if problem != nil || duplicate {
 			return nil, problem
@@ -233,19 +279,28 @@ func (w *Worker) try(ctx context.Context, i *store.Import) (r *store.Result, p *
 	if w.Now().Before(w.paused) {
 		return nil, &Problem{Reason: w.pauseReason, Err: errPaused}
 	}
-	return w.extract(ctx, i)
+	if i.Stage != store.StageWatch {
+		if r, p := w.extract(ctx, i); r == nil || p != nil || r.Status != store.NeedsVideo {
+			return r, p
+		}
+	}
+	return w.watch(ctx, i)
 }
 
 var errPaused = errors.New("the AI takes no requests for now")
 
-// failed decides whether to try again later.
-func (w *Worker) failed(ctx context.Context, log *slog.Logger, i *store.Import, r *store.Result, p *Problem) error {
+// failed decides whether to try again later. waits is true if so.
+func (w *Worker) failed(ctx context.Context, log *slog.Logger, i *store.Import, r *store.Result, p *Problem) (waits bool, err error) {
 	now := w.Now()
+	since := i.BusySince // when the AI first had no time for this import
+	if since.IsZero() {
+		since = now
+	}
 	var limit ai.LimitError
 	switch {
 	case errors.Is(p.Err, errPaused):
-		return w.Store.RequeueImport(ctx, i.ID, w.pauseReason, i.Attempts, w.paused)
-	case errors.As(p.Err, &limit):
+		return true, w.Store.RequeueImport(ctx, i.ID, w.pauseReason, i.Attempts, w.paused, i.BusySince)
+	case errors.As(p.Err, &limit) && (limit.Daily || i.Stage != store.StageWatch || now.Sub(since) < maxLimited):
 		w.paused = limit.Until
 		if w.paused.IsZero() {
 			w.paused = now.Add([]time.Duration{time.Minute, 10 * time.Minute, time.Hour}[min(w.limits, 2)])
@@ -253,26 +308,162 @@ func (w *Worker) failed(ctx context.Context, log *slog.Logger, i *store.Import, 
 		w.limits++
 		w.pauseReason = AILimit
 		log.Warn("limit of AI requests reached", "until", w.paused, "daily", limit.Daily)
-		return w.Store.RequeueImport(ctx, i.ID, AILimit, i.Attempts, w.paused)
-	case p.Reason == AIBusy && now.Sub(i.QueuedAt) < maxWaiting:
+		if limit.Daily {
+			since = time.Time{} // this says nothing about the import
+		}
+		return true, w.Store.RequeueImport(ctx, i.ID, AILimit, i.Attempts, w.paused.Add(time.Second), since)
+	case p.Reason == AIBusy && now.Sub(since) < maxWaiting:
 		// The others in the queue would only meet the same.
 		w.paused, w.pauseReason = now.Add(min(busyPause<<min(w.busy, 8), longestPause)), AIBusy
 		w.busy++
 		log.Warn("the AI stays busy", "err", p.Err, "until", w.paused)
 		// A moment after the others: if it is this text that the AI can't
 		// cope with, it must not hold up the rest.
-		return w.Store.RequeueImport(ctx, i.ID, AIBusy, i.Attempts, w.paused.Add(time.Second))
+		return true, w.Store.RequeueImport(ctx, i.ID, AIBusy, i.Attempts, w.paused.Add(time.Second), since)
 	case p.Retry && i.Attempts < len(retries):
 		next := now.Add(retries[i.Attempts])
 		log.Warn("import failed, trying again later", "reason", p.Reason, "err", p.Err, "next", next)
-		return w.Store.RequeueImport(ctx, i.ID, p.Reason, i.Attempts+1, next)
+		return true, w.Store.RequeueImport(ctx, i.ID, p.Reason, i.Attempts+1, next, time.Time{})
+	}
+	if p.Reason == AILimit {
+		p = &Problem{Reason: VideoLong, Err: p.Err}
 	}
 	log.Warn("import failed", "reason", p.Reason, "err", p.Err)
 	if r == nil {
 		r = &store.Result{}
 	}
 	r.Status, r.Reason = store.Failed, p.Reason
-	return w.Store.FinishImport(ctx, i.ID, *r)
+	if i.Stage == store.StageWatch {
+		// Without the video, what the text told is still worth a look. The
+		// reason says why the video was not seen.
+		r.Stage, r.Draft = i.Stage, i.Draft
+		if draft.Useful(i.Draft) {
+			r.Status = store.Ready
+		}
+	}
+	return false, w.Store.FinishImport(ctx, i.ID, *r)
+}
+
+// ---- Videos ----
+
+// remote is what the AI calls its copy of a video.
+func remote(name string) string {
+	id, _, _ := strings.Cut(name, ".")
+	return "dogear-" + id
+}
+
+// forget deletes a video here and at the AI's.
+func (w *Worker) forget(ctx context.Context, name string) {
+	if name == "" {
+		return
+	}
+	if err := w.Videos.Remove(name); err != nil {
+		w.Logger.Error("deleting a video", "err", err)
+	}
+	if err := w.AI.Forget(ctx, remote(name)); err != nil {
+		w.Logger.Warn("the AI's copy of a video is not deleted, it disappears within two days", "err", err)
+	}
+}
+
+// SweepVideos deletes videos that no import needs any more and that were last
+// written before the given time.
+func (w *Worker) SweepVideos(ctx context.Context, before time.Time) {
+	used, err := w.Store.Videos(ctx)
+	if err != nil {
+		w.Logger.Error("cleaning up videos", "err", err)
+		return
+	}
+	gone, err := w.Videos.Sweep(used, before)
+	if err != nil {
+		w.Logger.Error("cleaning up videos", "err", err)
+	}
+	for _, name := range gone {
+		if strings.HasSuffix(name, ".part") {
+			continue // never sent anywhere
+		}
+		if err := w.AI.Forget(ctx, remote(name)); err != nil {
+			w.Logger.Warn("the AI's copy of a video is not deleted, it disappears within two days", "err", err)
+		}
+	}
+	if len(gone) > 0 {
+		w.Logger.Info("deleted leftover videos", "count", len(gone))
+	}
+}
+
+// film makes sure that the video is here.
+func (w *Worker) film(ctx context.Context, i *store.Import) *Problem {
+	if i.Video != "" && w.Videos.Has(i.Video) {
+		return nil
+	}
+	if i.Uploaded {
+		return &Problem{Reason: VideoLost, Err: errors.New("the uploaded video is gone")}
+	}
+	if err := w.Videos.Room(video.Limit); err != nil {
+		return problem(err)
+	}
+	started := w.Now()
+	name, size := "", int64(0)
+	err := w.Social.Video(ctx, i.URL(), func(r io.Reader) error {
+		var err error
+		if name, err = w.Videos.Save(r); err != nil {
+			return problem(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return problem(err)
+	}
+	if r, n, err := w.Videos.Read(name); err == nil {
+		size = n
+		_ = r.Close()
+	}
+	w.Logger.Info("video downloaded", "import", i.ID, "took", w.Now().Sub(started).Round(time.Millisecond), "size_mb", size>>20)
+	if err := w.Store.SaveImportVideo(ctx, i.ID, name); err != nil {
+		_ = w.Videos.Remove(name)
+		return &Problem{Reason: Internal, Err: err}
+	}
+	i.Video, i.Attempts = name, 0
+	return nil
+}
+
+// watch asks the AI about the video and puts the answer together with what
+// the text told.
+func (w *Worker) watch(ctx context.Context, i *store.Import) (*store.Result, *Problem) {
+	if p := w.film(ctx, i); p != nil {
+		return nil, p
+	}
+	source := ai.Source{Text: i.SourceText, Extra: i.SourceExtra}
+	if i.Draft != nil {
+		lines := ingredient.New(w.Words)
+		for _, sec := range i.Draft.Recipe.Sections {
+			for _, ing := range sec.Ingredients {
+				source.Known = append(source.Known, ai.Known{ID: ing.ID, Line: lines.String(ing.Parts)})
+			}
+		}
+	}
+	film := ai.Video{Name: remote(i.Video), Type: video.Type(i.Video), Open: func() (io.ReadCloser, int64, error) { return w.Videos.Read(i.Video) }}
+
+	r := &store.Result{Stage: store.StageWatched}
+	found, p := w.ask(ctx, i, r, func() (*ai.Answer, ai.Usage, error) { return w.AI.Watch(ctx, source, film) },
+		func(a *ai.Answer) (*store.Draft, bool) {
+			return draft.Watched(i.Draft, a, i.SourceText+"\n"+i.SourceExtra, w.Words)
+		})
+	if p != nil {
+		return r, p
+	}
+	r.Status = store.Ready
+	if !found {
+		r.Status, r.Reason = store.NoRecipe, NotInVideo
+	}
+	w.name(i, r)
+	return r, nil
+}
+
+// name gives a draft without a title the one of its post.
+func (w *Worker) name(i *store.Import, r *store.Result) {
+	if r.Draft.Recipe.Title == "" {
+		r.Draft.Recipe.Title = i.Title
+	}
 }
 
 // ---- Reading ----
@@ -293,10 +484,7 @@ func (w *Worker) read(ctx context.Context, i *store.Import) (duplicate bool, p *
 			return false, problem(err)
 		}
 		post.URL = at
-		if strings.TrimSpace(post.Text) == "" {
-			return false, &Problem{Reason: NoText, Err: errors.New("empty description")}
-		}
-		i.SourceText = post.Text
+		i.SourceText = strings.TrimSpace(post.Text) // may be empty: then the video is all there is
 	} else {
 		file, err := w.Web.Get(ctx, share.Clean(i.SourceURL), maxPage)
 		if err != nil {
@@ -324,7 +512,7 @@ func (w *Worker) read(ctx context.Context, i *store.Import) (duplicate bool, p *
 	if err := w.Store.SaveImportSource(ctx, i); err != nil {
 		return false, &Problem{Reason: Internal, Err: err}
 	}
-	i.Attempts = 0
+	i.Attempts, i.Stage = 0, store.StageRead
 	return false, nil
 }
 
@@ -375,6 +563,12 @@ func problem(err error) *Problem {
 	}
 	var status fetch.StatusError
 	switch {
+	case errors.Is(err, video.ErrNoSpace):
+		return &Problem{Reason: NoSpace, Err: err}
+	case errors.Is(err, video.ErrTooLarge):
+		return &Problem{Reason: VideoLarge, Err: err}
+	case errors.Is(err, video.ErrFormat):
+		return &Problem{Reason: VideoUnreadable, Err: err}
 	case errors.Is(err, fetch.ErrForbiddenAddress):
 		return &Problem{Reason: Forbidden, Err: err}
 	case errors.Is(err, fetch.ErrTooLarge):
@@ -393,70 +587,89 @@ func problem(err error) *Problem {
 
 // ---- The AI ----
 
+// extract looks for the recipe in the text. If that is not all and there is a
+// video, the status is NeedsVideo and what was found is kept for later.
 func (w *Worker) extract(ctx context.Context, i *store.Import) (*store.Result, *Problem) {
 	source := ai.Source{Kind: "page", Title: i.Title, Text: i.SourceText, Extra: i.SourceExtra}
-	video := false // more of the recipe could be in a video
+	hasVideo := i.Uploaded
 	switch {
 	case i.Pasted:
 		source = ai.Source{Kind: "text", Text: i.SourceText}
 	case share.Platform(i.URL()) != "":
-		source.Kind, video = "post", true
+		source.Kind, hasVideo = "post", true
 	}
 
-	r := &store.Result{}
-	var answer *ai.Answer
-	var d *store.Draft
-	var found bool
-	for busy, unusable := 0, 0; answer == nil; {
-		a, used, err := w.AI.Extract(ctx, source)
+	r := &store.Result{Draft: &store.Draft{}}
+	found := false
+	if strings.TrimSpace(i.SourceText) != "" {
+		var p *Problem
+		found, p = w.ask(ctx, i, r, func() (*ai.Answer, ai.Usage, error) { return w.AI.Extract(ctx, source) },
+			func(a *ai.Answer) (*store.Draft, bool) {
+				return draft.Build(a, i.SourceText+"\n"+i.SourceExtra, w.Words)
+			})
+		if p != nil {
+			return r, p
+		}
+	}
+	// Someone who uploads a video wants it to be watched.
+	if hasVideo && (i.Uploaded || !found || !draft.Complete(r.Draft)) {
+		w.name(i, r)
+		if err := w.Store.SaveTextDraft(ctx, i.ID, *r); err != nil {
+			return nil, &Problem{Reason: Internal, Err: err}
+		}
+		i.Draft, i.Stage, i.Attempts = r.Draft, store.StageWatch, 0
+		r.Status = store.NeedsVideo
+		return r, nil
+	}
+	r.Status = store.Ready
+	if !found {
+		r.Status = store.NoRecipe
+		w.name(i, r)
+	}
+	return r, nil
+}
+
+// ask sends a request until there is an answer that can be used, and lets
+// build make a draft from it. The draft is kept in r in any case: one in the
+// wrong language is still a better start than an empty form.
+func (w *Worker) ask(ctx context.Context, i *store.Import, r *store.Result, send func() (*ai.Answer, ai.Usage, error),
+	build func(*ai.Answer) (*store.Draft, bool),
+) (found bool, p *Problem) {
+	for busy, unusable := 0, 0; ; {
+		a, used, err := send()
 		r.Model, r.TokensIn, r.TokensOut = used.Model, r.TokensIn+used.In, r.TokensOut+used.Out
 		if err == nil {
-			// Kept in any case: a draft in the wrong language is still a
-			// better start than an empty form.
-			d, found = draft.Build(a, i.SourceText+"\n"+i.SourceExtra, w.Words)
-			r.Draft = d
-			if !draft.Polish(d) {
-				err = fmt.Errorf("%w: not in Polish", ai.ErrUnusable)
+			r.Draft, found = build(a)
+			if draft.Polish(r.Draft) {
+				return found, nil
 			}
+			err = fmt.Errorf("%w: not in Polish", ai.ErrUnusable)
 		}
 		switch {
-		case err == nil:
-			answer = a
+		case ctx.Err() != nil: // our own time is up, or the app stops
+			return false, &Problem{Reason: AIBusy, Err: ctx.Err()}
 		case errors.Is(err, ai.ErrBusy):
 			wait, again := ai.Wait(busy)
 			if !again {
-				return r, &Problem{Reason: AIBusy, Err: err}
+				return false, &Problem{Reason: AIBusy, Err: err}
 			}
 			busy++
 			w.Logger.Info("the AI is busy, waiting", "import", i.ID, "err", err, "wait", wait)
 			if !w.Sleep(ctx, wait) {
-				return r, &Problem{Reason: AIBusy, Err: ctx.Err()}
+				return false, &Problem{Reason: AIBusy, Err: ctx.Err()}
 			}
 		case errors.Is(err, ai.ErrUnusable):
 			if unusable++; unusable > 1 {
-				return r, &Problem{Reason: AIUnusable, Err: err}
+				return false, &Problem{Reason: AIUnusable, Err: err}
 			}
+		case errors.Is(err, ai.ErrVideo):
+			return false, &Problem{Reason: VideoUnreadable, Err: err}
 		case errors.Is(err, ai.ErrKey):
-			return r, &Problem{Reason: AIKey, Err: err}
+			return false, &Problem{Reason: AIKey, Err: err}
 		case errors.As(err, new(ai.LimitError)):
-			return r, &Problem{Reason: AILimit, Err: err}
+			return false, &Problem{Reason: AILimit, Err: err}
 		default:
-			return r, &Problem{Reason: AIFailed, Err: err}
+			return false, &Problem{Reason: AIFailed, Err: err}
 		}
 	}
-
-	switch {
-	case video && !answer.HasRecipe:
-		r.Status, r.Reason = store.NoRecipe, NotInText
-	case video && !draft.Complete(d):
-		r.Status = store.NeedsVideo
-	case !found:
-		r.Status = store.NoRecipe
-	default:
-		r.Status = store.Ready
-	}
-	if r.Status == store.NoRecipe && d.Recipe.Title == "" {
-		d.Recipe.Title = i.Title
-	}
-	return r, nil
 }

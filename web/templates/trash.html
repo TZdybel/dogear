@@ -13,6 +13,25 @@
 </main>
 {{template "foot" .}}{{end}}
 
+{{define "settings"}}{{template "head" .}}
+<main class="wrap narrow">
+  <header class="page-head"><h1>{{t "settings_title"}}</h1><a class="round" href="/" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
+  <section class="card-box">
+    <h2>{{t "export_title"}}</h2>
+    <p>{{t "export_text"}}</p>
+    <a class="button" href="/export" download>{{template "icon" "download"}}{{t "export_button"}}</a>
+  </section>
+  <section class="card-box">
+    <h2>{{t "snapshots_title"}}</h2>
+    <p>{{if .Snapshot}}{{t "snapshots_last" "Time" .Snapshot}}{{else}}{{t "snapshots_none"}}{{end}}</p>
+  </section>
+  <section class="card-box">
+    <h2>{{t "versions_title"}}</h2>
+    <p>Dogear {{.Version}}{{with .YTDLP}}<br>yt-dlp {{.}}{{end}}</p>
+  </section>
+</main>
+{{template "foot" .}}{{end}}
+
 {{define "message"}}{{template "head" .}}
 <main class="wrap">
   {{template "empty-sad" .Text}}

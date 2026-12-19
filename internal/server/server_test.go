@@ -16,6 +16,7 @@ import (
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/store"
+	"github.com/TZdybel/dogear/internal/video"
 )
 
 const domain = "dogear.example.com"
@@ -51,11 +52,17 @@ func newTestServerWake(t *testing.T, st *store.Store, wake func()) http.Handler 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = pics.Close() })
+	films, err := video.Open(filepath.Join(t.TempDir(), "videos"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = films.Close() })
 	h, err := New(Options{
 		Domain:     domain,
 		HTTPS:      true,
 		Store:      st,
 		Pictures:   pics,
+		Videos:     films,
 		Translator: tr,
 		Location:   warsaw,
 		Logger:     slog.New(slog.DiscardHandler),

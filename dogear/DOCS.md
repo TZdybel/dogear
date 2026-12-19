@@ -28,8 +28,10 @@ Ingress, and it does not depend on Home Assistant.
    Google project **without billing**. Then nothing can be charged: when the
    free limit is reached, imports wait. Without a key, Dogear only saves links.
 
-   Dogear sends the text of posts, pages and pasted recipes to Google. On the
-   free tier Google may use it to improve its products.
+   Dogear sends the text of posts, pages and pasted recipes to Google, and whole
+   videos if they have to be watched or if you upload them. On the free tier
+   Google may use all of it to improve its products. Don't upload anything
+   private.
 
 ## Configuration
 
@@ -66,36 +68,54 @@ network, allow it. Dogear then appears in the share menu of other apps.
   under **+**. You can close Dogear, the import goes on.
 - **To review** shows how it went. Check a finished draft against the original
   text and save it. Only then is it in the cookbook.
-- A dashed line and the word "guessed" mark amounts that are not in the source.
-  Change or confirm them. The mark stays until someone does.
-- Dogear can't watch videos yet. If a post's description is not a whole recipe,
-  open *Paste text*, add what is missing and make a draft from that.
-- Links saved with an older version wait for a tap on *Import*.
+- If a post's description is not the whole recipe, Dogear watches the video too.
+  That takes about half a minute longer.
+- A dashed line and the word "guessed" mark amounts that nobody stated. A dotted
+  line and "from the video, check" mark what was said or shown in the video, with
+  the words. The AI can mishear, so compare them. Change or confirm a marked line.
+  The mark stays until someone does.
+- Links and posts that were saved with an older version wait for a tap on
+  *Import* or *Watch the video*.
+- *Upload a video* takes a saved video or a screen recording of up to 200 MB, for
+  a link that could not be imported or under **+**.
 - *Write by hand* under **+** opens an empty recipe. Only the name is required.
   Type one ingredient per line, such as "2 tbsp butter", or paste a whole list.
 - The folded corner shows the rating. Tap it on a recipe page to rate.
 - Deleted recipes stay in the trash for 30 days.
 - Drag and zoom a picture on its plate in the form. The cookbook shows exactly
   that part.
+- *Settings* (the gear on the first page) has the export: one ZIP with everything.
 - Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
   camera to JPEG. Dogear stores a smaller copy without the photo's location.
 
 ## When an import fails
 
-The link is always kept, and *Paste text* and *Write by hand* are ways out.
+The link is always kept. *Upload a video*, *Paste text* and *Write by hand* are
+ways out.
 
 | Message | What to do |
 |---|---|
 | The platform does not let Dogear in | Dogear tries again after 1 and 10 minutes. If it keeps failing, an update may help: TikTok and Instagram change often. |
-| The platform shows this post only after logging in | Copy the description in the TikTok or Instagram app and paste it. |
+| The platform shows this post only after logging in | Save the video in the TikTok or Instagram app, or record the screen, and upload it. Or copy the description and paste it. |
+| The video was not checked | The draft comes from the description alone. Tap *Try the video again*, upload the video, or check the draft as it is. |
+| There is not enough free disk space for the video | Free some space. Dogear leaves at least 500 MB free for Home Assistant. |
 | The AI is busy, or the limit is used up | Nothing. Dogear goes on by itself at the time shown. |
 | Google does not accept the Gemini API key | Check `gemini_api_key`. A new key can take a minute to work. |
 
 ## Data and backups
 
 Everything Dogear stores is in the app's data folder, which Home Assistant
-backups include: the database and the `pictures` folder. The app is stopped
-briefly during a backup so the database is copied whole.
+backups include: the database, the `pictures` folder and the `snapshots` folder.
+Videos that are waiting to be watched are left out. The app is stopped briefly
+during a backup so the database is copied whole. An import that is cut off by
+that starts again.
+
+**A backup contains secrets:** both keys from the configuration, and the private
+key of the certificate. Encrypt it if it leaves your home.
+
+Dogear also copies its database once a day into `snapshots` and keeps seven. The
+[README](https://github.com/TZdybel/dogear#your-data) tells how to go back to one
+of them, and how to open a backup on another computer.
 
 Make a backup before every update. An older version cannot open data that a
 newer one has changed.

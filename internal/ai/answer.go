@@ -1,4 +1,4 @@
-// Package ai asks an AI model to find the recipe in a text.
+// Package ai asks an AI model to find the recipe in a text or a video.
 package ai
 
 // Answer is what the AI says about a post, a page or a pasted text. It is
@@ -35,6 +35,9 @@ type Ingredient struct {
 	CupGrams        *float64 `json:"cup_grams"` // weight of one US cup of it
 	Optional        bool     `json:"optional"`  // the author says that it can be left out
 	AmountSource    string   `json:"amount_source"`
+	// Only after watching a video:
+	Quote  string `json:"quote"`   // the words that hold the amount
+	SameAs *int64 `json:"same_as"` // the ID of an ingredient that was known before
 }
 
 // Step is one step of the method.
@@ -51,8 +54,9 @@ type Gap struct {
 
 // Where the AI says a value comes from.
 const (
-	FromText = "stated_text"
-	Guess    = "guessed"
+	FromText  = "stated_text"
+	FromVideo = "stated_video"
+	Guess     = "guessed"
 )
 
 // Units of the source that a recipe never keeps.

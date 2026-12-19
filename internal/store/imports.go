@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"time"
 
 	"github.com/TZdybel/dogear/internal/store/db"
@@ -28,7 +29,18 @@ const (
 	Saved      Status = "saved"     // a recipe was made from it
 )
 
-// Import is one link or text on its way to becoming a recipe.
+// Stage is how far the reading of an import is. It tells the worker where to
+// go on after a pause or a restart.
+type Stage string
+
+// An import without a stage has not been read yet.
+const (
+	StageRead    Stage = "read"    // SourceText is there
+	StageWatch   Stage = "watch"   // the AI has read the text; Draft is what it found. The video is next
+	StageWatched Stage = "watched" // the video was seen as well
+)
+
+// Import is one link, text or video on its way to becoming a recipe.
 type Import struct {
 	ID        int64
 	SourceURL string // as it was shared, or "" for pasted text without a link
@@ -36,9 +48,15 @@ type Import struct {
 	Pasted    bool   // SourceText was typed by a person: nothing is downloaded
 	Status    Status
 	Reason    string // what went wrong, or what it waits for
+	Stage     Stage
+	Video     string // file name in the videos folder, or "" if there is none
+	Uploaded  bool   // the video was uploaded by a person
 	Attempts  int    // failed tries since someone last started it
 	QueuedAt  time.Time
 	NextAt    time.Time // zero: as soon as possible
+	BusySince time.Time // since when the AI has had no time for it; zero: it has
+	// Revision is another number whenever the draft is another one.
+	Revision int64
 	// SourceText is what the recipe is read from, and SourceExtra more of
 	// it that only the AI needs.
 	SourceText  string
@@ -92,6 +110,7 @@ type NewImport struct {
 	SourceURL string // as it was shared, or ""
 	PageURL   string // the same without tracking, or ""
 	Text      string // the recipe's text, if it was pasted
+	Video     string // file name of an uploaded video; then there is no link
 	Wait      bool   // only save it, don't put it in the queue
 }
 
@@ -125,6 +144,9 @@ func (s *Store) AddImport(ctx context.Context, n NewImport, now time.Time) (id i
 		}
 		if n.Text != "" {
 			p.Pasted = 1
+		}
+		if n.Video != "" {
+			p.Video, p.Uploaded, p.Stage = n.Video, 1, string(StageWatch)
 		}
 		if n.Wait {
 			p.Status, p.QueuedAt = string(Received), sql.NullInt64{}
@@ -165,6 +187,11 @@ func (s *Store) startAgain(ctx context.Context, q *db.Queries, old db.Import, te
 	case Received, Failed:
 		_, err := q.StartImport(ctx, db.StartImportParams{Now: nullTime(now), ID: old.ID})
 		return err
+	case NeedsVideo, NoRecipe: // sharing it once more is like a tap
+		if Stage(old.Stage) == StageWatch && !old.RemovedAt.Valid {
+			_, err := q.StartVideo(ctx, db.StartVideoParams{Now: nullTime(now), ID: old.ID})
+			return err
+		}
 	case Saved:
 		if !s.recipeLives(ctx, q, old.RecipeID) {
 			_, err := q.StartImport(ctx, db.StartImportParams{Now: nullTime(now), ID: old.ID})
@@ -246,6 +273,23 @@ func (s *Store) StartImportFromText(ctx context.Context, id int64, text string, 
 	return one(s.queries.StartImportFromText(ctx, db.StartImportFromTextParams{Now: nullTime(now), SourceText: text, ID: id}))
 }
 
+// StartVideo lets the worker watch the video of a post whose text was read
+// before. It returns ErrNotFound if there is nothing to watch.
+func (s *Store) StartVideo(ctx context.Context, id int64, now time.Time) error {
+	return one(s.queries.StartVideo(ctx, db.StartVideoParams{Now: nullTime(now), ID: id}))
+}
+
+// StartWaitingVideos does the same for all posts that wait for it.
+func (s *Store) StartWaitingVideos(ctx context.Context, now time.Time) (int64, error) {
+	return s.queries.StartWaitingVideos(ctx, nullTime(now))
+}
+
+// StartUpload puts an import in the queue with a video that a person
+// uploaded. The link is kept.
+func (s *Store) StartUpload(ctx context.Context, id int64, video string, now time.Time) error {
+	return one(s.queries.StartUpload(ctx, db.StartUploadParams{Now: nullTime(now), Video: video, ID: id}))
+}
+
 // RemoveImport takes an import off the list. It can be restored for
 // TrashDays.
 func (s *Store) RemoveImport(ctx context.Context, id int64, now time.Time) error {
@@ -323,9 +367,12 @@ func (s *Store) NextImportAt(ctx context.Context) (time.Time, error) {
 }
 
 // RequeueImport puts a running import back in the queue until next. A zero
-// time means at once.
-func (s *Store) RequeueImport(ctx context.Context, id int64, reason string, attempts int, next time.Time) error {
+// time means at once. busySince goes into Import.BusySince.
+func (s *Store) RequeueImport(ctx context.Context, id int64, reason string, attempts int, next, busySince time.Time) error {
 	p := db.RequeueImportParams{Reason: reason, Attempts: int64(attempts), ID: id}
+	if !busySince.IsZero() {
+		p.BusySince = nullTime(busySince)
+	}
 	if !next.IsZero() {
 		p.NextAt = nullTime(next)
 	}
@@ -348,10 +395,37 @@ func (s *Store) SaveImportSource(ctx context.Context, i *Import) error {
 	}))
 }
 
+// SaveTextDraft keeps what the AI found in the text of a post before its
+// video is watched.
+func (s *Store) SaveTextDraft(ctx context.Context, id int64, r Result) error {
+	draft, err := draftJSON(r.Draft)
+	if err != nil {
+		return err
+	}
+	return one(s.queries.SaveTextDraft(ctx, db.SaveTextDraftParams{
+		Draft: draft, AiModel: r.Model, TokensIn: int64(r.TokensIn), TokensOut: int64(r.TokensOut), ID: id,
+	}))
+}
+
+// SaveImportVideo remembers which file belongs to a running import.
+func (s *Store) SaveImportVideo(ctx context.Context, id int64, video string) error {
+	return one(s.queries.SaveImportVideo(ctx, db.SaveImportVideoParams{Video: video, ID: id}))
+}
+
+// Videos returns the names of all videos that are still needed.
+func (s *Store) Videos(ctx context.Context) ([]string, error) {
+	names, err := s.queries.ListVideos(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing videos: %w", err)
+	}
+	return names, nil
+}
+
 // Result is how an import ended.
 type Result struct {
 	Status              Status
 	Reason              string
+	Stage               Stage
 	Draft               *Draft
 	Model               string
 	TokensIn, TokensOut int
@@ -359,19 +433,23 @@ type Result struct {
 
 // FinishImport stores the result of a running import.
 func (s *Store) FinishImport(ctx context.Context, id int64, r Result) error {
-	draft := ""
-	if r.Draft != nil {
-		r.Draft.Number()
-		data, err := json.Marshal(r.Draft)
-		if err != nil {
-			return err
-		}
-		draft = string(data)
+	draft, err := draftJSON(r.Draft)
+	if err != nil {
+		return err
 	}
 	return one(s.queries.FinishImport(ctx, db.FinishImportParams{
-		Status: string(r.Status), Reason: r.Reason, Draft: draft, AiModel: r.Model,
+		Status: string(r.Status), Reason: r.Reason, Stage: string(r.Stage), Draft: draft, AiModel: r.Model,
 		TokensIn: int64(r.TokensIn), TokensOut: int64(r.TokensOut), ID: id,
 	}))
+}
+
+func draftJSON(d *Draft) (string, error) {
+	if d == nil {
+		return "", nil
+	}
+	d.Number()
+	data, err := json.Marshal(d)
+	return string(data), err
 }
 
 // FindOther looks for the same post under another import or recipe. Both
@@ -407,10 +485,12 @@ func (s *Store) MarkDuplicate(ctx context.Context, id, recipe int64) error {
 func importFrom(r db.Import) Import {
 	i := Import{
 		ID: r.ID, SourceURL: r.SourceUrl.String, PageURL: r.PageUrl, Pasted: r.Pasted == 1, Status: Status(r.Status), Reason: r.Reason,
-		Attempts: int(r.Attempts), QueuedAt: timeFrom(r.QueuedAt), NextAt: timeFrom(r.NextAt), SourceText: r.SourceText,
+		Stage: Stage(r.Stage), Video: r.Video, Uploaded: r.Uploaded == 1,
+		Attempts: int(r.Attempts), QueuedAt: timeFrom(r.QueuedAt), NextAt: timeFrom(r.NextAt), BusySince: timeFrom(r.BusySince), SourceText: r.SourceText,
 		SourceExtra: r.SourceExtra, Title: r.Title, Author: r.Author, Cover: r.Cover,
 		CreatedAt: time.UnixMilli(r.CreatedAt).UTC(), RemovedAt: timeFrom(r.RemovedAt), RecipeID: r.RecipeID.Int64,
 	}
+	i.Revision = r.QueuedAt.Int64 ^ int64(crc32.ChecksumIEEE([]byte(r.Draft)))
 	if r.Draft != "" {
 		var d Draft
 		if json.Unmarshal([]byte(r.Draft), &d) == nil {

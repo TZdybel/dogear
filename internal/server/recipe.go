@@ -81,7 +81,6 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 		Categories:  s.categoryNames(recipe.Categories),
 		Tone:        tone(recipe.Categories),
 		Rating:      s.ratingView(recipe.ID, recipe.Rating),
-		Steps:       recipe.Steps,
 		Calories:    recipe.Calories,
 		Original:    recipe.Original,
 		Notes:       notesView{ID: recipe.ID, Text: recipe.Notes},
@@ -112,9 +111,12 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	for _, sec := range recipe.Sections {
 		v := sectionView{Name: sec.Name}
 		for _, i := range sec.Ingredients {
-			v.Items = append(v.Items, ingredientView{Line: s.lines(recipe.Language).Format(i.Parts), Guessed: i.Source == store.Guessed})
+			v.Items = append(v.Items, ingredientView{Line: s.lines(recipe.Language).Format(i.Parts), Mark: amountMark(i.Source), Quote: i.Quote})
 		}
 		p.Sections = append(p.Sections, v)
+	}
+	for _, st := range recipe.Steps {
+		p.Steps = append(p.Steps, stepView{Text: st.Text, Mark: stepMark(st)})
 	}
 	s.render(w, http.StatusOK, "recipe", p)
 }

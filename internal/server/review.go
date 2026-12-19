@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/share"
 	"github.com/TZdybel/dogear/internal/store"
+	"github.com/TZdybel/dogear/internal/video"
 )
 
 const (
@@ -52,12 +54,25 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range rows {
 		v := s.linkView(&rows[i])
+		if st := rows[i].Status; v.CanWatch && (st == store.NeedsVideo || st == store.NoRecipe) {
+			p.Waiting++
+		}
 		if v.RecipeID != 0 && v.ID != p.Highlight {
 			p.Saved = append(p.Saved, v)
 		} else {
 			p.Links = append(p.Links, v)
 		}
 	}
+	// What is being read right now comes first, the rest stays newest first.
+	slices.SortStableFunc(p.Links, func(a, b linkView) int {
+		working := func(v linkView) int {
+			if v.State == string(store.Working) {
+				return 0
+			}
+			return 1
+		}
+		return working(a) - working(b)
+	})
 	if fromHTMX(r) {
 		s.render(w, http.StatusOK, "links", p)
 		return
@@ -76,6 +91,8 @@ func (s *server) linkView(i *store.Import) linkView {
 	}
 	if u, err := url.Parse(i.URL()); err == nil && u.Hostname() != "" {
 		v.Place = strings.TrimPrefix(u.Hostname(), "www.")
+	} else if i.Uploaded {
+		v.Place = t.T("uploaded_video")
 	} else {
 		v.Place = t.T("pasted_text")
 	}
@@ -86,9 +103,12 @@ func (s *server) linkView(i *store.Import) linkView {
 	if status == store.Saved && i.RecipeID == 0 {
 		status = store.Received // its recipe was deleted
 	}
+	on := s.Wake != nil
+	canWatch := on && i.Stage == store.StageWatch && share.Platform(i.URL()) != ""
+	v.CanUpload = on
 	switch status {
 	case store.Received:
-		v.CanStart = s.Wake != nil
+		v.CanStart = on
 	case store.Queued:
 		v.Text = t.T("import_queued")
 		if i.Reason != "" {
@@ -99,15 +119,27 @@ func (s *server) linkView(i *store.Import) linkView {
 		}
 	case store.Working:
 		v.Text = t.T("import_working")
-		v.CanPaste, v.CanWrite = false, false
+		if i.Stage == store.StageWatch {
+			v.Text = t.T("import_watching")
+		}
+		v.CanUpload, v.CanPaste, v.CanWrite = false, false, false
 	case store.Ready:
 		v.Text, v.CanReview = t.T("import_ready"), true
-		v.CanPaste, v.CanWrite = false, false
-		if n := guesses(i.Draft); n > 0 {
-			v.Hint = t.Plural("import_guesses", n)
+		v.CanUpload, v.CanPaste, v.CanWrite = false, false, false
+		if i.Reason != "" { // only the text was read
+			v.Hint = t.T("import_not_watched", "Reason", t.T("reason_"+i.Reason))
+			v.CanWatch, v.CanUpload = canWatch, on
+			break
+		}
+		guessed, heard := unchecked(i.Draft)
+		if heard > 0 {
+			v.Hint = t.Plural("import_heard", heard)
+		}
+		if guessed > 0 {
+			v.Hint = strings.TrimSpace(v.Hint + " " + t.Plural("import_guesses", guessed))
 		}
 	case store.NeedsVideo:
-		v.Text = t.T("import_needs_video")
+		v.Text, v.CanWatch = t.T("import_needs_video"), canWatch
 		if i.Draft != nil {
 			v.Hint = t.T("import_needs_video_hint", "Missing", s.missing(i.Draft))
 		}
@@ -117,11 +149,19 @@ func (s *server) linkView(i *store.Import) linkView {
 		if i.Reason != "" {
 			v.Text = t.T("reason_" + i.Reason)
 		}
+		if canWatch {
+			v.CanWatch, v.CanIdea, v.CanWrite = true, false, true
+		}
 	case store.Failed:
-		v.Text, v.CanRetry = t.T("reason_"+i.Reason), s.Wake != nil
+		v.Text = t.T("reason_" + i.Reason)
+		v.CanWatch = canWatch
+		v.CanRetry = on && !canWatch && (i.SourceURL != "" || i.Pasted)
+		if canWatch {
+			v.Hint = t.T("import_text_not_enough")
+		}
 	case store.Duplicate:
 		v.Text = t.T("import_duplicate")
-		v.CanPaste, v.CanWrite = false, false
+		v.CanUpload, v.CanPaste, v.CanWrite = false, false, false
 	}
 	return v
 }
@@ -151,24 +191,28 @@ func (s *server) missing(d *store.Draft) string {
 	return s.Translator.T("import_missing", "What", strings.Join(names, ", "))
 }
 
-func guesses(d *store.Draft) int {
-	n := 0
+// unchecked counts the marked values of a draft.
+func unchecked(d *store.Draft) (guessed, heard int) {
 	if d == nil {
-		return 0
+		return 0, 0
+	}
+	count := func(mark string) {
+		switch mark {
+		case markGuessed:
+			guessed++
+		case markVideo:
+			heard++
+		}
 	}
 	for _, sec := range d.Recipe.Sections {
 		for _, i := range sec.Ingredients {
-			if i.Source == store.Guessed {
-				n++
-			}
+			count(amountMark(i.Source))
 		}
 	}
 	for _, st := range d.Recipe.Steps {
-		if st.Guessed {
-			n++
-		}
+		count(stepMark(st))
 	}
-	return n
+	return guessed, heard
 }
 
 func importAddress(id int64) string { return "/review/" + strconv.FormatInt(id, 10) }
@@ -181,7 +225,11 @@ func toReview(w http.ResponseWriter, r *http.Request, id int64, done string) {
 // ---- Adding ----
 
 func (s *server) handleAdd(w http.ResponseWriter, r *http.Request) {
-	s.render(w, http.StatusOK, "add", addPage{page: s.page(r, "add", s.Translator.T("nav_add")), ImportsOff: s.Wake == nil})
+	s.render(w, http.StatusOK, "add", s.addPage(r))
+}
+
+func (s *server) addPage(r *http.Request) addPage {
+	return addPage{page: s.page(r, "add", s.Translator.T("nav_add")), uploadView: uploadView{Action: "/videos", Limit: video.Limit}, ImportsOff: s.Wake == nil}
 }
 
 // handlePaste saves what was pasted on the "Add" page: a link, perhaps with
@@ -196,7 +244,8 @@ func (s *server) handlePaste(w http.ResponseWriter, r *http.Request) {
 	if !hasLink || isRecipeText(typed) {
 		n.Text = typed
 	}
-	p := addPage{ImportsOff: s.Wake == nil, Text: typed}
+	p := s.addPage(r)
+	p.Text = typed
 	switch {
 	case utf8.RuneCountInString(n.Text) > maxText:
 		p.Error = s.Translator.T("error_text_long", "Limit", maxText)
@@ -208,7 +257,6 @@ func (s *server) handlePaste(w http.ResponseWriter, r *http.Request) {
 		s.addImport(w, r, "paste", n)
 		return
 	}
-	p.page = s.page(r, "add", s.Translator.T("nav_add"))
 	s.render(w, http.StatusUnprocessableEntity, "add", p)
 }
 
@@ -308,6 +356,31 @@ func (s *server) handleStart(w http.ResponseWriter, r *http.Request) {
 	s.wake()
 }
 
+// handleWatch lets the worker watch the video of a post whose text was read
+// before.
+func (s *server) handleWatch(w http.ResponseWriter, r *http.Request) {
+	if s.Wake == nil {
+		http.Redirect(w, r, "/review", http.StatusSeeOther)
+		return
+	}
+	s.changeImport(w, r, "started", func(id int64) error { return s.Store.StartVideo(r.Context(), id, s.Now()) })
+	s.wake()
+}
+
+// handleWatchAll does the same for every post that waits for it.
+func (s *server) handleWatchAll(w http.ResponseWriter, r *http.Request) {
+	if s.Wake != nil {
+		n, err := s.Store.StartWaitingVideos(r.Context(), s.Now())
+		if err != nil {
+			s.fail(w, "starting videos", err)
+			return
+		}
+		s.Logger.Info("waiting videos started", "count", n)
+		s.wake()
+	}
+	http.Redirect(w, r, "/review?started=0", http.StatusSeeOther)
+}
+
 func (s *server) handleRemove(w http.ResponseWriter, r *http.Request) {
 	s.changeImport(w, r, "removed", func(id int64) error { return s.Store.RemoveImport(r.Context(), id, s.Now()) })
 }
@@ -377,7 +450,7 @@ func draftRecipe(i *store.Import) *store.Recipe {
 		r = i.Draft.Recipe
 	}
 	r.Cover, r.Author, r.SourceURL, r.Original = i.Cover, i.Author, i.URL(), i.SourceText
-	r.Revision = i.QueuedAt.UnixMilli() // another one after every new import
+	r.Revision = i.Revision
 	return &r
 }
 
@@ -387,6 +460,9 @@ func (s *server) draftPage(r *http.Request, i *store.Import, recipe *store.Recip
 	p.Action, p.Cancel = importAddress(i.ID), "/review?highlight="+strconv.FormatInt(i.ID, 10)
 	if i.Draft != nil && i.Status != store.NoRecipe {
 		p.Note = s.missing(i.Draft)
+	}
+	if i.Status == store.Ready && i.Reason != "" {
+		p.Note = strings.TrimSpace(s.Translator.T("import_not_watched", "Reason", s.Translator.T("reason_"+i.Reason)) + " " + p.Note)
 	}
 	return p
 }
@@ -413,8 +489,16 @@ func (s *server) handleSaveDraft(w http.ResponseWriter, r *http.Request) {
 	if i == nil {
 		return
 	}
+	if i.RecipeID == 0 && r.PostForm.Get("revision") != strconv.FormatInt(i.Revision, 10) {
+		// The video was watched while the form was open. The lines have other
+		// numbers now, so the marks of what was sent can't be trusted.
+		p := s.draftPage(r, i, draftRecipe(i))
+		p.Error = s.Translator.T("error_draft_changed")
+		s.render(w, http.StatusConflict, "form", p)
+		return
+	}
 	recipe, message := s.readRecipe(r.PostForm, draftRecipe(i))
-	recipe.Revision = i.QueuedAt.UnixMilli()
+	recipe.Revision = i.Revision
 	if message == "" {
 		id, err := s.Store.SaveDraft(r.Context(), i.ID, recipe, s.Now())
 		switch {

@@ -7,8 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	_ "time/tzdata" // the daily limit resets at midnight in California
@@ -27,6 +31,8 @@ var (
 	ErrKey = errors.New("the AI does not accept the key")
 	// ErrUnusable means that the answer is not in the agreed format.
 	ErrUnusable = errors.New("unusable answer from the AI")
+	// ErrVideo means that the AI can't open the video.
+	ErrVideo = errors.New("the AI can't read the video")
 )
 
 // LimitError means that the free requests are used up for now.
@@ -43,6 +49,23 @@ type Source struct {
 	Title string
 	Text  string
 	Extra string // the same recipe in another form
+	// Known are the ingredients that were already read from Text, for Watch.
+	Known []Known
+}
+
+// Known is an ingredient that was read before.
+type Known struct {
+	ID   int64
+	Line string
+}
+
+// Video is a video to watch.
+type Video struct {
+	// Name is what Google calls its copy: up to 40 small letters, digits and
+	// dashes. The same name finds the copy again after a restart.
+	Name string
+	Type string // the MIME type
+	Open func() (io.ReadCloser, int64, error)
 }
 
 // Usage is what a request used up.
@@ -54,8 +77,18 @@ type Usage struct {
 // maxSource limits what is sent, in characters.
 const maxSource = 45_000
 
+const (
+	textTime  = 90 * time.Second
+	videoTime = 3 * time.Minute
+	// Google prepares a video for a few seconds before it can be watched.
+	prepareTime, prepareStep = 3 * time.Minute, 2 * time.Second
+)
+
 //go:embed rules.txt
 var rules string
+
+//go:embed rules_video.txt
+var videoRules string
 
 // Gemini asks a model of Google.
 type Gemini struct {
@@ -63,11 +96,12 @@ type Gemini struct {
 	model  string
 	key    string
 	now    func() time.Time
+	sleep  func(context.Context, time.Duration) // for tests
 }
 
 // NewGemini prepares the client. baseURL is "" except in tests.
 func NewGemini(ctx context.Context, key, model, baseURL string) (*Gemini, error) {
-	timeout := 90 * time.Second
+	timeout := textTime
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
 		APIKey: key, Backend: genai.BackendGeminiAPI,
 		// The key is in a header, which would follow a redirect.
@@ -77,16 +111,95 @@ func NewGemini(ctx context.Context, key, model, baseURL string) (*Gemini, error)
 	if err != nil {
 		return nil, errors.New("preparing the AI client failed") // the cause could quote the key
 	}
-	return &Gemini{client: client, model: model, key: key, now: time.Now}, nil
+	return &Gemini{client: client, model: model, key: key, now: time.Now, sleep: func(ctx context.Context, d time.Duration) {
+		select {
+		case <-ctx.Done():
+		case <-time.After(d):
+		}
+	}}, nil
 }
 
 // Extract asks the AI for the recipe in a text.
 func (g *Gemini) Extract(ctx context.Context, s Source) (*Answer, Usage, error) {
+	return g.ask(ctx, genai.Text(prompt(s)), rules, schema(false), textTime)
+}
+
+// Watch asks for the recipe in a video and the text that belongs to it.
+// Google keeps a copy of the video until Forget, or for two days.
+func (g *Gemini) Watch(ctx context.Context, s Source, v Video) (*Answer, Usage, error) {
+	file, err := g.copyOf(ctx, v)
+	if err != nil {
+		return nil, Usage{Model: g.model}, err
+	}
+	s.Kind = "video"
+	parts := []*genai.Part{{FileData: &genai.FileData{FileURI: file.URI, MIMEType: file.MIMEType}}, {Text: prompt(s)}}
+	return g.ask(ctx, []*genai.Content{genai.NewContentFromParts(parts, genai.RoleUser)}, rules+videoRules, schema(true), videoTime)
+}
+
+// copyOf returns Google's copy of a video. It is sent only if it is not there
+// yet from an earlier try.
+func (g *Gemini) copyOf(ctx context.Context, v Video) (*genai.File, error) {
+	name := "files/" + v.Name
+	file, err := g.client.Files.Get(ctx, name, nil)
+	if err != nil {
+		// A file that isn't there looks like one that belongs to someone else.
+		if status := statusOf(err); status != 403 && status != 404 {
+			return nil, g.explain(ctx, err)
+		}
+		if file, err = g.send(ctx, v); err != nil {
+			return nil, err
+		}
+	}
+	for waited := time.Duration(0); file.State != genai.FileStateActive; waited += prepareStep {
+		if file.State == genai.FileStateFailed {
+			return nil, ErrVideo
+		}
+		if waited >= prepareTime {
+			return nil, fmt.Errorf("%w: the video is not ready", ErrBusy)
+		}
+		g.sleep(ctx, prepareStep)
+		if file, err = g.client.Files.Get(ctx, name, nil); err != nil {
+			return nil, g.explain(ctx, err)
+		}
+	}
+	return file, nil
+}
+
+func (g *Gemini) send(ctx context.Context, v Video) (*genai.File, error) {
+	r, size, err := v.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	timeout := videoTime // for each part of the file
+	file, err := g.client.Files.Upload(ctx, r, &genai.UploadFileConfig{Name: v.Name, MIMEType: v.Type, HTTPOptions: &genai.HTTPOptions{
+		Timeout: &timeout, Headers: http.Header{"X-Goog-Upload-Header-Content-Length": {strconv.FormatInt(size, 10)}},
+	}})
+	if err != nil {
+		if status := statusOf(err); ctx.Err() == nil && (status == 413 || status == 415 || status == 400 && !strings.Contains(strings.ToLower(err.Error()), "api key")) {
+			return nil, fmt.Errorf("%w: %d", ErrVideo, status)
+		}
+		return nil, g.explain(ctx, err)
+	}
+	return file, nil
+}
+
+// Forget deletes Google's copy of a video, if there is one.
+func (g *Gemini) Forget(ctx context.Context, name string) error {
+	_, err := g.client.Files.Delete(ctx, "files/"+name, nil)
+	if status := statusOf(err); err == nil || status == 403 || status == 404 {
+		return nil
+	}
+	return g.explain(ctx, err)
+}
+
+func (g *Gemini) ask(ctx context.Context, contents []*genai.Content, rules string, schema map[string]any, limit time.Duration) (*Answer, Usage, error) {
 	used := Usage{Model: g.model}
-	resp, err := g.client.Models.GenerateContent(ctx, g.model, genai.Text(prompt(s)), &genai.GenerateContentConfig{
+	resp, err := g.client.Models.GenerateContent(ctx, g.model, contents, &genai.GenerateContentConfig{
+		HTTPOptions:        &genai.HTTPOptions{Timeout: &limit},
 		SystemInstruction:  genai.NewContentFromText(rules, genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: schema(),
+		ResponseJsonSchema: schema,
 		MaxOutputTokens:    16_000,
 	})
 	if err != nil {
@@ -121,6 +234,8 @@ func prompt(s Source) string {
 	switch s.Kind {
 	case "post":
 		b.WriteString("This is the description of a post with a video. You can't see the video.\n")
+	case "video":
+		b.WriteString("This is a video. If there is a source below, it is the text that belongs to it, such as the description of the post.\n")
 	case "page":
 		b.WriteString("This is the text of a web page. It may hold menus, comments and other recipes: read only the main recipe.\n")
 	default:
@@ -134,6 +249,11 @@ func prompt(s Source) string {
 	part("title", clip(s.Title, 300))
 	part("source", clip(s.Text, maxSource/2))
 	part("more_of_the_same_source", clip(s.Extra, maxSource/2))
+	var known strings.Builder
+	for _, k := range s.Known {
+		fmt.Fprintf(&known, "%d. %s\n", k.ID, clip(k.Line, 300))
+	}
+	part("already_read_from_the_source", strings.TrimSpace(known.String()))
 	return b.String()
 }
 
@@ -150,23 +270,49 @@ func (g *Gemini) explain(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	var e genai.APIError
-	if !errors.As(err, &e) {
-		var p *genai.APIError
-		if !errors.As(err, &p) {
-			return fmt.Errorf("%w: no connection", ErrBusy)
-		}
-		e = *p
+	e, ok := apiError(err)
+	if !ok {
+		return fmt.Errorf("%w: no connection", ErrBusy)
 	}
 	switch {
 	case e.Code == 429:
 		return g.limit(e)
+	case e.Code == 403 && strings.Contains(e.Message, "access the File"):
+		return fmt.Errorf("%w: the video is gone", ErrBusy) // the next try sends it again
 	case e.Code == 408 || e.Code >= 500:
 		return fmt.Errorf("%w: %d", ErrBusy, e.Code)
 	case e.Code == 401, e.Code == 403, e.Code == 400 && strings.Contains(strings.ToLower(e.Message), "api key"):
 		return fmt.Errorf("%w: %d", ErrKey, e.Code)
 	}
 	return fmt.Errorf("the AI refused the request: %d %s", e.Code, strings.ReplaceAll(e.Status, g.key, "[redacted]"))
+}
+
+// inText finds the status in an error that the library has turned into text,
+// as it does when sending files.
+var inText = regexp.MustCompile(`Error (\d{3}), Message`)
+
+func apiError(err error) (genai.APIError, bool) {
+	var e genai.APIError
+	if errors.As(err, &e) {
+		return e, true
+	}
+	var p *genai.APIError
+	if errors.As(err, &p) {
+		return *p, true
+	}
+	if err != nil {
+		if m := inText.FindStringSubmatch(err.Error()); m != nil {
+			e.Code, _ = strconv.Atoi(m[1])
+			e.Message = err.Error()
+			return e, true
+		}
+	}
+	return e, false
+}
+
+func statusOf(err error) int {
+	e, _ := apiError(err)
+	return e.Code
 }
 
 // limit reads from the details which limit it is and when to come back.
@@ -201,8 +347,8 @@ func nextReset(now time.Time) time.Time {
 	return time.Date(y, m, d+1, 0, 2, 0, 0, zone)
 }
 
-// schema is the format of an Answer.
-func schema() map[string]any {
+// schema is the format of an Answer, after reading or after watching.
+func schema(watched bool) map[string]any {
 	type m = map[string]any
 	object := func(fields m, order ...string) m {
 		return m{"type": "object", "properties": fields, "required": order, "propertyOrdering": order}
@@ -213,16 +359,24 @@ func schema() map[string]any {
 	number := m{"type": []string{"number", "null"}}
 	whole := m{"type": []string{"integer", "null"}}
 	from := m{"type": "string", "enum": []string{FromText, Guess}}
+	fields := m{
+		"original": text, "name": text, "amount": number, "amount_max": number, "unit": m{"type": "string", "enum": Units},
+		"name_after_amount": text, "remark": maybe, "cup_grams": number, "optional": m{"type": "boolean"}, "amount_source": from,
+	}
+	order := []string{"original", "name", "amount", "amount_max", "unit", "name_after_amount", "remark", "cup_grams", "optional", "amount_source"}
+	if watched {
+		from["enum"] = []string{FromText, FromVideo, Guess}
+		// The words come before the amount, so that the amount follows from them.
+		fields["quote"], fields["same_as"] = maybe, whole
+		order = slices.Insert(order, 1, "quote", "same_as")
+	}
 	return object(m{
 		"has_recipe": m{"type": "boolean"}, "no_recipe_reason": maybe, "title": text,
 		"servings": whole, "prep_minutes": whole, "cook_minutes": whole, "author_calories": maybe,
 		"categories": list(m{"type": "string", "enum": Categories}),
 		"sections": list(object(m{
-			"name": maybe,
-			"ingredients": list(object(m{
-				"original": text, "name": text, "amount": number, "amount_max": number, "unit": m{"type": "string", "enum": Units},
-				"name_after_amount": text, "remark": maybe, "cup_grams": number, "optional": m{"type": "boolean"}, "amount_source": from,
-			}, "original", "name", "amount", "amount_max", "unit", "name_after_amount", "remark", "cup_grams", "optional", "amount_source")),
+			"name":        maybe,
+			"ingredients": list(object(fields, order...)),
 		}, "name", "ingredients")),
 		"steps":   list(object(m{"text": text, "source": from}, "text", "source")),
 		"missing": list(object(m{"what": m{"type": "string", "enum": Missing}, "where": text}, "what", "where")),

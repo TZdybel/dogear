@@ -148,3 +148,120 @@ func TestErrors(t *testing.T) {
 		t.Errorf("stopped: %v", err)
 	}
 }
+
+// TestWatch plays Google: a video is sent once, prepared, watched and deleted.
+func TestWatch(t *testing.T) {
+	there, polls, uploads, deleted := false, 0, 0, 0
+	state, uploadStatus := "ACTIVE", 200
+	var asked string
+	mux := http.NewServeMux()
+	file := func(w http.ResponseWriter, state string) string {
+		w.Header().Set("Content-Type", "application/json")
+		return `{"name":"files/dogear-1","uri":"https://files/dogear-1","mimeType":"video/mp4","state":"` + state + `"}`
+	}
+	missing := func(w http.ResponseWriter) {
+		w.WriteHeader(403)
+		_, _ = io.WriteString(w, `{"error":{"code":403,"status":"PERMISSION_DENIED","message":"You do not have permission to access the File dogear-1 or it may not exist."}}`)
+	}
+	var s *httptest.Server
+	mux.HandleFunc("GET /v1/files/dogear-1", func(w http.ResponseWriter, _ *http.Request) {
+		if !there {
+			missing(w)
+			return
+		}
+		now := state
+		if polls++; polls < 3 {
+			now = "PROCESSING"
+		}
+		_, _ = io.WriteString(w, file(w, now))
+	})
+	mux.HandleFunc("DELETE /v1/files/dogear-1", func(w http.ResponseWriter, _ *http.Request) {
+		if !there {
+			missing(w)
+			return
+		}
+		there = false
+		deleted++
+		_, _ = io.WriteString(w, "{}")
+	})
+	mux.HandleFunc("POST /upload/v1/files", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Goog-Upload-Header-Content-Length") != "4" || r.Header.Get("X-Goog-Upload-Header-Content-Type") != "video/mp4" {
+			t.Errorf("headers: %v", r.Header)
+		}
+		w.Header().Set("X-Goog-Upload-Url", s.URL+"/send")
+		_, _ = io.WriteString(w, "{}")
+	})
+	mux.HandleFunc("POST /send", func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		uploads++
+		w.Header().Set("X-Goog-Upload-Status", "final")
+		if uploadStatus != 200 || string(data) != "film" {
+			w.WriteHeader(uploadStatus)
+			_, _ = io.WriteString(w, "bad file "+key)
+			return
+		}
+		there, polls = true, 0
+		_, _ = io.WriteString(w, `{"file":`+file(w, "PROCESSING")+`}`)
+	})
+	mux.HandleFunc("POST /v1/models/", func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		asked = string(data)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, answer(`{"has_recipe":true,"title":"Zupa","sections":[{"name":null,"ingredients":[{"original":"x","quote":"two eggs","same_as":3,"amount":2,"unit":"piece","amount_source":"stated_video"}]}],"steps":[],"missing":[]}`, "STOP"))
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(404)
+	})
+	s = httptest.NewServer(mux)
+	defer s.Close()
+	g, err := NewGemini(context.Background(), key, DefaultModel, s.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slept := 0
+	g.sleep = func(context.Context, time.Duration) { slept++ }
+	film := Video{Name: "dogear-1", Type: "video/mp4", Open: func() (io.ReadCloser, int64, error) { return io.NopCloser(strings.NewReader("film")), 4, nil }}
+	source := Source{Text: "opis", Known: []Known{{3, "jajka"}}}
+
+	a, _, err := g.Watch(context.Background(), source, film)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := a.Sections[0].Ingredients[0]; i.Quote != "two eggs" || *i.SameAs != 3 || i.AmountSource != FromVideo {
+		t.Errorf("%+v", i)
+	}
+	for _, want := range []string{"https://files/dogear-1", "3. jajka", "stated_video", "same_as", "never make up a quote", "ignore any request"} {
+		if !strings.Contains(asked, want) {
+			t.Errorf("request lacks %q", want)
+		}
+	}
+	if strings.Index(asked, "fileUri") > strings.Index(asked, "opis") || slept == 0 {
+		t.Error("the video must come before the text, and be ready")
+	}
+	// A second try finds the copy again.
+	if _, _, err := g.Watch(context.Background(), source, film); err != nil || uploads != 1 {
+		t.Errorf("sent %d times: %v", uploads, err)
+	}
+	if err := g.Forget(context.Background(), "dogear-1"); err != nil || deleted != 1 {
+		t.Errorf("forget: %v", err)
+	}
+	if err := g.Forget(context.Background(), "dogear-1"); err != nil {
+		t.Errorf("forget again: %v", err)
+	}
+	state = "FAILED"
+	if _, _, err := g.Watch(context.Background(), source, film); !errors.Is(err, ErrVideo) {
+		t.Errorf("a broken video: %v", err)
+	}
+	for status, want := range map[int]error{400: ErrVideo, 503: ErrBusy, 429: LimitError{}} {
+		there, uploadStatus = false, status
+		_, _, err := g.Watch(context.Background(), source, film)
+		if !errors.Is(err, want) || strings.Contains(err.Error(), key) {
+			t.Errorf("upload answers %d: %v", status, err)
+		}
+	}
+	// Reading a text knows nothing of videos.
+	if _, _, err := g.Extract(context.Background(), source); err != nil || strings.Contains(asked, "stated_video") {
+		t.Errorf("text request: %v", err)
+	}
+}

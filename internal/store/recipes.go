@@ -46,6 +46,7 @@ type Recipe struct {
 	Rating      *int      `json:"-"`                  // nil: not rated yet, which is different from 0
 	Notes       string    `json:"-"`
 	CreatedAt   time.Time `json:"-"`
+	DeletedAt   time.Time `json:"-"` // zero unless it is in the trash
 	// Revision changes each time the form is saved.
 	Revision int64 `json:"-"`
 }
@@ -62,23 +63,32 @@ type AmountSource string
 // An amount typed by a person has no source.
 const (
 	Stated    AmountSource = "stated"    // found in the original text
+	FromVideo AmountSource = "video"     // said or shown in the video, and not checked: the AI can mishear
 	Guessed   AmountSource = "guessed"   // an estimate nobody has checked
-	Confirmed AmountSource = "confirmed" // an estimate that a person agreed with
+	Confirmed AmountSource = "confirmed" // a guess or an amount from the video that a person agreed with
 )
+
+// Unchecked reports whether the amount needs a look from a person.
+func (s AmountSource) Unchecked() bool { return s == Guessed || s == FromVideo }
 
 // Ingredient is one stored ingredient.
 type Ingredient struct {
 	ID int64 `json:"id"`
 	ingredient.Parts
 	Source AmountSource `json:"source,omitempty"`
+	Quote  string       `json:"quote,omitempty"` // the words from the video that hold the amount
 }
 
-// Step is one step of the method.
+// Step is one step of the method. At most one of its marks is set.
 type Step struct {
-	ID      int64  `json:"id"`
-	Text    string `json:"text"`
-	Guessed bool   `json:"guessed,omitempty"` // worked out by the AI, and not checked yet
+	ID        int64  `json:"id"`
+	Text      string `json:"text"`
+	Guessed   bool   `json:"guessed,omitempty"`    // worked out by the AI, and not checked yet
+	FromVideo bool   `json:"from_video,omitempty"` // holds a number from the video, and not checked yet
 }
+
+// Unchecked reports whether the step needs a look from a person.
+func (s Step) Unchecked() bool { return s.Guessed || s.FromVideo }
 
 // Card is what the cookbook shows of a recipe.
 type Card struct {
@@ -116,18 +126,37 @@ func (s *Store) ListCards(ctx context.Context) ([]Card, error) {
 
 // GetRecipe returns a recipe that is not in the trash.
 func (s *Store) GetRecipe(ctx context.Context, id int64) (*Recipe, error) {
+	r, err := s.GetAnyRecipe(ctx, id)
+	if err == nil && !r.DeletedAt.IsZero() {
+		return nil, fmt.Errorf("reading recipe %d: %w", id, ErrNotFound)
+	}
+	return r, err
+}
+
+// AllRecipes returns the numbers of all recipes, also of those in the trash.
+func (s *Store) AllRecipes(ctx context.Context) ([]int64, error) {
+	ids, err := s.queries.AllRecipes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing all recipes: %w", err)
+	}
+	return ids, nil
+}
+
+// GetAnyRecipe returns a recipe, also one in the trash.
+func (s *Store) GetAnyRecipe(ctx context.Context, id int64) (*Recipe, error) {
 	var out *Recipe
 	// One transaction, so that all parts come from the same moment.
 	err := s.inTx(ctx, func(q *db.Queries) error {
 		r, err := q.GetRecipe(ctx, id)
-		if errors.Is(err, sql.ErrNoRows) || err == nil && r.DeletedAt.Valid {
+		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
 		out = &Recipe{
-			ID: r.ID, Title: r.Title, Language: r.Language, Servings: intPtr(r.Servings), PrepMinutes: intPtr(r.PrepMinutes),
+			DeletedAt: timeFrom(r.DeletedAt),
+			ID:        r.ID, Title: r.Title, Language: r.Language, Servings: intPtr(r.Servings), PrepMinutes: intPtr(r.PrepMinutes),
 			CookMinutes: intPtr(r.CookMinutes), Cover: r.Cover, Author: r.Author, SourceURL: r.SourceUrl,
 			Rating: intPtr(r.Rating), Notes: r.Notes, CreatedAt: time.UnixMilli(r.CreatedAt).UTC(), Revision: r.UpdatedAt,
 			Original: r.OriginalText, Calories: r.AuthorCalories,
@@ -141,7 +170,7 @@ func (s *Store) GetRecipe(ctx context.Context, id int64) (*Recipe, error) {
 			return err
 		}
 		for _, st := range steps {
-			out.Steps = append(out.Steps, Step{ID: st.ID, Text: st.Text, Guessed: st.Guessed == 1})
+			out.Steps = append(out.Steps, Step{ID: st.ID, Text: st.Text, Guessed: st.Guessed == 1, FromVideo: st.FromVideo == 1})
 		}
 		sections, err := q.ListSections(ctx, id)
 		if err != nil {
@@ -155,7 +184,7 @@ func (s *Store) GetRecipe(ctx context.Context, id int64) (*Recipe, error) {
 			section := Section{Name: sec.Name}
 			for _, i := range rows {
 				if i.SectionID == sec.ID {
-					section.Ingredients = append(section.Ingredients, Ingredient{ID: i.ID, Source: AmountSource(i.AmountSource), Parts: ingredient.Parts{
+					section.Ingredients = append(section.Ingredients, Ingredient{ID: i.ID, Source: AmountSource(i.AmountSource), Quote: i.AmountQuote, Parts: ingredient.Parts{
 						Amount: floatPtr(i.Amount), AmountMax: floatPtr(i.AmountMax), Unit: i.Unit, Name: i.Name,
 						NameAfterAmount: i.NameAfterAmount, Remark: i.Remark, Original: i.OriginalText,
 					}})
@@ -259,18 +288,16 @@ func addParts(ctx context.Context, q *db.Queries, id int64, r *Recipe) error {
 			if err := q.AddIngredient(ctx, db.AddIngredientParams{
 				SectionID: sectionID, Position: int64(j), Amount: nullFloat(ing.Amount), AmountMax: nullFloat(ing.AmountMax),
 				Unit: ing.Unit, Name: ing.Name, NameAfterAmount: ing.NameAfterAmount, Remark: ing.Remark, OriginalText: ing.Original,
-				AmountSource: string(ing.Source),
+				AmountSource: string(ing.Source), AmountQuote: ing.Quote,
 			}); err != nil {
 				return err
 			}
 		}
 	}
 	for i, step := range r.Steps {
-		p := db.AddStepParams{RecipeID: id, Position: int64(i), Text: step.Text}
-		if step.Guessed {
-			p.Guessed = 1
-		}
-		if err := q.AddStep(ctx, p); err != nil {
+		if err := q.AddStep(ctx, db.AddStepParams{
+			RecipeID: id, Position: int64(i), Text: step.Text, Guessed: flag(step.Guessed), FromVideo: flag(step.FromVideo),
+		}); err != nil {
 			return err
 		}
 	}
@@ -355,6 +382,13 @@ func sortCategories(codes []string) []string {
 		return cmp.Compare(slices.Index(Categories, a), slices.Index(Categories, b))
 	})
 	return codes
+}
+
+func flag(on bool) int64 {
+	if on {
+		return 1
+	}
+	return 0
 }
 
 func intPtr(n sql.NullInt64) *int {

@@ -3,6 +3,7 @@ package draft
 import (
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -45,12 +46,14 @@ Kilka plasterków papryczki|papryczka|papryczki|5|slice| → 5 plasterków papry
 4 plastry sera|ser|plasterków sera|4|slice| → 4 plasterki sera|stated
 zimne masło 50 g|masło|zimnego masła|50|g|zimne → 50 g zimnego masła|stated
 sól|sól|soli||to_taste| → sól do smaku|stated
+sól do smaku|sól|soli||to_taste|do smaku → sól do smaku|stated
 oliwa|oliwa|oliwy||some| → trochę oliwy|stated
 1 1/2 cups all-purpose flour|mąka pszenna|all-purpose flour|1.5|cup_us| → mąka pszenna 180 g (1½ szklanki amerykańskiej)|stated
 a pinch of salt|sól|soli||pinch| → 1 szczypta soli|stated
 spora szczypta pieprzu|pieprz|pieprzu||pinch|spora → 1 szczypta pieprzu (spora)|stated
 cały zaczyn|zaczyn|zaczynu||piece|cały → zaczyn (cały)|stated
 2 jajka|jajko|jajka|2|nonsense| → 2 jajka|stated
+cały zaczyn (z powyżej)|zaczyn|zaczynu|1|piece| → 1 zaczyn|stated
 `
 
 func TestIngredients(t *testing.T) {
@@ -73,7 +76,7 @@ func TestIngredients(t *testing.T) {
 		if f[0] == "sugar" {
 			raw.AmountSource = ai.Guess
 		}
-		got, ok := ingredientFrom(raw, readable("Przepis:\n"+f[0]+"\nSmacznego! 12 porcji, 99 min"), tr)
+		got, ok := (builder{source: readable("Przepis:\n" + f[0] + "\nSmacznego! 12 porcji, 99 min"), words: tr}).ingredient(raw)
 		shown := strings.ReplaceAll(lang.String(got.Parts), "\u00a0", " ") + "|" + string(got.Source)
 		if !ok || shown != want {
 			t.Errorf("%s\n got %s\nwant %s", given, shown, want)
@@ -182,6 +185,32 @@ func TestAbsurdAnswers(t *testing.T) {
 	d, _ := Build(many, "2 jajka", tr)
 	if len(d.Recipe.Sections[0].Ingredients) > maxIngredients || len(d.Recipe.Steps) > maxSteps || len([]rune(d.Recipe.Steps[5].Text)) > 3000 {
 		t.Error("an endless answer was not cut")
+	}
+}
+
+// TestTimesAndServings: these fields have no mark, so they must be in the text.
+func TestTimesAndServings(t *testing.T) {
+	tr, _ := i18n.New("pl")
+	for source, want := range map[string]string{
+		"2 jajka, dla 4 osób, 20 min pracy i 90 min pieczenia": "4 20 90",
+		"2 jajka, cztery porcje, praca 20 minut, piecz 1,5 h":  "4 20 90",
+		"2 jajka. PT1H30M recipeYield 4, PT20M":                "4 20 90",
+		"2 jajka, piecz 1 godz. 30 minut, całość 2 godziny":    "- - 90",
+		"2 jajka, piecz półtorej godziny":                      "- - 90",
+		"2 jajka, gotowe w 30 minut":                           "- - -",
+	} {
+		a := answer()
+		a.Servings, a.PrepMinutes, a.CookMinutes = ptr(4), ptr(20), ptr(90)
+		d, _ := Build(a, source, tr)
+		show := func(n *int) string {
+			if n == nil {
+				return "-"
+			}
+			return strconv.Itoa(*n)
+		}
+		if got := show(d.Recipe.Servings) + " " + show(d.Recipe.PrepMinutes) + " " + show(d.Recipe.CookMinutes); got != want {
+			t.Errorf("%q: %s, want %s", source, got, want)
+		}
 	}
 }
 

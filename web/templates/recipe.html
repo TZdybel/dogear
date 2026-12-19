@@ -30,7 +30,7 @@
       {{range .Sections}}
       {{with .Name}}<h3>{{.}}</h3>{{end}}
       <ul class="ingredients">
-        {{range .Items}}<li>{{if .Guessed}}<span class="guess">{{end}}{{with .Before}}{{.}} {{end}}{{if .Amount}}<b>{{if .Guessed}}~{{end}}{{.Amount}}</b>{{end}}{{with .After}} {{.}}{{end}}{{if .Guessed}}</span>{{end}}{{with .Remark}} <span class="muted">({{.}})</span>{{end}}{{if .Guessed}} <small class="muted">({{t "guessed"}})</small>{{end}}</li>
+        {{range .Items}}<li>{{with .Mark}}<span class="unchecked {{.}}">{{end}}{{with .Before}}{{.}} {{end}}{{if .Amount}}<b>{{if eq .Mark "guessed"}}~{{end}}{{.Amount}}</b>{{end}}{{with .After}} {{.}}{{end}}{{if .Mark}}</span>{{end}}{{with .Remark}} <span class="muted">({{.}})</span>{{end}}{{template "unchecked-word" .Mark}}{{if eq .Mark "video"}}{{with .Quote}} <q class="quote">{{.}}</q>{{end}}{{end}}</li>
         {{end}}
       </ul>
       {{end}}
@@ -39,7 +39,7 @@
     {{if .Steps}}
     <section class="cook" aria-labelledby="steps">
       <h2 id="steps">{{t "steps"}}</h2>
-      <ol class="steps">{{range .Steps}}<li>{{if .Guessed}}<span><span class="guess">{{.Text}}</span> <small class="muted">({{t "guessed"}})</small></span>{{else}}{{.Text}}{{end}}</li>{{end}}</ol>
+      <ol class="steps">{{range .Steps}}<li>{{if .Mark}}<span><span class="unchecked {{.Mark}}">{{.Text}}</span>{{template "unchecked-word" .Mark}}</span>{{else}}{{.Text}}{{end}}</li>{{end}}</ol>
     </section>
     {{end}}
     {{template "rating" .Rating}}
@@ -58,6 +58,8 @@
   </article>
 </main>
 {{template "foot" .}}{{end}}
+
+{{define "unchecked-word"}}{{if eq . "guessed"}} <small class="muted">({{t "guessed"}})</small>{{else if eq . "video"}} <small class="muted">({{t "from_video"}})</small>{{end}}{{end}}
 
 {{/* The big dog-ear opens the rating, like the row below the steps. */}}
 {{define "hero-flap"}}<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "flap" .Value}}</button>{{end}}

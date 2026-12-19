@@ -39,6 +39,7 @@ const (
 // Client downloads from the public internet only.
 type Client struct {
 	http *http.Client
+	dial func(ctx context.Context, address string) (net.Conn, error)
 	// allowed decides about every address that is about to be connected to.
 	allowed func(netip.AddrPort) bool
 }
@@ -59,14 +60,17 @@ func New() *Client {
 			return nil
 		},
 	}
+	c.dial = func(ctx context.Context, address string) (net.Conn, error) {
+		// IPv4 only: home devices can have public IPv6 addresses, which
+		// nothing tells apart from those of websites.
+		return dialer.DialContext(ctx, "tcp4", address)
+	}
 	c.http = &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
 			Proxy: nil, // a proxy would make the connection instead of us
 			DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
-				// IPv4 only: home devices can have public IPv6 addresses,
-				// which nothing tells apart from those of websites.
-				return dialer.DialContext(ctx, "tcp4", address)
+				return c.dial(ctx, address)
 			},
 			TLSHandshakeTimeout:    10 * time.Second,
 			ResponseHeaderTimeout:  15 * time.Second,

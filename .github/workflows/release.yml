@@ -1,11 +1,20 @@
 # Builds and pushes the multi-arch image when a version tag (v1.2.3) is
 # pushed. The tag must match "version" in dogear/config.yaml, because Home
 # Assistant pulls the image tag named there.
+#
+# release-ytdlp.yml calls it as well, with the version. There the image comes
+# first, and the version and tag follow when it is there.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      version:
+        description: Version to build, such as 1.2.3
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -28,7 +37,13 @@ jobs:
 
       - name: Check tag matches dogear/config.yaml
         id: version
+        env:
+          CALLED_WITH: ${{ inputs.version }}
         run: |
+          if [ -n "$CALLED_WITH" ]; then
+            echo "version=$CALLED_WITH" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           tag="${GITHUB_REF_NAME#v}"
           app="$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' dogear/config.yaml)"
           if [ "$tag" != "$app" ]; then
@@ -53,7 +68,7 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=semver,pattern={{version}}
+            type=semver,pattern={{version}},value=v${{ steps.version.outputs.version }}
             type=raw,value=latest
 
       - name: Build and push

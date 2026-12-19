@@ -3,6 +3,7 @@
   <header class="page-head"><h1>{{t "nav_review"}}</h1></header>
   {{template "flash" .}}
   {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{end}}
+  {{if gt .Waiting 1}}<form class="waiting box" method="post" action="/review/videos"><span>{{t "videos_waiting" "Count" .Waiting}}</span><button class="button button-small" type="submit">{{t "videos_start_all"}}</button></form>{{end}}
   <div id="links" hx-get="/review?highlight={{.Highlight}}" hx-trigger="every 5s" hx-swap="innerMorph">{{template "links" .}}</div>
   {{if .Saved}}
   <details class="saved-links">
@@ -29,9 +30,11 @@
       {{if .RecipeID}}<a class="button button-small" href="/recipes/{{.RecipeID}}">{{t "link_open_recipe"}}</a>
       {{else}}
         {{if .CanReview}}<a class="button button-small" href="/review/{{.ID}}">{{t "link_review"}}</a>{{end}}
+        {{if .CanWatch}}<form method="post" action="/review/{{.ID}}/watch"><button class="{{if .CanReview}}text-button{{else}}button button-small{{end}}" type="submit">{{if eq .State "needs_video" "no_recipe"}}{{t "link_watch"}}{{else}}{{t "link_watch_again"}}{{end}}</button></form>{{end}}
         {{if .CanStart}}<form method="post" action="/review/{{.ID}}/import"><button class="button button-small" type="submit">{{t "link_import"}}</button></form>{{end}}
         {{if .CanRetry}}<form method="post" action="/review/{{.ID}}/import"><button class="button button-small" type="submit">{{t "link_retry"}}</button></form>{{end}}
         {{if .CanIdea}}<a class="button button-small" href="/review/{{.ID}}">{{t "link_idea"}}</a>{{end}}
+        {{if .CanUpload}}<a class="text-button" href="/review/{{.ID}}/video">{{t "link_upload"}}</a>{{end}}
         {{if .CanPaste}}<a class="text-button" href="/review/{{.ID}}/text">{{t "link_paste_text"}}</a>{{end}}
         {{if .CanWrite}}<a class="text-button" href="/review/{{.ID}}">{{t "link_write_recipe"}}</a>{{end}}
       {{end}}
@@ -64,9 +67,28 @@
     <button class="button" type="submit">{{t "paste_button"}}</button>
   </form>
   <p class="or"><span>{{t "or"}}</span></p>
+  {{if not .ImportsOff}}{{template "upload" .}}{{end}}
   <a class="button button-plain button-wide" href="/recipes/new">{{template "icon" "edit"}}{{t "write_by_hand"}}</a>
 </main>
 {{template "tabs" .}}
+{{template "foot" .}}{{end}}
+
+{{define "upload"}}<form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-limit="{{.Limit}}" data-large="{{t "reason_video_large"}}" data-failed="{{t "error_video_failed"}}">
+    <label class="button button-plain button-wide">{{template "icon" "film"}}<span>{{t "video_choose"}}</span><input type="file" name="video" accept="video/*" required></label>
+    <button class="button" type="submit">{{t "video_send"}}</button>
+    <div class="upload-state" hidden><progress max="100" value="0" aria-label="{{t "video_sending"}}"></progress><span role="status" data-sending="{{t "video_sending"}}" data-sent="{{t "video_sent"}}"></span><button class="text-button danger" type="button">{{t "cancel"}}</button></div>
+    <p class="hint">{{t "video_privacy"}}</p>
+  </form>{{end}}
+
+{{define "video"}}{{template "head" .}}
+<main class="wrap narrow">
+  <header class="page-head"><h1>{{.PageTitle}}</h1><a class="round" href="/review?highlight={{.ID}}" aria-label="{{t "cancel"}}">{{template "icon" "close"}}</a></header>
+  {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
+  {{with .Title}}<p><strong>{{.}}</strong></p>{{end}}
+  <p>{{t "video_how"}}</p>
+  {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{else}}{{template "upload" .}}{{end}}
+  {{with .SourceURL}}<p class="source muted"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "open_source"}}</a></p>{{end}}
+</main>
 {{template "foot" .}}{{end}}
 
 {{define "text"}}{{template "head" .}}
