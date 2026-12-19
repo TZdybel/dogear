@@ -1,0 +1,41 @@
+# Security
+
+Dogear is built for a home network and **has no login**. Never expose it to the
+internet.
+
+## Reporting a problem
+
+Please don't describe a security problem in a public issue. Use
+[**Report a vulnerability**](https://github.com/TZdybel/dogear/security/advisories/new)
+on this repository's *Security* tab: only the maintainer can read it. Dogear is a
+hobby project, so an answer can take a while.
+
+Only the latest version gets fixes.
+
+## What Dogear protects against
+
+- **Other websites** can't send it anything or read from it: requests from other
+  origins and for any host name but its own are rejected, and pages allow no
+  foreign scripts.
+- **Links** can't reach devices in your home network: private addresses are
+  blocked, also after redirects. Downloads have size and time limits.
+- **yt-dlp** is a large program that talks to other people's servers. It gets
+  only addresses of TikTok and Instagram posts, runs without a shell and in the
+  image as a separate user who can't read Dogear's data or keys. Its connections
+  go through a small proxy with the same address checks. A new version is taken
+  over only if yt-dlp's authors signed it and it is three days old.
+- **Descriptions, web pages, videos and AI answers** are untrusted. Answers must
+  fit a fixed format, are checked, and are shown as plain text. Uploaded videos
+  are never opened by Dogear itself, only stored and passed on. Uploaded pictures
+  are always decoded and saved again.
+- **Keys** come from the settings only. They are never in logs, pages or the
+  export. They are in backups of the data folder.
+
+## What it does not protect against
+
+- Anyone on your home network can read, change and delete everything. The trash
+  and the daily copies help after that.
+- Backups of the data folder hold both keys and the private key of the
+  certificate. Treat them as secrets.
+
+Dogear comes [without any warranty](README.md#disclaimer).

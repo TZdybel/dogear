@@ -192,6 +192,35 @@ func TestFormsWithoutHTTPS(t *testing.T) {
 	}
 }
 
+// TestOwnAddress: behind a reverse proxy, the button in Home Assistant leads
+// to the computer's address and from there to Dogear's name.
+func TestOwnAddress(t *testing.T) {
+	for _, c := range []struct {
+		domain, method, path string
+		https, want          bool
+	}{
+		{"dogear.example.com", "GET", "/", false, true},
+		{"dogear.example.com", "GET", "/", true, false}, // tlsserve does it
+		{"dogear.example.com", "POST", "/", false, false},
+		{"dogear.example.com", "GET", "/export", false, false},
+		{"127.0.0.1", "GET", "/", false, false},
+		{"localhost", "GET", "/", false, false},
+	} {
+		s := &server{Options: Options{Domain: c.domain, HTTPS: c.https}}
+		if got := s.toOwnAddress(httptest.NewRequest(c.method, c.path, nil)); got != c.want {
+			t.Errorf("%+v: got %v", c, got)
+		}
+		if !c.want {
+			continue
+		}
+		rec := httptest.NewRecorder()
+		s.hostCheck(http.NotFoundHandler()).ServeHTTP(rec, httptest.NewRequest(c.method, "http://homeassistant.local:8443/", nil))
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "https://dogear.example.com/" {
+			t.Errorf("%d %s", rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
 func TestUnexpectedHostRejected(t *testing.T) {
 	h := newTestServer(t)
 	for _, host := range []string{"evil.example", "192.168.1.47", "dogear.example.com.evil.example"} {

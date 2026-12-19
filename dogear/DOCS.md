@@ -56,6 +56,9 @@ Start the app and open the *Log* tab. Within about two minutes you should see
 `certificate obtained`. If you see an error about Cloudflare, check the token
 and the zone it is limited to.
 
+**Open Web UI** on the app's page opens Dogear. Home Assistant can only open its
+own address there, so Dogear sends the browser on to `https://<your domain>`.
+
 ## Install on Android
 
 On each phone, open `https://<your domain>` in Chrome, then ⋮ → *Add to home

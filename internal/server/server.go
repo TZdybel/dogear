@@ -193,6 +193,10 @@ func (s *server) hostCheck(next http.Handler) http.Handler {
 			host = h
 		}
 		host = strings.TrimSuffix(strings.ToLower(host), ".")
+		if host != s.Domain && s.toOwnAddress(r) {
+			http.Redirect(w, r, "https://"+s.Domain+"/", http.StatusFound)
+			return
+		}
 		if host != s.Domain {
 			s.Logger.Warn("rejected request for unexpected host", "host", r.Host, "path", r.URL.Path)
 			http.Error(w, s.Translator.T("error_wrong_host"), http.StatusMisdirectedRequest)
@@ -200,6 +204,14 @@ func (s *server) hostCheck(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// toOwnAddress reports whether someone opened Dogear by the address of the
+// computer, as the button in Home Assistant does. Behind a reverse proxy that
+// handles HTTPS, Dogear can only point to its own name. With built-in HTTPS,
+// package tlsserve does the same.
+func (s *server) toOwnAddress(r *http.Request) bool {
+	return !s.HTTPS && r.Method == http.MethodGet && r.URL.Path == "/" && net.ParseIP(s.Domain) == nil && strings.Contains(s.Domain, ".")
 }
 
 func (s *server) securityHeaders(next http.Handler) http.Handler {

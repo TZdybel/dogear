@@ -1,15 +1,26 @@
 # Dogear
 
+[![CI](https://github.com/TZdybel/dogear/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/TZdybel/dogear/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/TZdybel/dogear)](https://github.com/TZdybel/dogear/releases/latest)
+[![Licence](https://img.shields.io/github/license/TZdybel/dogear)](LICENSE)
+
 A small, self-hosted cookbook for one household. Tap **Share** in TikTok,
 Instagram or Chrome on an Android phone, pick Dogear, and get a recipe draft in
 Polish to check and save. Write recipes by hand, rate them after the meal, and
 find them again.
 
+<p>
+  <img src="docs/images/cookbook.jpg" width="32%" alt="The cookbook: round plates with photos, categories and ratings">
+  <img src="docs/images/recipe.jpg" width="32%" alt="A recipe page with its photo, rating, ingredients and steps">
+  <img src="docs/images/draft.jpg" width="32%" alt="An imported draft with marks on amounts that need a check">
+</p>
+
 ## ⚠️ Home network only
 
 Dogear has **no login**. Anyone who can reach it can use it. Run it only on
 your home network and **never expose it to the internet** (no port
-forwarding, no tunnels, no public reverse proxy).
+forwarding, no tunnels, no public reverse proxy). What it does and doesn't
+protect against is in [SECURITY.md](SECURITY.md).
 
 ## How it works
 
@@ -76,7 +87,8 @@ router's DNS settings.
 
 ## Install as a Home Assistant app
 
-1. *Settings* → *Apps* → *App store* → ⋮ → *Repositories* → add
+1. [![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTZdybel%2Fdogear)
+   or *Settings* → *Apps* → *App store* → ⋮ → *Repositories* → add
    `https://github.com/TZdybel/dogear`.
 2. Install **Dogear**, fill in *domain*, *cloudflare_api_token* and
    *gemini_api_key* on the *Configuration* tab, choose the port under *Network* (443 gives an address
@@ -153,34 +165,6 @@ Everything is in the data folder (`/data` in the container):
 4. Open `http://127.0.0.1:8080`. Delete the unpacked files when you are done: they
    hold your keys.
 
-## Security
-
-Dogear is built for a home network and has no login. What it does protect
-against:
-
-- **Other websites** can't send it anything or read from it: requests from other
-  origins and for any host name but its own are rejected, and pages allow no
-  foreign scripts.
-- **Links** can't reach devices in your home network: private addresses are
-  blocked, also after redirects. Downloads have size and time limits.
-- **yt-dlp** is a large program that talks to other people's servers. It gets
-  only addresses of TikTok and Instagram posts, runs without a shell and in the
-  image as a separate user who can't read Dogear's data or keys. Its connections
-  go through a small proxy with the same address checks. A new version is taken
-  over only if yt-dlp's authors signed it and it is three days old.
-- **Descriptions, web pages, videos and AI answers** are untrusted. Answers must
-  fit a fixed format, are checked, and are shown as plain text. Uploaded videos
-  are never opened by Dogear itself, only stored and passed on. Uploaded pictures
-  are always decoded and saved again.
-- **Keys** come from the settings only. They are never in logs, pages or the
-  export. They are in backups of the data folder.
-
-What it does not protect against: anyone on your home network can read, change
-and delete everything. The trash and the daily copies help after that.
-
-Found a problem? Please open an issue that says so without the details, and I will
-ask for them.
-
 ## Settings
 
 All settings are environment variables. `DOGEAR_OPTIONS_FILE` may name a
@@ -230,7 +214,11 @@ DOGEAR_DOMAIN=dogear.test DOGEAR_TLS=false DOGEAR_LISTEN=127.0.0.1:8080 \
   `rules_video.txt`.
 - Icons are drawn by `go run ./tools/icons`.
 - A release is a tag `vX.Y.Z` matching `version` in `dogear/config.yaml`;
-  GitHub Actions builds and pushes the image.
+  GitHub Actions builds and pushes the image and makes a GitHub release from
+  `dogear/CHANGELOG.md`. Where an image was built can be checked with
+  `gh attestation verify oci://ghcr.io/tzdybel/dogear:<version> --repo TZdybel/dogear`.
+- The photos in `docs/images` are free of copyright; their sources are in
+  [docs/images/README.md](docs/images/README.md).
 
 ## Disclaimer
 

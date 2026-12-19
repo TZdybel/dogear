@@ -186,6 +186,7 @@ func run(logger *slog.Logger) error {
 	scheme := "http"
 	if cfg.TLS {
 		scheme = "https"
+		ln = tlsserve.RedirectPlain(ln, cfg.Domain)
 	}
 	logger.Info("dogear listening", "address", cfg.Listen, "url", scheme+"://"+cfg.Domain)
 
