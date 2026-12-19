@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.0.0
+
+Make a Home Assistant backup before updating. Going back to 0.3.0 means
+restoring that backup.
+
+- **Dogear watches videos.** If a TikTok or Instagram post's description is not
+  the whole recipe, Dogear downloads the video and the AI watches it: speech,
+  captions and the cooking itself. That takes about half a minute longer.
+- Amounts from a video are marked "from the video, check", with the words that
+  were said. So are steps with a time or temperature. The AI can mishear: change
+  or confirm them. Amounts from the description always win.
+- **Upload a video** of up to 200 MB when a platform doesn't let Dogear in, or
+  under **+**.
+- If a video can't be downloaded, you still get a draft from the description. It
+  says that the video was not checked.
+- Posts that waited for their video are kept. Tap *Watch the video*, or *Watch
+  all*.
+- **Settings**, the gear on the first page: download everything in one ZIP.
+- Dogear copies its database once a day and keeps the last seven copies.
+- Servings and times appear in a draft only if the text names them.
+- **Privacy:** whole videos now go to Google. Dogear deletes them there after the
+  import. On the free tier Google may use them to improve its products.
+- TikTok and Instagram change often. From now on, updates for them come as small
+  new versions.
+
 ## 0.3.0
 
 Make a Home Assistant backup before updating. Going back to 0.2.0 means

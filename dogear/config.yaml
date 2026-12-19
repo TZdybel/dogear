@@ -1,7 +1,7 @@
 # Home Assistant app definition for Dogear.
 # "version" must match an image tag pushed by .github/workflows/release.yml.
 name: Dogear
-version: "0.3.0"
+version: "1.0.0"
 slug: dogear
 description: Your household's cookbook. Share a link and get a recipe draft, write, rate and find recipes. Home network only.
 url: https://github.com/TZdybel/dogear
@@ -13,6 +13,9 @@ startup: application
 boot: auto
 # Stop the app during HA backups so the SQLite database is copied whole.
 backup: cold
+# Videos wait here only until they have been watched.
+backup_exclude:
+  - "videos/*"
 ports:
   8443/tcp: 443
 watchdog: "tcp://[HOST]:[PORT:8443]"
