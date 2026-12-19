@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4
+
+- A recipe that you move to the trash no longer comes back under **To review**.
+  Restore it from the trash, or share its link again to import it anew.
+- No more blue box when you tap a button or a link.
+- The bar at the bottom no longer jumps in Chrome on Android when you change
+  pages.
+
 ## 1.0.3
 
 - **Open Web UI** now leads to Dogear also if you open Home Assistant at another
