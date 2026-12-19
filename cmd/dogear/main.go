@@ -26,6 +26,7 @@ import (
 	"github.com/TZdybel/dogear/internal/config"
 	"github.com/TZdybel/dogear/internal/draft"
 	"github.com/TZdybel/dogear/internal/fetch"
+	"github.com/TZdybel/dogear/internal/hapanel"
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/importer"
 	"github.com/TZdybel/dogear/internal/picture"
@@ -190,6 +191,12 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("dogear listening", "address", cfg.Listen, "url", scheme+"://"+cfg.Domain)
 
+	// Home Assistant gives a token to every app that it runs.
+	if token := os.Getenv("SUPERVISOR_TOKEN"); token != "" {
+		closePanel := startPanel(ctx, cfg, tr, token, logger)
+		defer closePanel()
+	}
+
 	errc := make(chan error, 1)
 	go func() {
 		if cfg.TLS {
@@ -215,6 +222,31 @@ func run(logger *slog.Logger) error {
 		}
 	}
 	return nil
+}
+
+// startPanel serves the page behind the button in Home Assistant. Dogear works
+// without it, so an error is only noted.
+func startPanel(ctx context.Context, cfg config.Config, tr *i18n.Translator, token string, logger *slog.Logger) (stop func()) {
+	_, port, _ := net.SplitHostPort(cfg.Listen)
+	srv := &http.Server{
+		Handler: hapanel.Handler(hapanel.Options{
+			Domain: cfg.Domain, HTTPS: cfg.TLS, Port: port, API: hapanel.SupervisorAPI, Token: token,
+			Lang: tr.Lang(), Text: tr.T("panel_open"), Logger: logger,
+		}),
+		ReadTimeout:    10 * time.Second,
+		WriteTimeout:   10 * time.Second,
+		IdleTimeout:    time.Minute,
+		MaxHeaderBytes: 32 << 10,
+		ErrorLog:       slog.NewLogLogger(logger.Handler(), slog.LevelDebug),
+	}
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", hapanel.Address)
+	if err != nil {
+		logger.Warn("the button in Home Assistant will not work", "err", err)
+		return func() {}
+	}
+	go func() { _ = srv.Serve(ln) }()
+	return func() { _ = srv.Close() }
 }
 
 func sleepOneHour(ctx context.Context) {

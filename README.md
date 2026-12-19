@@ -87,8 +87,9 @@ router's DNS settings.
 
 ## Install as a Home Assistant app
 
-1. [![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FTZdybel%2Fdogear)
-   or *Settings* → *Apps* → *App store* → ⋮ → *Repositories* → add
+1. [![Show Dogear in Home Assistant](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=56fa3cb5_dogear&repository_url=https%3A%2F%2Fgithub.com%2FTZdybel%2Fdogear)
+   opens Dogear in your Home Assistant, after asking to add this repository. Or
+   add it yourself: *Settings* → *Apps* → *App store* → ⋮ → *Repositories* →
    `https://github.com/TZdybel/dogear`.
 2. Install **Dogear**, fill in *domain*, *cloudflare_api_token* and
    *gemini_api_key* on the *Configuration* tab, choose the port under *Network* (443 gives an address
@@ -159,7 +160,7 @@ Everything is in the data folder (`/data` in the container):
    ```sh
    docker run --rm -p 127.0.0.1:8080:8443 -v "$PWD/restored/data:/data" \
      -e DOGEAR_DOMAIN=127.0.0.1 -e DOGEAR_TLS=false \
-     ghcr.io/tzdybel/dogear:1.0.1
+     ghcr.io/tzdybel/dogear:1.0.3
    ```
 
 4. Open `http://127.0.0.1:8080`. Delete the unpacked files when you are done: they

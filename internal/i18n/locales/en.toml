@@ -237,6 +237,7 @@ error_copy_busy = "Another copy is being loaded right now. Wait until it is done
 snapshots_title = "Daily database copies"
 snapshots_last = "Latest: {{.Time}}. Dogear keeps the last seven in its data folder."
 snapshots_none = "None yet. The first one is made within the hour."
+panel_open = "Open Dogear"
 versions_title = "Versions"
 
 # Appearance and trash

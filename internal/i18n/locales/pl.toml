@@ -237,6 +237,7 @@ error_copy_busy = "Inna kopia właśnie się wczytuje. Poczekaj, aż się skońc
 snapshots_title = "Codzienne kopie bazy"
 snapshots_last = "Ostatnia: {{.Time}}. Dogear trzyma siedem ostatnich w swoim folderze z danymi."
 snapshots_none = "Jeszcze żadnej. Pierwsza powstanie w ciągu godziny."
+panel_open = "Otwórz Dogear"
 versions_title = "Wersje"
 
 # Appearance and trash

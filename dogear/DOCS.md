@@ -6,8 +6,8 @@ again.
 
 **Home network only.** Dogear has no login. Never expose it to the internet.
 
-Dogear runs on its own port. It does not use Home Assistant's sidebar or
-Ingress, and it does not depend on Home Assistant.
+Dogear runs on its own port and does not depend on Home Assistant. Ingress only
+serves the small page that leads from Home Assistant to Dogear's address.
 
 ## Before you start
 
@@ -56,8 +56,8 @@ Start the app and open the *Log* tab. Within about two minutes you should see
 `certificate obtained`. If you see an error about Cloudflare, check the token
 and the zone it is limited to.
 
-**Open Web UI** on the app's page opens Dogear. Home Assistant can only open its
-own address there, so Dogear sends the browser on to `https://<your domain>`.
+**Open Web UI** on the app's page leads to Dogear at `https://<your domain>`. You
+have to be in your home network, also if Home Assistant works from elsewhere.
 
 ## Install on Android
 
