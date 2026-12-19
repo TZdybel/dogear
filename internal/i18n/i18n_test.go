@@ -43,10 +43,10 @@ func TestTranslate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := pl.T("paste_button"); got != "Zapisz" {
+	if got := pl.T("paste_button"); got != "Importuj" {
 		t.Errorf("pl paste_button = %q", got)
 	}
-	if got := pl.T("link_added_at", "Time", "12:00"); got != "Dodano 12:00" {
+	if got := pl.T("import_next_try", "Time", "12:00"); got != "Następna próba: 12:00." {
 		t.Errorf("template data: %q", got)
 	}
 	if got := pl.T("no_such_key"); got != "no_such_key" {

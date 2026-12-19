@@ -90,7 +90,7 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	t := s.Translator
 	p := homePage{page: s.page(r, "home", ""), resultsView: results, Query: f.query}
 	if id, err := strconv.ParseInt(r.URL.Query().Get("trashed"), 10, 64); err == nil {
-		p.Flash = &flash{Kind: "ok", Text: t.T("flash_recipe_trashed"), UndoID: id}
+		p.Flash = &flash{Kind: "ok", Text: t.T("flash_recipe_trashed"), Undo: recipeAddress(id) + "/restore"}
 	}
 	p.Categories = append(p.Categories, categoryView{Name: t.T("category_all"), On: f.category == ""})
 	for _, code := range store.Categories {

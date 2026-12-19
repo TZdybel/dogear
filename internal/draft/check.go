@@ -1,0 +1,223 @@
+package draft
+
+import (
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/TZdybel/dogear/internal/ai"
+	"github.com/TZdybel/dogear/internal/ingredient"
+)
+
+// unitWords are the words for units in recipes, by our code. A star stands
+// for any ending. Symbols of metric units are the same everywhere; for the
+// rest, Polish, English and German are known.
+var unitWords = map[string]string{
+	"g":       "g gr gram*",
+	"dag":     "dag dkg deko dekagram*",
+	"kg":      "kg kilo kilogram*",
+	"ml":      "ml mililit* millilit*",
+	"l":       "l litr* liter* litre*",
+	"cm":      "cm centymetr* centimet*",
+	"tsp":     "łyżeczk* łyżeczek łyżeczce łyżecz tsp tsps teaspoon* tl teelöffel*",
+	"tbsp":    "łyżka łyżki łyżkę łyżką łyżek łyżce łyżk łyż tbsp tbsps tbs tablespoon* el esslöffel*",
+	"cup_250": "szklan* szkl",
+	ai.CupUS:  "cup cups",
+	ai.Ounce:  "oz ounce* uncj*",
+	ai.Pound:  "lb lbs pound* funt*",
+	"pinch":   "szczypt* pinch* prise*",
+	"handful": "garść garści* handful*",
+	"clove":   "ząb* clove* zehe*",
+	"slice":   "plast* slice* scheibe*",
+	"bunch":   "pęcz* bunch* bund",
+	"sprig":   "gałąz* sprig*",
+	"can":     "pusz* can cans tin tins dose*",
+	"jar":     "słoi* jar jars",
+	"pack":    "opak* paczk* paczek pack* kostk* kostek",
+	"bag":     "toreb* bag bags",
+	ai.Piece:  "szt sztuk* pc pcs piece* stück*",
+}
+
+// numberWords are numbers that recipes write out. "a" and "an" are not
+// here: they are too common to prove an amount.
+var numberWords = map[string]float64{
+	"pół": 0.5, "połowa": 0.5, "połowę": 0.5, "połówka": 0.5, "półtora": 1.5, "półtorej": 1.5, "ćwierć": 0.25,
+	"jeden": 1, "jedna": 1, "jedną": 1, "jedno": 1, "dwa": 2, "dwie": 2, "trzy": 3, "cztery": 4, "pięć": 5, "sześć": 6, "osiem": 8, "dziesięć": 10,
+	"half": 0.5, "quarter": 0.25, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "eight": 8, "ten": 10,
+	"halbe": 0.5, "ein": 1, "eine": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6,
+}
+
+var signs = map[string]float64{
+	"¼": 1.0 / 4, "½": 1.0 / 2, "¾": 3.0 / 4, "⅓": 1.0 / 3, "⅔": 2.0 / 3, "⅛": 1.0 / 8, "⅜": 3.0 / 8, "⅝": 5.0 / 8, "⅞": 7.0 / 8,
+}
+
+const (
+	digits = `\d{1,2}(?: \d{3})+|\d+ \d+/\d+|\d+/\d+|\d+[.,]\d+|\d* ?[¼½¾⅓⅔⅛⅜⅝⅞]|\d+`
+	dash   = ` ?- ?| do | to | lub | or | albo | bis `
+)
+
+var (
+	// A number or a range, perhaps "2x" before it, and the word after it.
+	amountInText = regexp.MustCompile(`(?:(\d+) ?[x×*] ?)?(` + digits + `)(?:(?:` + dash + `)(` + digits + `))?(?: ?(fl\.? ?oz|fluid ounces?|\pL+))?(?: (\pL+))?`)
+	dashes       = strings.NewReplacer("–", "-", "—", "-", "−", "-", "\u00a0", " ", "⁄", "/")
+)
+
+// readable is the form of a text in which amounts are looked for.
+func readable(s string) string {
+	return strings.Join(strings.Fields(dashes.Replace(strings.ToLower(s))), " ")
+}
+
+// check looks for an amount in the text it is said to come from. If it is
+// there, it returns the unit the author wrote.
+func check(p ingredient.Parts, unit, source string) (string, bool) {
+	// The line the AI quotes, or everything if it did not quote exactly.
+	where := readable(p.Original)
+	at := strings.Index(source, where)
+	quoted := where != "" && at >= 0
+	if !quoted {
+		where = source
+	} else if !strings.ContainsFunc(where, unicode.IsDigit) && unitIn(where) == "" {
+		where = heading(source[:at]) + " " + where
+	}
+	for word, n := range numberWords {
+		if strings.Contains(where, word) {
+			where = replaceWord(where, word, strconv.FormatFloat(n, 'f', -1, 64))
+		}
+	}
+
+	other := ""
+	var lowThere, highThere bool
+	for _, m := range amountInText.FindAllStringSubmatch(where, -1) {
+		low, high := number(m[2]), number(m[3])
+		if times := number(m[1]); times > 0 && !same(low, *p.Amount) {
+			low *= times
+		}
+		if p.AmountMax != nil {
+			// Also "1 large or 2 small onions", if it is all in one line.
+			lowThere = lowThere || quoted && same(low, *p.Amount)
+			highThere = highThere || quoted && same(low, *p.AmountMax)
+			if (!lowThere || !highThere) && (!same(low, *p.Amount) || !same(high, *p.AmountMax)) {
+				continue
+			}
+		} else if !same(low, *p.Amount) && !same(high, *p.Amount) {
+			continue
+		}
+		// "1 czubata łyżeczka", "6 large cloves"
+		found := unitOf(m[4])
+		if found == "" {
+			found = unitOf(m[5])
+		}
+		switch {
+		case found == unit:
+			return unit, true
+		case found != "":
+			other = found
+		case !metric(unit):
+			// "3 jajka", or a spoon in a language we don't know.
+			other = first(other, unit)
+		}
+	}
+	if other != "" {
+		return other, true
+	}
+	// "łyżka oliwy" means one.
+	if *p.Amount == 1 && p.AmountMax == nil && quoted && unitIn(where) == unit {
+		return unit, true
+	}
+	return "", false
+}
+
+// heading is what stands before the last colon, if no other amount comes in
+// between: "a teaspoon each: salt, pepper".
+func heading(before string) string {
+	before = before[max(0, len(before)-200):]
+	colon := strings.LastIndex(before, ":")
+	if colon < 0 || strings.ContainsFunc(before[colon:], unicode.IsDigit) {
+		return ""
+	}
+	words := strings.Fields(strings.ToValidUTF8(before[:colon], ""))
+	return strings.Join(words[max(0, len(words)-4):], " ")
+}
+
+// unitIn returns the first unit named in a text.
+func unitIn(s string) string {
+	for word := range strings.FieldsFuncSeq(s, func(r rune) bool { return strings.ContainsRune(" .,;:()-/", r) }) {
+		if u := unitOf(word); u != "" {
+			return u
+		}
+	}
+	return ""
+}
+
+func metric(unit string) bool {
+	switch unit {
+	case "g", "dag", "kg", "ml", "l", "cm", ai.Ounce, ai.Pound, ai.FlOunce:
+		return true
+	}
+	return false
+}
+
+// unitOf returns the code for a word, or "".
+func unitOf(word string) string {
+	if word == "" {
+		return ""
+	}
+	if strings.HasPrefix(word, "fl") && strings.HasSuffix(word, "oz") || strings.HasPrefix(word, "fluid") {
+		return ai.FlOunce
+	}
+	for code, words := range unitWords {
+		for w := range strings.SplitSeq(words, " ") {
+			if stem, open := strings.CutSuffix(w, "*"); word == w || open && strings.HasPrefix(word, stem) {
+				return code
+			}
+		}
+	}
+	return ""
+}
+
+func replaceWord(s, word, by string) string {
+	parts := strings.Split(s, " ")
+	for i, p := range parts {
+		if p == word {
+			parts[i] = by
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// number reads what the pattern digits matches. 0 means none.
+func number(s string) float64 {
+	s = strings.TrimSpace(s)
+	for sign, value := range signs {
+		if head, ok := strings.CutSuffix(s, sign); ok {
+			n, _ := strconv.ParseFloat(strings.TrimSpace(head), 64)
+			return n + value
+		}
+	}
+	if head, below, ok := strings.Cut(s, "/"); ok {
+		units, above, mixed := strings.Cut(head, " ")
+		if !mixed {
+			units, above = "0", head
+		}
+		n, _ := strconv.ParseFloat(units, 64)
+		a, _ := strconv.ParseFloat(above, 64)
+		b, _ := strconv.ParseFloat(below, 64)
+		if b == 0 {
+			return 0
+		}
+		return n + a/b
+	}
+	n, _ := strconv.ParseFloat(strings.ReplaceAll(strings.ReplaceAll(s, " ", ""), ",", "."), 64)
+	return n
+}
+
+func same(a, b float64) bool { return a > 0 && math.Abs(a-b) <= 0.02*b }
+
+func first(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}

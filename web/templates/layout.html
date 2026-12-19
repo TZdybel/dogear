@@ -33,14 +33,14 @@
 {{define "flash"}}{{with .Flash}}
 <div class="flash flash-{{.Kind}}" role="status">
   <span>{{.Text}}</span>
-  {{if .UndoID}}<form method="post" action="/recipes/{{.UndoID}}/restore"><button class="text-button" type="submit">{{t "undo"}}</button></form>{{end}}
+  {{if .Undo}}<form method="post" action="{{.Undo}}"><button class="text-button" type="submit">{{t "undo"}}</button></form>{{end}}
 </div>
 {{end}}{{end}}
 
 {{define "tabs"}}
 <nav class="tabs" aria-label="{{t "nav_label"}}">
   <a href="/"{{if eq .Tab "home"}} aria-current="page"{{end}}>{{template "icon" "book"}}<span>{{t "nav_recipes"}}</span></a>
-  <a class="tabs-add" href="/recipes/new" aria-label="{{t "nav_add"}}">{{template "icon" "plus"}}</a>
+  <a class="tabs-add" href="/add" aria-label="{{t "nav_add"}}"{{if eq .Tab "add"}} aria-current="page"{{end}}>{{template "icon" "plus"}}</a>
   <a href="/review"{{if eq .Tab "review"}} aria-current="page"{{end}}>{{template "icon" "inbox"}}<span>{{t "nav_review"}}</span>{{if .ReviewCount}}<b class="badge">{{.ReviewCount}}</b>{{end}}</a>
 </nav>
 {{end}}

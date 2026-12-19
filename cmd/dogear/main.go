@@ -5,6 +5,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,14 +15,20 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 	_ "time/tzdata" // time zones work even in a minimal image
 
+	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/config"
+	"github.com/TZdybel/dogear/internal/draft"
+	"github.com/TZdybel/dogear/internal/fetch"
 	"github.com/TZdybel/dogear/internal/i18n"
+	"github.com/TZdybel/dogear/internal/importer"
 	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/server"
+	"github.com/TZdybel/dogear/internal/social"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/tlsserve"
 )
@@ -66,6 +73,22 @@ func run(logger *slog.Logger) error {
 	}
 	defer func() { _ = pictures.Close() }()
 
+	// Links are imported only with a key for the AI.
+	var wake func()
+	if cfg.GeminiKey != "" {
+		worker, err := newWorker(ctx, cfg, st, pictures, logger)
+		if err != nil {
+			return err
+		}
+		wake = worker.Wake
+		var running sync.WaitGroup
+		running.Go(func() { worker.Run(ctx) })
+		// Before the database closes, an import that was cut off goes back
+		// into the queue.
+		defer running.Wait()
+		defer stop()
+	}
+
 	handler, err := server.New(server.Options{
 		Domain:     cfg.Domain,
 		HTTPS:      cfg.TLS,
@@ -75,6 +98,7 @@ func run(logger *slog.Logger) error {
 		Location:   cfg.Location,
 		Logger:     logger,
 		Version:    version,
+		Wake:       wake,
 	})
 	if err != nil {
 		return err
@@ -150,4 +174,19 @@ func run(logger *slog.Logger) error {
 		}
 	}
 	return nil
+}
+
+func newWorker(ctx context.Context, cfg config.Config, st *store.Store, pictures *picture.Folder, logger *slog.Logger) (*importer.Worker, error) {
+	gemini, err := ai.NewGemini(ctx, cfg.GeminiKey.Reveal(), cmp.Or(cfg.GeminiModel, ai.DefaultModel), "")
+	if err != nil {
+		return nil, err
+	}
+	words, err := i18n.New(draft.Language)
+	if err != nil {
+		return nil, err
+	}
+	web := fetch.New()
+	return importer.New(importer.Worker{
+		Store: st, Web: web, Social: social.New(web), AI: gemini, Pictures: pictures, Words: words, Logger: logger,
+	}), nil
 }

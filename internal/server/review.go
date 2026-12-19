@@ -1,46 +1,62 @@
 package server
 
 import (
+	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TZdybel/dogear/internal/share"
+	"github.com/TZdybel/dogear/internal/store"
 )
 
-// listLimit is how many links the "To review" page shows.
-const listLimit = 200
+const (
+	// listLimit is how many links the "To review" page shows.
+	listLimit = 200
+	// maxText limits a pasted recipe, in characters. It fits into maxBody
+	// also when every letter needs several bytes.
+	maxText = 10000
+	// minText is the shortest text that could be a recipe.
+	minText = 40
+)
 
-// handleReview shows the saved links. htmx asks for the same address to
-// refresh only the list.
+// handleReview shows the imports. htmx asks for the same address to refresh
+// only the list.
 func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
-	p := reviewPage{page: s.page(r, "review", s.Translator.T("nav_review"))}
+	t := s.Translator
+	p := reviewPage{page: s.page(r, "review", t.T("nav_review")), ImportsOff: s.Wake == nil}
 	q := r.URL.Query()
-	switch {
-	case q.Has("added"):
-		p.Flash = &flash{Kind: "ok", Text: s.Translator.T("flash_added")}
-		p.Highlight, _ = strconv.ParseInt(q.Get("added"), 10, 64)
-	case q.Has("existing"):
-		p.Flash = &flash{Kind: "warn", Text: s.Translator.T("flash_existing")}
-		p.Highlight, _ = strconv.ParseInt(q.Get("existing"), 10, 64)
-	case q.Get("error") == "no-link":
-		p.Flash = &flash{Kind: "warn", Text: s.Translator.T("flash_no_link")}
-	case q.Has("highlight"):
-		p.Highlight, _ = strconv.ParseInt(q.Get("highlight"), 10, 64)
+	for _, done := range []struct{ name, kind, text string }{
+		{"added", "ok", "flash_added"}, {"existing", "warn", "flash_existing"}, {"started", "ok", "flash_started"}, {"highlight", "", ""},
+	} {
+		if q.Has(done.name) {
+			p.Highlight, _ = strconv.ParseInt(q.Get(done.name), 10, 64)
+			if done.text != "" {
+				p.Flash = &flash{Kind: done.kind, Text: t.T(done.text)}
+			}
+		}
+	}
+	if q.Get("error") == "no-link" {
+		p.Flash = &flash{Kind: "warn", Text: t.T("flash_no_link")}
+	}
+	if id, err := strconv.ParseInt(q.Get("removed"), 10, 64); err == nil {
+		p.Flash = &flash{Kind: "ok", Text: t.T("flash_removed"), Undo: importAddress(id) + "/restore"}
 	}
 	rows, err := s.Store.ListImports(r.Context(), listLimit)
 	if err != nil {
 		s.fail(w, "loading links", err)
 		return
 	}
-	for _, row := range rows {
-		p.Links = append(p.Links, linkView{
-			ID:             row.ID,
-			SourceURL:      row.SourceURL,
-			CreatedAtISO:   row.CreatedAt.Format(time.RFC3339),
-			CreatedAtLocal: row.CreatedAt.In(s.Location).Format("2006-01-02 15:04"),
-			RecipeID:       row.RecipeID,
-		})
+	for i := range rows {
+		v := s.linkView(&rows[i])
+		if v.RecipeID != 0 && v.ID != p.Highlight {
+			p.Saved = append(p.Saved, v)
+		} else {
+			p.Links = append(p.Links, v)
+		}
 	}
 	if fromHTMX(r) {
 		s.render(w, http.StatusOK, "links", p)
@@ -49,12 +65,159 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "review", p)
 }
 
-// handlePaste saves a link typed or pasted into the form.
+// linkView says where an import stands and what can be done about it.
+func (s *server) linkView(i *store.Import) linkView {
+	t := s.Translator
+	v := linkView{
+		ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, Cover: smallCover(i.Cover), State: string(i.Status), RecipeID: i.RecipeID,
+		CreatedAtISO:   i.CreatedAt.Format(time.RFC3339),
+		CreatedAtLocal: i.CreatedAt.In(s.Location).Format("2006-01-02 15:04"),
+		CanPaste:       s.Wake != nil, CanWrite: true,
+	}
+	if u, err := url.Parse(i.URL()); err == nil && u.Hostname() != "" {
+		v.Place = strings.TrimPrefix(u.Hostname(), "www.")
+	} else {
+		v.Place = t.T("pasted_text")
+	}
+	if i.Draft != nil && i.Draft.Recipe.Title != "" {
+		v.Title = i.Draft.Recipe.Title
+	}
+	status := i.Status
+	if status == store.Saved && i.RecipeID == 0 {
+		status = store.Received // its recipe was deleted
+	}
+	switch status {
+	case store.Received:
+		v.CanStart = s.Wake != nil
+	case store.Queued:
+		v.Text = t.T("import_queued")
+		if i.Reason != "" {
+			v.Text = t.T("reason_" + i.Reason)
+			if !i.NextAt.IsZero() {
+				v.Hint = t.T("import_next_try", "Time", s.when(i.NextAt))
+			}
+		}
+	case store.Working:
+		v.Text = t.T("import_working")
+		v.CanPaste, v.CanWrite = false, false
+	case store.Ready:
+		v.Text, v.CanReview = t.T("import_ready"), true
+		v.CanPaste, v.CanWrite = false, false
+		if n := guesses(i.Draft); n > 0 {
+			v.Hint = t.Plural("import_guesses", n)
+		}
+	case store.NeedsVideo:
+		v.Text = t.T("import_needs_video")
+		if i.Draft != nil {
+			v.Hint = t.T("import_needs_video_hint", "Missing", s.missing(i.Draft))
+		}
+	case store.NoRecipe:
+		v.Text = t.T("import_no_recipe")
+		v.CanIdea, v.CanWrite = true, false
+		if i.Reason != "" {
+			v.Text = t.T("reason_" + i.Reason)
+		}
+	case store.Failed:
+		v.Text, v.CanRetry = t.T("reason_"+i.Reason), s.Wake != nil
+	case store.Duplicate:
+		v.Text = t.T("import_duplicate")
+		v.CanPaste, v.CanWrite = false, false
+	}
+	return v
+}
+
+// when shows a time of today as "14:05" and any other with its date.
+func (s *server) when(at time.Time) string {
+	at = at.In(s.Location)
+	if at.Format(time.DateOnly) == s.Now().In(s.Location).Format(time.DateOnly) {
+		return at.Format("15:04")
+	}
+	return at.Format("2006-01-02 15:04")
+}
+
+// missing names what a source does not tell, and what it is about:
+// "Brakuje: kroki, czas (redukowanie sosu)."
+func (s *server) missing(d *store.Draft) string {
+	if len(d.Missing) == 0 {
+		return ""
+	}
+	names := make([]string, len(d.Missing))
+	for i, c := range d.Missing {
+		names[i] = s.Translator.T("missing_" + c)
+		if about := d.Where[c]; len(about) > 0 {
+			names[i] += " (" + strings.Join(about, ", ") + ")"
+		}
+	}
+	return s.Translator.T("import_missing", "What", strings.Join(names, ", "))
+}
+
+func guesses(d *store.Draft) int {
+	n := 0
+	if d == nil {
+		return 0
+	}
+	for _, sec := range d.Recipe.Sections {
+		for _, i := range sec.Ingredients {
+			if i.Source == store.Guessed {
+				n++
+			}
+		}
+	}
+	for _, st := range d.Recipe.Steps {
+		if st.Guessed {
+			n++
+		}
+	}
+	return n
+}
+
+func importAddress(id int64) string { return "/review/" + strconv.FormatInt(id, 10) }
+
+// toReview sends the browser to the list. done names what happened.
+func toReview(w http.ResponseWriter, r *http.Request, id int64, done string) {
+	http.Redirect(w, r, "/review?"+done+"="+strconv.FormatInt(id, 10), http.StatusSeeOther)
+}
+
+// ---- Adding ----
+
+func (s *server) handleAdd(w http.ResponseWriter, r *http.Request) {
+	s.render(w, http.StatusOK, "add", addPage{page: s.page(r, "add", s.Translator.T("nav_add")), ImportsOff: s.Wake == nil})
+}
+
+// handlePaste saves what was pasted on the "Add" page: a link, perhaps with
+// a few words around it, or the whole text of a recipe.
 func (s *server) handlePaste(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r) {
 		return
 	}
-	s.saveLink(w, r, "paste", r.PostForm.Get("link"))
+	typed := cleanText(r.PostForm.Get("link"), maxBody)
+	link, hasLink := share.ExtractURL(typed)
+	n := store.NewImport{SourceURL: link}
+	if !hasLink || isRecipeText(typed) {
+		n.Text = typed
+	}
+	p := addPage{ImportsOff: s.Wake == nil, Text: typed}
+	switch {
+	case utf8.RuneCountInString(n.Text) > maxText:
+		p.Error = s.Translator.T("error_text_long", "Limit", maxText)
+	case !hasLink && utf8.RuneCountInString(n.Text) < minText:
+		p.Error = s.Translator.T("error_nothing_pasted")
+	case n.Text != "" && s.Wake == nil:
+		p.Error = s.Translator.T("imports_off")
+	default:
+		s.addImport(w, r, "paste", n)
+		return
+	}
+	p.page = s.page(r, "add", s.Translator.T("nav_add"))
+	s.render(w, http.StatusUnprocessableEntity, "add", p)
+}
+
+// isRecipeText tells a recipe that mentions a link from a link that another
+// app put into a sentence.
+func isRecipeText(typed string) bool {
+	link, _ := share.FindURL(typed)
+	rest := strings.TrimSpace(strings.Replace(typed, link, "", 1))
+	return utf8.RuneCountInString(rest) > 200 || strings.Count(rest, "\n") >= 3
 }
 
 // handleShare is the Web Share Target: Android posts what another app
@@ -64,25 +227,206 @@ func (s *server) handleShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := r.PostForm
-	s.saveLink(w, r, "share", f.Get("url"), f.Get("text"), f.Get("title"))
+	link, ok := share.ExtractURL(f.Get("url"), f.Get("text"), f.Get("title"))
+	n := store.NewImport{SourceURL: link}
+	if !ok {
+		// Text marked in another app can be a recipe too.
+		text := cleanText(f.Get("text"), maxText)
+		if utf8.RuneCountInString(text) < minText || s.Wake == nil {
+			s.Logger.Info("no link found", "source", "share")
+			http.Redirect(w, r, "/review?error=no-link", http.StatusSeeOther)
+			return
+		}
+		n.Text = text
+	}
+	s.addImport(w, r, "share", n)
 }
 
-func (s *server) saveLink(w http.ResponseWriter, r *http.Request, source string, fields ...string) {
-	link, ok := share.ExtractURL(fields...)
-	if !ok {
-		s.Logger.Info("no link found", "source", source)
-		http.Redirect(w, r, "/review?error=no-link", http.StatusSeeOther)
-		return
-	}
-	id, existed, err := s.Store.AddImport(r.Context(), link, s.Now())
+func (s *server) addImport(w http.ResponseWriter, r *http.Request, source string, n store.NewImport) {
+	n.PageURL = share.Clean(n.SourceURL)
+	n.Wait = s.Wake == nil
+	id, existed, err := s.Store.AddImport(r.Context(), n, s.Now())
 	if err != nil {
 		s.fail(w, "saving link", err)
 		return
 	}
-	s.Logger.Info("link saved", "source", source, "id", id, "existed", existed)
-	param := "added"
+	s.Logger.Info("import saved", "source", source, "id", id, "existed", existed, "pasted_text", n.Text != "")
+	s.wake()
 	if existed {
-		param = "existing"
+		toReview(w, r, id, "existing")
+		return
 	}
-	http.Redirect(w, r, "/review?"+param+"="+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	toReview(w, r, id, "added")
+}
+
+func (s *server) wake() {
+	if s.Wake != nil {
+		s.Wake()
+	}
+}
+
+// ---- One import ----
+
+// getImport loads the import named in the address, or answers the request
+// and returns nil.
+func (s *server) getImport(w http.ResponseWriter, r *http.Request) *store.Import {
+	id, ok := recipeID(r)
+	if !ok {
+		s.notFound(w, r)
+		return nil
+	}
+	i, err := s.Store.GetImport(r.Context(), id)
+	if err != nil {
+		s.failRecipe(w, r, "loading import", err)
+		return nil
+	}
+	return i
+}
+
+// changeImport does something to the import named in the address and goes
+// back to the list.
+func (s *server) changeImport(w http.ResponseWriter, r *http.Request, done string, change func(id int64) error) {
+	id, ok := recipeID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if err := change(id); err != nil && !errors.Is(err, store.ErrNotFound) { // not found: it is already done
+		s.fail(w, "changing import", err)
+		return
+	}
+	s.Logger.Info("import changed", "id", id, "to", done)
+	toReview(w, r, id, done)
+}
+
+func (s *server) handleStart(w http.ResponseWriter, r *http.Request) {
+	if s.Wake == nil {
+		http.Redirect(w, r, "/review", http.StatusSeeOther)
+		return
+	}
+	s.changeImport(w, r, "started", func(id int64) error { return s.Store.StartImport(r.Context(), id, s.Now()) })
+	s.wake()
+}
+
+func (s *server) handleRemove(w http.ResponseWriter, r *http.Request) {
+	s.changeImport(w, r, "removed", func(id int64) error { return s.Store.RemoveImport(r.Context(), id, s.Now()) })
+}
+
+func (s *server) handleRestoreImport(w http.ResponseWriter, r *http.Request) {
+	s.changeImport(w, r, "highlight", func(id int64) error { return s.Store.RestoreImport(r.Context(), id) })
+	s.wake()
+}
+
+// handleText offers to paste the recipe's text for a link. What the app
+// could read itself is already there.
+func (s *server) handleText(w http.ResponseWriter, r *http.Request) {
+	i := s.getImport(w, r)
+	if i == nil {
+		return
+	}
+	p := s.textPage(r, i)
+	p.Text = cleanText(i.SourceText, maxText)
+	s.render(w, http.StatusOK, "text", p)
+}
+
+func (s *server) textPage(r *http.Request, i *store.Import) textPage {
+	p := textPage{page: s.page(r, "", s.Translator.T("text_title")), ID: i.ID, Title: i.Title, SourceURL: i.SourceURL}
+	if i.Status == store.NeedsVideo && i.Draft != nil {
+		p.Hint = s.missing(i.Draft)
+	}
+	return p
+}
+
+func (s *server) handleSaveText(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	i := s.getImport(w, r)
+	if i == nil {
+		return
+	}
+	text := cleanText(r.PostForm.Get("text"), maxBody)
+	message := ""
+	switch n := utf8.RuneCountInString(text); {
+	case s.Wake == nil:
+		message = s.Translator.T("imports_off")
+	case n > maxText:
+		message = s.Translator.T("error_text_long", "Limit", maxText)
+	case n < minText:
+		message = s.Translator.T("error_text_short")
+	}
+	if message != "" {
+		p := s.textPage(r, i)
+		p.Text, p.Error = text, message
+		s.render(w, http.StatusUnprocessableEntity, "text", p)
+		return
+	}
+	s.changeImport(w, r, "started", func(id int64) error {
+		return s.Store.StartImportFromText(r.Context(), id, text, s.Now())
+	})
+	s.wake()
+}
+
+// ---- The draft ----
+
+// draftRecipe is what the form starts with: the draft, or what little is
+// known about the link.
+func draftRecipe(i *store.Import) *store.Recipe {
+	r := store.Recipe{Title: i.Title}
+	if i.Draft != nil {
+		r = i.Draft.Recipe
+	}
+	r.Cover, r.Author, r.SourceURL, r.Original = i.Cover, i.Author, i.URL(), i.SourceText
+	r.Revision = i.QueuedAt.UnixMilli() // another one after every new import
+	return &r
+}
+
+func (s *server) draftPage(r *http.Request, i *store.Import, recipe *store.Recipe) formPage {
+	p := s.formPage(r, recipe)
+	p.PageTitle = s.Translator.T("form_review")
+	p.Action, p.Cancel = importAddress(i.ID), "/review?highlight="+strconv.FormatInt(i.ID, 10)
+	if i.Draft != nil && i.Status != store.NoRecipe {
+		p.Note = s.missing(i.Draft)
+	}
+	return p
+}
+
+// handleDraft shows a draft in the recipe form. Without one, it is the way
+// to write a recipe for a link by hand or to keep it as an idea.
+func (s *server) handleDraft(w http.ResponseWriter, r *http.Request) {
+	i := s.getImport(w, r)
+	if i == nil {
+		return
+	}
+	if i.RecipeID != 0 {
+		toRecipe(w, r, i.RecipeID, "")
+		return
+	}
+	s.renderBlank(w, s.draftPage(r, i, draftRecipe(i)))
+}
+
+func (s *server) handleSaveDraft(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	i := s.getImport(w, r)
+	if i == nil {
+		return
+	}
+	recipe, message := s.readRecipe(r.PostForm, draftRecipe(i))
+	recipe.Revision = i.QueuedAt.UnixMilli()
+	if message == "" {
+		id, err := s.Store.SaveDraft(r.Context(), i.ID, recipe, s.Now())
+		switch {
+		case err == nil:
+			s.Logger.Info("draft saved as recipe", "import", i.ID, "id", id)
+			toRecipe(w, r, id, "saved")
+			return
+		case !errors.Is(err, store.ErrChanged):
+			s.failRecipe(w, r, "saving draft", err)
+			return
+		}
+		message = "error_draft_saved"
+	}
+	s.renderError(w, r, s.draftPage(r, i, recipe), message)
 }

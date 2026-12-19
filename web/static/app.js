@@ -144,13 +144,35 @@ function setUpForm() {
 
   // ---- Lines ----
 
+  // A guessed line keeps its mark until its text is changed or someone
+  // confirms it. The server decides the same way when the form is saved.
+  const marks = new Map(); // number of the line → its text and its mark
+  const idOf = (row) => $("[name=row_id], [name=step_id]", row);
+  for (const row of form.querySelectorAll(".row.guessed")) {
+    marks.set(row.dataset.kind + idOf(row).value, { text: $("textarea", row).value, mark: $(".mark", row).cloneNode(true) });
+  }
+  function showMark(row) {
+    const known = marks.get(row.dataset.kind + idOf(row)?.value);
+    if (known) row.classList.toggle("edited", $("textarea", row).value.trim() !== known.text.trim());
+  }
+
   function newRow(kind, text = "", id = "") {
     const row = $("#new-" + kind).content.firstElementChild.cloneNode(true);
     $("textarea", row).value = text;
-    const idField = $("[name=row_id]", row);
-    if (idField) idField.value = id;
+    if (idOf(row)) idOf(row).value = id;
+    const known = id && marks.get(kind + id);
+    if (known) {
+      row.append(known.mark.cloneNode(true));
+      row.classList.add("guessed");
+      showMark(row);
+    }
     return row;
   }
+
+  form.addEventListener("input", (e) => {
+    const row = e.target.closest(".row");
+    if (row && e.target.matches("textarea")) showMark(row);
+  });
 
   function focusEnd(row) {
     const area = $("textarea", row);
@@ -190,6 +212,7 @@ function setUpForm() {
       const area = e.target;
       const rest = area.value.slice(area.selectionEnd);
       area.value = area.value.slice(0, area.selectionStart);
+      showMark(row);
       const next = row.dataset.kind === "section" ? "ingredient" : row.dataset.kind;
       const below = row.nextElementSibling;
       if (!rest && below?.dataset.kind === next && !$("textarea", below).value) {
@@ -221,6 +244,7 @@ function setUpForm() {
     if (lines.length < 2) return; // ordinary paste
     e.preventDefault();
     e.target.setRangeText(lines[0], e.target.selectionStart, e.target.selectionEnd, "end");
+    showMark(row);
     let last = row;
     for (const line of lines.slice(1)) {
       const added = newRow(kind === "section" ? "ingredient" : kind, line);
@@ -261,15 +285,21 @@ function setUpForm() {
     steps.replaceChildren();
     for (const box of form.querySelectorAll("[name=category]")) box.checked = false;
     let kind = "", id = "";
+    const agreed = [];
     for (const [name, value] of fields) {
       if (name === "row_kind") kind = value;
       else if (name === "row_id") id = value;
       else if (name === "row_text") ingredients.append(newRow(kind === "section" ? "section" : "ingredient", value, id));
-      else if (name === "step") steps.append(newRow("step", value));
+      else if (name === "step_id") id = value;
+      else if (name === "step") steps.append(newRow("step", value, id));
+      else if (name === "agreed" || name === "agreed_step") agreed.push([name, value]);
       else if (name === "category") {
         for (const box of form.querySelectorAll("[name=category]")) if (box.value === value) box.checked = true;
       } else if (name === "cover") showCover(value);
       else if (form.elements[name] instanceof HTMLInputElement) form.elements[name].value = value;
+    }
+    for (const [name, value] of agreed) {
+      for (const box of form.querySelectorAll(".mark input")) if (box.name === name && box.value === value) box.checked = true;
     }
     $("#draft-restored").hidden = false;
   }
@@ -437,7 +467,7 @@ function setUpForm() {
 function tidyAddress() {
   const url = new URL(location.href);
   const before = url.search;
-  for (const name of ["saved", "restored", "trashed", "added", "existing", "error"]) url.searchParams.delete(name);
+  for (const name of ["saved", "restored", "trashed", "added", "existing", "started", "removed", "error"]) url.searchParams.delete(name);
   if (url.search !== before) history.replaceState(history.state, "", url);
 }
 

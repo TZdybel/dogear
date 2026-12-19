@@ -33,17 +33,18 @@ var units = []string{
 // decimalUnits show "1,5 kg". All others show "1½ łyżki".
 var decimalUnits = map[string]bool{"g": true, "dag": true, "kg": true, "ml": true, "l": true, "cm": true}
 
-// Parts is an ingredient as it is stored.
+// Parts is an ingredient as it is stored. The JSON names are those of drafts
+// in the database: don't rename them.
 type Parts struct {
-	Amount    *float64
-	AmountMax *float64 // upper bound, as in "1-2"
-	Unit      string   // a unit code, or "" for none
+	Amount    *float64 `json:"amount,omitempty"`
+	AmountMax *float64 `json:"amount_max,omitempty"` // upper bound, as in "1-2"
+	Unit      string   `json:"unit,omitempty"`       // a unit code, or "" for none
 	// Name is the basic form ("masło") and NameAfterAmount the form that
 	// follows an amount ("masła"). A form that is not known is empty.
-	Name            string
-	NameAfterAmount string
-	Remark          string
-	Original        string // the wording the parts came from
+	Name            string `json:"name,omitempty"`
+	NameAfterAmount string `json:"name_after_amount,omitempty"`
+	Remark          string `json:"remark,omitempty"`
+	Original        string `json:"original"` // the wording the parts came from
 }
 
 // Words is the part of the translations this package needs.

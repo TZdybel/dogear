@@ -26,37 +26,58 @@ var ErrChanged = errors.New("recipe changed in the meantime")
 // Categories are the fixed category codes, in the order they are shown.
 var Categories = []string{"breakfast", "dinner", "soup", "salad", "snack", "dessert", "baking", "drinks"}
 
-// Recipe is one recipe with everything on its page.
+// Recipe is one recipe with everything on its page. The JSON names are those
+// of drafts in the database: don't rename them.
 type Recipe struct {
-	ID          int64
-	Title       string
-	Language    string // of the ingredient lines, such as "pl"
-	Servings    *int
-	PrepMinutes *int
-	CookMinutes *int
-	Categories  []string
-	Sections    []Section
-	Steps       []string
-	Cover       string // file name in the pictures folder, or ""
-	Author      string
-	SourceURL   string
-	Rating      *int // nil: not rated yet, which is different from 0
-	Notes       string
-	CreatedAt   time.Time
+	ID          int64     `json:"-"`
+	Title       string    `json:"title"`
+	Language    string    `json:"language"` // of the ingredient lines, such as "pl"
+	Servings    *int      `json:"servings,omitempty"`
+	PrepMinutes *int      `json:"prep_minutes,omitempty"`
+	CookMinutes *int      `json:"cook_minutes,omitempty"`
+	Categories  []string  `json:"categories,omitempty"`
+	Sections    []Section `json:"sections,omitempty"`
+	Steps       []Step    `json:"steps,omitempty"`
+	Cover       string    `json:"cover,omitempty"` // file name in the pictures folder, or ""
+	Author      string    `json:"author,omitempty"`
+	SourceURL   string    `json:"source_url,omitempty"`
+	Original    string    `json:"-"`                  // the text it was read from, or ""
+	Calories    string    `json:"calories,omitempty"` // as the author wrote it, or ""
+	Rating      *int      `json:"-"`                  // nil: not rated yet, which is different from 0
+	Notes       string    `json:"-"`
+	CreatedAt   time.Time `json:"-"`
 	// Revision changes each time the form is saved.
-	Revision int64
+	Revision int64 `json:"-"`
 }
 
 // Section is a group of ingredients. The first one often has no name.
 type Section struct {
-	Name        string
-	Ingredients []Ingredient
+	Name        string       `json:"name,omitempty"`
+	Ingredients []Ingredient `json:"ingredients"`
 }
+
+// AmountSource tells where the amount of an ingredient comes from.
+type AmountSource string
+
+// An amount typed by a person has no source.
+const (
+	Stated    AmountSource = "stated"    // found in the original text
+	Guessed   AmountSource = "guessed"   // an estimate nobody has checked
+	Confirmed AmountSource = "confirmed" // an estimate that a person agreed with
+)
 
 // Ingredient is one stored ingredient.
 type Ingredient struct {
-	ID int64
+	ID int64 `json:"id"`
 	ingredient.Parts
+	Source AmountSource `json:"source,omitempty"`
+}
+
+// Step is one step of the method.
+type Step struct {
+	ID      int64  `json:"id"`
+	Text    string `json:"text"`
+	Guessed bool   `json:"guessed,omitempty"` // worked out by the AI, and not checked yet
 }
 
 // Card is what the cookbook shows of a recipe.
@@ -109,13 +130,18 @@ func (s *Store) GetRecipe(ctx context.Context, id int64) (*Recipe, error) {
 			ID: r.ID, Title: r.Title, Language: r.Language, Servings: intPtr(r.Servings), PrepMinutes: intPtr(r.PrepMinutes),
 			CookMinutes: intPtr(r.CookMinutes), Cover: r.Cover, Author: r.Author, SourceURL: r.SourceUrl,
 			Rating: intPtr(r.Rating), Notes: r.Notes, CreatedAt: time.UnixMilli(r.CreatedAt).UTC(), Revision: r.UpdatedAt,
+			Original: r.OriginalText, Calories: r.AuthorCalories,
 		}
 		if out.Categories, err = q.ListCategories(ctx, id); err != nil {
 			return err
 		}
 		out.Categories = sortCategories(out.Categories)
-		if out.Steps, err = q.ListSteps(ctx, id); err != nil {
+		steps, err := q.ListSteps(ctx, id)
+		if err != nil {
 			return err
+		}
+		for _, st := range steps {
+			out.Steps = append(out.Steps, Step{ID: st.ID, Text: st.Text, Guessed: st.Guessed == 1})
 		}
 		sections, err := q.ListSections(ctx, id)
 		if err != nil {
@@ -129,7 +155,7 @@ func (s *Store) GetRecipe(ctx context.Context, id int64) (*Recipe, error) {
 			section := Section{Name: sec.Name}
 			for _, i := range rows {
 				if i.SectionID == sec.ID {
-					section.Ingredients = append(section.Ingredients, Ingredient{ID: i.ID, Parts: ingredient.Parts{
+					section.Ingredients = append(section.Ingredients, Ingredient{ID: i.ID, Source: AmountSource(i.AmountSource), Parts: ingredient.Parts{
 						Amount: floatPtr(i.Amount), AmountMax: floatPtr(i.AmountMax), Unit: i.Unit, Name: i.Name,
 						NameAfterAmount: i.NameAfterAmount, Remark: i.Remark, Original: i.OriginalText,
 					}})
@@ -151,21 +177,37 @@ func (s *Store) CreateRecipe(ctx context.Context, r *Recipe, now time.Time) (int
 	var id int64
 	err := s.inTx(ctx, func(q *db.Queries) error {
 		var err error
-		ms := now.UTC().UnixMilli()
-		id, err = q.CreateRecipe(ctx, db.CreateRecipeParams{
-			Title: r.Title, TitleSearch: textfold.Fold(r.Title), Language: r.Language, Servings: nullInt(r.Servings),
-			PrepMinutes: nullInt(r.PrepMinutes), CookMinutes: nullInt(r.CookMinutes),
-			Cover: r.Cover, Author: r.Author, SourceUrl: r.SourceURL, CreatedAt: ms, UpdatedAt: ms,
-		})
-		if err != nil {
+		if id, err = createRecipe(ctx, q, r, now); err != nil {
 			return err
 		}
-		return addParts(ctx, q, id, r)
+		return closeImports(ctx, q, id, r.SourceURL)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("saving recipe: %w", err)
 	}
 	return id, nil
+}
+
+func createRecipe(ctx context.Context, q *db.Queries, r *Recipe, now time.Time) (int64, error) {
+	ms := now.UTC().UnixMilli()
+	id, err := q.CreateRecipe(ctx, db.CreateRecipeParams{
+		Title: r.Title, TitleSearch: textfold.Fold(r.Title), Language: r.Language, Servings: nullInt(r.Servings),
+		PrepMinutes: nullInt(r.PrepMinutes), CookMinutes: nullInt(r.CookMinutes),
+		Cover: r.Cover, Author: r.Author, SourceUrl: r.SourceURL, OriginalText: r.Original, AuthorCalories: r.Calories,
+		CreatedAt: ms, UpdatedAt: ms,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return id, addParts(ctx, q, id, r)
+}
+
+// closeImports ends the import of the link a recipe names as its source.
+func closeImports(ctx context.Context, q *db.Queries, recipe int64, sourceURL string) error {
+	if sourceURL == "" {
+		return nil
+	}
+	return q.CloseImportsByURL(ctx, db.CloseImportsByURLParams{RecipeID: sql.NullInt64{Int64: recipe, Valid: true}, Url: nullText(sourceURL)})
 }
 
 // UpdateRecipe replaces what the form holds and leaves rating and notes
@@ -194,7 +236,7 @@ func (s *Store) UpdateRecipe(ctx context.Context, r *Recipe, now time.Time) erro
 		if err := errors.Join(q.DeleteCategories(ctx, r.ID), q.DeleteSections(ctx, r.ID), q.DeleteSteps(ctx, r.ID)); err != nil {
 			return err
 		}
-		return addParts(ctx, q, r.ID, r)
+		return errors.Join(addParts(ctx, q, r.ID, r), closeImports(ctx, q, r.ID, r.SourceURL))
 	})
 	if err != nil {
 		return fmt.Errorf("saving recipe %d: %w", r.ID, err)
@@ -217,13 +259,18 @@ func addParts(ctx context.Context, q *db.Queries, id int64, r *Recipe) error {
 			if err := q.AddIngredient(ctx, db.AddIngredientParams{
 				SectionID: sectionID, Position: int64(j), Amount: nullFloat(ing.Amount), AmountMax: nullFloat(ing.AmountMax),
 				Unit: ing.Unit, Name: ing.Name, NameAfterAmount: ing.NameAfterAmount, Remark: ing.Remark, OriginalText: ing.Original,
+				AmountSource: string(ing.Source),
 			}); err != nil {
 				return err
 			}
 		}
 	}
-	for i, text := range r.Steps {
-		if err := q.AddStep(ctx, db.AddStepParams{RecipeID: id, Position: int64(i), Text: text}); err != nil {
+	for i, step := range r.Steps {
+		p := db.AddStepParams{RecipeID: id, Position: int64(i), Text: step.Text}
+		if step.Guessed {
+			p.Guessed = 1
+		}
+		if err := q.AddStep(ctx, p); err != nil {
 			return err
 		}
 	}
@@ -275,7 +322,7 @@ func (s *Store) PurgeTrash(ctx context.Context, before time.Time) (int64, error)
 }
 
 // Covers returns the file names of all pictures in use, including those of
-// recipes in the trash.
+// drafts and of recipes in the trash.
 func (s *Store) Covers(ctx context.Context) ([]string, error) {
 	names, err := s.queries.ListCovers(ctx)
 	if err != nil {

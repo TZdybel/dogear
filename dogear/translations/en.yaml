@@ -15,6 +15,16 @@ configuration:
     description: >-
       Token with Zone · Zone · Read and Zone · DNS · Edit, limited to your
       domain's zone. Needed when built-in HTTPS is on. Never logged.
+  gemini_api_key:
+    name: Gemini API key
+    description: >-
+      Key from Google AI Studio for turning links into recipes. Use a Google
+      project without billing. Without a key, links are only saved. Never
+      logged.
+  gemini_model:
+    name: Gemini model
+    description: >-
+      Optional. Leave empty for the model Dogear was tested with.
   acme_email:
     name: Certificate e-mail
     description: Optional contact address for the Let's Encrypt account.

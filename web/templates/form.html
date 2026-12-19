@@ -5,6 +5,7 @@
     <a class="round" href="{{.Cancel}}" data-discard aria-label="{{t "cancel"}}">{{template "icon" "close"}}</a>
   </header>
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
+  {{if or .Note .Guesses}}<p class="notice">{{with .Note}}{{.}} {{end}}{{if .Guesses}}{{t "guesses_hint"}}{{end}}</p>{{end}}
   <div class="flash flash-ok" id="draft-restored" role="status" hidden>
     <span>{{t "draft_restored"}}</span>
     <button class="text-button" type="button" data-draft-discard>{{t "draft_discard"}}</button>
@@ -12,6 +13,8 @@
   <form class="edit" id="edit" method="post" action="{{.Action}}" data-draft="{{.Action}}" data-version="{{.Revision}}" autocomplete="off">
     <input type="hidden" name="cover" value="{{.Cover}}">
     <input type="hidden" name="revision" value="{{.Revision}}">
+    {{range .Agreed}}<input type="hidden" name="agreed" value="{{.}}">{{end}}
+    {{range .AgreedSteps}}<input type="hidden" name="agreed_step" value="{{.}}">{{end}}
     <figure class="placer" id="cover-preview"{{if not .CoverURL}} hidden{{end}}>
       <div class="placer-plate" id="placer" tabindex="0" role="img" aria-label="{{t "cover_place"}}"><img{{with .CoverURL}} src="{{.}}"{{end}} alt="" draggable="false"></div>
       <input id="placer-zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="{{t "cover_zoom"}}">
@@ -51,8 +54,9 @@
     </div>
     <label class="field"><span>{{t "source_label"}}</span><input name="source_url" type="text" inputmode="url" value="{{.SourceURL}}" maxlength="2000" placeholder="https://…"></label>
 
-    <div class="actions">
+    <div class="actions{{if .Original}} actions-3{{end}}">
       <button class="button button-plain" id="cover-button" type="button" popovertarget="cover-sources">{{template "icon" "camera"}}<span>{{t "cover_button"}}</span></button>
+      {{if .Original}}<button class="button button-plain" type="button" popovertarget="original">{{t "original_button"}}</button>{{end}}
       <button class="button" type="submit">{{t "save"}}</button>
     </div>
   </form>
@@ -65,6 +69,10 @@
     <label>{{template "icon" "grid"}}<span>{{t "cover_gallery"}}</span><input class="sr-only" type="file" accept="image/*"></label>
     <label>{{template "icon" "link"}}<span>{{t "cover_files"}}</span><input class="sr-only" type="file" accept="image/*,application/pdf"></label>
   </div>
+  {{with .Original}}<section class="panel original-panel" id="original" popover aria-labelledby="original-title">
+    <header><h2 id="original-title">{{t "original_text"}}</h2><button class="round" type="button" popovertarget="original" popovertargetaction="hide" aria-label="{{t "done"}}">{{template "icon" "close"}}</button></header>
+    <p tabindex="0">{{.}}</p>
+  </section>{{end}}
   <template id="new-ingredient">{{template "row-ingredient" .Blank}}</template>
   <template id="new-section">{{template "row-section" .Blank}}</template>
   <template id="new-step">{{template "row-step" .Blank}}</template>
@@ -74,13 +82,14 @@
 {{define "row-buttons"}}<span class="row-buttons">
   <button type="button" data-move="up" aria-label="{{t "move_up"}}">{{template "icon" "up"}}</button><button type="button" data-move="down" aria-label="{{t "move_down"}}">{{template "icon" "down"}}</button><button type="button" data-remove aria-label="{{t "remove"}}">{{template "icon" "close"}}</button></span>{{end}}
 
-{{define "row-ingredient"}}<li class="row" data-kind="ingredient">
+{{define "row-ingredient"}}<li class="row{{if .Guessed}} guessed{{end}}" data-kind="ingredient">
   <input type="hidden" name="row_kind" value="ingredient"><input type="hidden" name="row_id" value="{{.ID}}">
-  <textarea name="row_text" rows="1" maxlength="300" aria-label="{{t "ingredient"}}" placeholder="{{t "ingredient_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}</li>{{end}}
+  <textarea name="row_text" rows="1" maxlength="300" aria-label="{{t "ingredient"}}" placeholder="{{t "ingredient_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}{{if .Guessed}}<div class="mark"><span>{{t "guessed_mark"}}</span><label><input class="sr-only" type="checkbox" name="agreed" value="{{.ID}}"><span>{{template "icon" "check"}}{{t "guess_agree"}}</span></label></div>{{end}}</li>{{end}}
 
 {{define "row-section"}}<li class="row row-section" data-kind="section">
   <input type="hidden" name="row_kind" value="section"><input type="hidden" name="row_id" value="">
   <textarea name="row_text" rows="1" maxlength="100" aria-label="{{t "section"}}" placeholder="{{t "section_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}</li>{{end}}
 
-{{define "row-step"}}<li class="row row-step" data-kind="step">
-  <textarea name="step" rows="2" maxlength="3000" aria-label="{{t "step"}}" placeholder="{{t "step_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}</li>{{end}}
+{{define "row-step"}}<li class="row row-step{{if .Guessed}} guessed{{end}}" data-kind="step">
+  <input type="hidden" name="step_id" value="{{.ID}}">
+  <textarea name="step" rows="2" maxlength="3000" aria-label="{{t "step"}}" placeholder="{{t "step_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}{{if .Guessed}}<div class="mark"><span>{{t "guessed_mark"}}</span><label><input class="sr-only" type="checkbox" name="agreed_step" value="{{.ID}}"><span>{{template "icon" "check"}}{{t "guess_agree"}}</span></label></div>{{end}}</li>{{end}}

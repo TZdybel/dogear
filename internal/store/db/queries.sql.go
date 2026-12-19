@@ -26,8 +26,8 @@ func (q *Queries) AddCategory(ctx context.Context, arg AddCategoryParams) error 
 
 const addIngredient = `-- name: AddIngredient :exec
 INSERT INTO ingredients (section_id, position, amount, amount_max, unit, name,
-                         name_after_amount, remark, original_text)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         name_after_amount, remark, original_text, amount_source)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type AddIngredientParams struct {
@@ -40,6 +40,7 @@ type AddIngredientParams struct {
 	NameAfterAmount string
 	Remark          string
 	OriginalText    string
+	AmountSource    string
 }
 
 func (q *Queries) AddIngredient(ctx context.Context, arg AddIngredientParams) error {
@@ -53,6 +54,7 @@ func (q *Queries) AddIngredient(ctx context.Context, arg AddIngredientParams) er
 		arg.NameAfterAmount,
 		arg.Remark,
 		arg.OriginalText,
+		arg.AmountSource,
 	)
 	return err
 }
@@ -75,25 +77,104 @@ func (q *Queries) AddSection(ctx context.Context, arg AddSectionParams) (int64, 
 }
 
 const addStep = `-- name: AddStep :exec
-INSERT INTO steps (recipe_id, position, text) VALUES (?, ?, ?)
+INSERT INTO steps (recipe_id, position, text, guessed) VALUES (?, ?, ?, ?)
 `
 
 type AddStepParams struct {
 	RecipeID int64
 	Position int64
 	Text     string
+	Guessed  int64
 }
 
 func (q *Queries) AddStep(ctx context.Context, arg AddStepParams) error {
-	_, err := q.db.ExecContext(ctx, addStep, arg.RecipeID, arg.Position, arg.Text)
+	_, err := q.db.ExecContext(ctx, addStep,
+		arg.RecipeID,
+		arg.Position,
+		arg.Text,
+		arg.Guessed,
+	)
+	return err
+}
+
+const claimImport = `-- name: ClaimImport :one
+UPDATE imports
+SET status = 'working'
+WHERE id = (SELECT q.id FROM imports q
+            WHERE q.status = 'queued' AND q.removed_at IS NULL AND (q.next_at IS NULL OR q.next_at <= ?1)
+            ORDER BY q.next_at IS NOT NULL, q.next_at, q.id LIMIT 1)
+RETURNING id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at
+`
+
+func (q *Queries) ClaimImport(ctx context.Context, now sql.NullInt64) (Import, error) {
+	row := q.db.QueryRowContext(ctx, claimImport, now)
+	var i Import
+	err := row.Scan(
+		&i.ID,
+		&i.SourceUrl,
+		&i.PageUrl,
+		&i.Pasted,
+		&i.Status,
+		&i.Reason,
+		&i.Attempts,
+		&i.QueuedAt,
+		&i.NextAt,
+		&i.SourceText,
+		&i.SourceExtra,
+		&i.Title,
+		&i.Author,
+		&i.Cover,
+		&i.Draft,
+		&i.AiModel,
+		&i.TokensIn,
+		&i.TokensOut,
+		&i.RecipeID,
+		&i.CreatedAt,
+		&i.RemovedAt,
+	)
+	return i, err
+}
+
+const closeImport = `-- name: CloseImport :execrows
+UPDATE imports SET status = 'saved', reason = '', recipe_id = ?, draft = '', cover = '', source_extra = '', next_at = NULL
+WHERE id = ? AND removed_at IS NULL AND status <> 'saved'
+`
+
+type CloseImportParams struct {
+	RecipeID sql.NullInt64
+	ID       int64
+}
+
+func (q *Queries) CloseImport(ctx context.Context, arg CloseImportParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, closeImport, arg.RecipeID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const closeImportsByURL = `-- name: CloseImportsByURL :exec
+UPDATE imports SET status = 'saved', reason = '', recipe_id = ?1, draft = '', cover = '', source_extra = '', next_at = NULL
+WHERE (imports.source_url = ?2 OR imports.page_url = ?2)
+  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL)
+`
+
+type CloseImportsByURLParams struct {
+	RecipeID sql.NullInt64
+	Url      sql.NullString
+}
+
+// A recipe written by hand from a link closes that link's import.
+func (q *Queries) CloseImportsByURL(ctx context.Context, arg CloseImportsByURLParams) error {
+	_, err := q.db.ExecContext(ctx, closeImportsByURL, arg.RecipeID, arg.Url)
 	return err
 }
 
 const countOpenImports = `-- name: CountOpenImports :one
 SELECT COUNT(*)
 FROM imports i
-WHERE NOT EXISTS (SELECT 1 FROM recipes r
-                  WHERE r.source_url = i.source_url AND r.deleted_at IS NULL)
+WHERE i.removed_at IS NULL AND i.status <> 'duplicate'
+  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = i.recipe_id AND r.deleted_at IS NULL)
 `
 
 func (q *Queries) CountOpenImports(ctx context.Context) (int64, error) {
@@ -104,19 +185,32 @@ func (q *Queries) CountOpenImports(ctx context.Context) (int64, error) {
 }
 
 const createImport = `-- name: CreateImport :one
-INSERT INTO imports (source_url, created_at)
-VALUES (?, ?)
+INSERT INTO imports (source_url, page_url, pasted, source_text, status, queued_at, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_url) DO NOTHING
 RETURNING id
 `
 
 type CreateImportParams struct {
-	SourceUrl string
-	CreatedAt int64
+	SourceUrl  sql.NullString
+	PageUrl    string
+	Pasted     int64
+	SourceText string
+	Status     string
+	QueuedAt   sql.NullInt64
+	CreatedAt  int64
 }
 
 func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createImport, arg.SourceUrl, arg.CreatedAt)
+	row := q.db.QueryRowContext(ctx, createImport,
+		arg.SourceUrl,
+		arg.PageUrl,
+		arg.Pasted,
+		arg.SourceText,
+		arg.Status,
+		arg.QueuedAt,
+		arg.CreatedAt,
+	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -124,23 +218,25 @@ func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) (int
 
 const createRecipe = `-- name: CreateRecipe :one
 INSERT INTO recipes (title, title_search, language, servings, prep_minutes, cook_minutes,
-                     cover, author, source_url, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     cover, author, source_url, original_text, author_calories, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
 type CreateRecipeParams struct {
-	Title       string
-	TitleSearch string
-	Language    string
-	Servings    sql.NullInt64
-	PrepMinutes sql.NullInt64
-	CookMinutes sql.NullInt64
-	Cover       string
-	Author      string
-	SourceUrl   string
-	CreatedAt   int64
-	UpdatedAt   int64
+	Title          string
+	TitleSearch    string
+	Language       string
+	Servings       sql.NullInt64
+	PrepMinutes    sql.NullInt64
+	CookMinutes    sql.NullInt64
+	Cover          string
+	Author         string
+	SourceUrl      string
+	OriginalText   string
+	AuthorCalories string
+	CreatedAt      int64
+	UpdatedAt      int64
 }
 
 func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (int64, error) {
@@ -154,6 +250,8 @@ func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (int
 		arg.Cover,
 		arg.Author,
 		arg.SourceUrl,
+		arg.OriginalText,
+		arg.AuthorCalories,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -190,10 +288,99 @@ func (q *Queries) DeleteSteps(ctx context.Context, recipeID int64) error {
 	return err
 }
 
+const findImportByURL = `-- name: FindImportByURL :one
+SELECT id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at FROM imports
+WHERE source_url = ?1 OR source_url = ?2 OR page_url = ?2
+ORDER BY id LIMIT 1
+`
+
+type FindImportByURLParams struct {
+	SourceUrl sql.NullString
+	PageUrl   sql.NullString
+}
+
+// The same post may have been shared under another address before.
+func (q *Queries) FindImportByURL(ctx context.Context, arg FindImportByURLParams) (Import, error) {
+	row := q.db.QueryRowContext(ctx, findImportByURL, arg.SourceUrl, arg.PageUrl)
+	var i Import
+	err := row.Scan(
+		&i.ID,
+		&i.SourceUrl,
+		&i.PageUrl,
+		&i.Pasted,
+		&i.Status,
+		&i.Reason,
+		&i.Attempts,
+		&i.QueuedAt,
+		&i.NextAt,
+		&i.SourceText,
+		&i.SourceExtra,
+		&i.Title,
+		&i.Author,
+		&i.Cover,
+		&i.Draft,
+		&i.AiModel,
+		&i.TokensIn,
+		&i.TokensOut,
+		&i.RecipeID,
+		&i.CreatedAt,
+		&i.RemovedAt,
+	)
+	return i, err
+}
+
+const findRecipeByURL = `-- name: FindRecipeByURL :one
+SELECT id FROM recipes
+WHERE source_url IN (?1, ?2) AND source_url <> '' AND deleted_at IS NULL
+ORDER BY id DESC LIMIT 1
+`
+
+type FindRecipeByURLParams struct {
+	SourceUrl string
+	PageUrl   string
+}
+
+func (q *Queries) FindRecipeByURL(ctx context.Context, arg FindRecipeByURLParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, findRecipeByURL, arg.SourceUrl, arg.PageUrl)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const finishImport = `-- name: FinishImport :execrows
+UPDATE imports
+SET status = ?, reason = ?, draft = ?, ai_model = ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, next_at = NULL
+WHERE id = ? AND status = 'working'
+`
+
+type FinishImportParams struct {
+	Status    string
+	Reason    string
+	Draft     string
+	AiModel   string
+	TokensIn  int64
+	TokensOut int64
+	ID        int64
+}
+
+func (q *Queries) FinishImport(ctx context.Context, arg FinishImportParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, finishImport,
+		arg.Status,
+		arg.Reason,
+		arg.Draft,
+		arg.AiModel,
+		arg.TokensIn,
+		arg.TokensOut,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getImport = `-- name: GetImport :one
-SELECT id, source_url, status, created_at
-FROM imports
-WHERE id = ?
+SELECT id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at FROM imports WHERE id = ?
 `
 
 func (q *Queries) GetImport(ctx context.Context, id int64) (Import, error) {
@@ -202,33 +389,32 @@ func (q *Queries) GetImport(ctx context.Context, id int64) (Import, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.SourceUrl,
+		&i.PageUrl,
+		&i.Pasted,
 		&i.Status,
+		&i.Reason,
+		&i.Attempts,
+		&i.QueuedAt,
+		&i.NextAt,
+		&i.SourceText,
+		&i.SourceExtra,
+		&i.Title,
+		&i.Author,
+		&i.Cover,
+		&i.Draft,
+		&i.AiModel,
+		&i.TokensIn,
+		&i.TokensOut,
+		&i.RecipeID,
 		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getImportByURL = `-- name: GetImportByURL :one
-SELECT id, source_url, status, created_at
-FROM imports
-WHERE source_url = ?
-`
-
-func (q *Queries) GetImportByURL(ctx context.Context, sourceUrl string) (Import, error) {
-	row := q.db.QueryRowContext(ctx, getImportByURL, sourceUrl)
-	var i Import
-	err := row.Scan(
-		&i.ID,
-		&i.SourceUrl,
-		&i.Status,
-		&i.CreatedAt,
+		&i.RemovedAt,
 	)
 	return i, err
 }
 
 const getRecipe = `-- name: GetRecipe :one
 SELECT id, title, title_search, language, servings, prep_minutes, cook_minutes, rating,
-       notes, cover, author, source_url, created_at, updated_at, deleted_at
+       notes, cover, author, source_url, created_at, updated_at, deleted_at, original_text, author_calories
 FROM recipes
 WHERE id = ?
 `
@@ -252,6 +438,8 @@ func (q *Queries) GetRecipe(ctx context.Context, id int64) (Recipe, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.OriginalText,
+		&i.AuthorCalories,
 	)
 	return i, err
 }
@@ -333,9 +521,12 @@ func (q *Queries) ListCategories(ctx context.Context, recipeID int64) ([]string,
 
 const listCovers = `-- name: ListCovers :many
 SELECT cover FROM recipes WHERE cover <> ''
+UNION
+SELECT cover FROM imports WHERE cover <> ''
 `
 
-// Includes recipes in the trash: they can still be restored.
+// Includes recipes in the trash and removed imports: they can still be
+// restored. Covers of drafts are kept as long as the draft is.
 func (q *Queries) ListCovers(ctx context.Context) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listCovers)
 	if err != nil {
@@ -360,23 +551,20 @@ func (q *Queries) ListCovers(ctx context.Context) ([]string, error) {
 }
 
 const listImports = `-- name: ListImports :many
-SELECT i.id, i.source_url, i.status, i.created_at,
-       CAST(COALESCE((SELECT MAX(r.id) FROM recipes r
-                      WHERE r.source_url = i.source_url AND r.deleted_at IS NULL), 0) AS INTEGER) AS recipe_id
+SELECT i.id, i.source_url, i.page_url, i.pasted, i.status, i.reason, i.attempts, i.queued_at, i.next_at, i.source_text, i.source_extra, i.title, i.author, i.cover, i.draft, i.ai_model, i.tokens_in, i.tokens_out, i.recipe_id, i.created_at, i.removed_at, CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
 FROM imports i
+LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted_at IS NULL
+WHERE i.removed_at IS NULL
 ORDER BY i.id DESC
 LIMIT ?
 `
 
 type ListImportsRow struct {
-	ID        int64
-	SourceUrl string
-	Status    string
-	CreatedAt int64
-	RecipeID  int64
+	Import     Import
+	LiveRecipe int64
 }
 
-// With the newest recipe written from each link, or 0.
+// With the recipe made from each, or 0 if there is none outside the trash.
 func (q *Queries) ListImports(ctx context.Context, limit int64) ([]ListImportsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listImports, limit)
 	if err != nil {
@@ -387,11 +575,28 @@ func (q *Queries) ListImports(ctx context.Context, limit int64) ([]ListImportsRo
 	for rows.Next() {
 		var i ListImportsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.SourceUrl,
-			&i.Status,
-			&i.CreatedAt,
-			&i.RecipeID,
+			&i.Import.ID,
+			&i.Import.SourceUrl,
+			&i.Import.PageUrl,
+			&i.Import.Pasted,
+			&i.Import.Status,
+			&i.Import.Reason,
+			&i.Import.Attempts,
+			&i.Import.QueuedAt,
+			&i.Import.NextAt,
+			&i.Import.SourceText,
+			&i.Import.SourceExtra,
+			&i.Import.Title,
+			&i.Import.Author,
+			&i.Import.Cover,
+			&i.Import.Draft,
+			&i.Import.AiModel,
+			&i.Import.TokensIn,
+			&i.Import.TokensOut,
+			&i.Import.RecipeID,
+			&i.Import.CreatedAt,
+			&i.Import.RemovedAt,
+			&i.LiveRecipe,
 		); err != nil {
 			return nil, err
 		}
@@ -408,7 +613,7 @@ func (q *Queries) ListImports(ctx context.Context, limit int64) ([]ListImportsRo
 
 const listIngredients = `-- name: ListIngredients :many
 SELECT i.id, i.section_id, i.position, i.amount, i.amount_max, i.unit, i.name,
-       i.name_after_amount, i.remark, i.original_text
+       i.name_after_amount, i.remark, i.original_text, i.amount_source
 FROM ingredients i
 JOIN ingredient_sections s ON s.id = i.section_id
 WHERE s.recipe_id = ?
@@ -435,6 +640,7 @@ func (q *Queries) ListIngredients(ctx context.Context, recipeID int64) ([]Ingred
 			&i.NameAfterAmount,
 			&i.Remark,
 			&i.OriginalText,
+			&i.AmountSource,
 		); err != nil {
 			return nil, err
 		}
@@ -485,22 +691,28 @@ func (q *Queries) ListSections(ctx context.Context, recipeID int64) ([]Ingredien
 }
 
 const listSteps = `-- name: ListSteps :many
-SELECT text FROM steps WHERE recipe_id = ? ORDER BY position
+SELECT id, text, guessed FROM steps WHERE recipe_id = ? ORDER BY position
 `
 
-func (q *Queries) ListSteps(ctx context.Context, recipeID int64) ([]string, error) {
+type ListStepsRow struct {
+	ID      int64
+	Text    string
+	Guessed int64
+}
+
+func (q *Queries) ListSteps(ctx context.Context, recipeID int64) ([]ListStepsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSteps, recipeID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []string
+	var items []ListStepsRow
 	for rows.Next() {
-		var text string
-		if err := rows.Scan(&text); err != nil {
+		var i ListStepsRow
+		if err := rows.Scan(&i.ID, &i.Text, &i.Guessed); err != nil {
 			return nil, err
 		}
-		items = append(items, text)
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -547,6 +759,48 @@ func (q *Queries) ListTrash(ctx context.Context) ([]ListTrashRow, error) {
 	return items, nil
 }
 
+const markDuplicate = `-- name: MarkDuplicate :execrows
+UPDATE imports SET status = 'duplicate', recipe_id = ?, next_at = NULL WHERE id = ? AND status = 'working'
+`
+
+type MarkDuplicateParams struct {
+	RecipeID sql.NullInt64
+	ID       int64
+}
+
+// page_url stays empty, so that the first import keeps being the one found.
+func (q *Queries) MarkDuplicate(ctx context.Context, arg MarkDuplicateParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markDuplicate, arg.RecipeID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const nextImportAt = `-- name: NextImportAt :one
+SELECT CAST(COALESCE(MIN(next_at), 0) AS INTEGER) FROM imports
+WHERE status = 'queued' AND removed_at IS NULL AND next_at IS NOT NULL
+`
+
+func (q *Queries) NextImportAt(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, nextImportAt)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const purgeImports = `-- name: PurgeImports :execrows
+DELETE FROM imports WHERE removed_at < ?
+`
+
+func (q *Queries) PurgeImports(ctx context.Context, removedAt sql.NullInt64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, purgeImports, removedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const purgeTrash = `-- name: PurgeTrash :execrows
 DELETE FROM recipes WHERE deleted_at < ?
 `
@@ -559,12 +813,116 @@ func (q *Queries) PurgeTrash(ctx context.Context, deletedAt sql.NullInt64) (int6
 	return result.RowsAffected()
 }
 
+const recoverImports = `-- name: RecoverImports :execrows
+UPDATE imports
+SET status = CASE WHEN attempts >= 2 THEN 'failed' ELSE 'queued' END,
+    reason = CASE WHEN attempts >= 2 THEN 'interrupted' ELSE '' END,
+    attempts = attempts + 1
+WHERE status = 'working'
+`
+
+// For imports that were running when the app stopped without a goodbye.
+func (q *Queries) RecoverImports(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, recoverImports)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const removeImport = `-- name: RemoveImport :execrows
+UPDATE imports SET removed_at = ? WHERE id = ? AND removed_at IS NULL
+`
+
+type RemoveImportParams struct {
+	RemovedAt sql.NullInt64
+	ID        int64
+}
+
+func (q *Queries) RemoveImport(ctx context.Context, arg RemoveImportParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeImport, arg.RemovedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const requeueImport = `-- name: RequeueImport :execrows
+UPDATE imports
+SET status = 'queued', reason = ?, attempts = ?, next_at = ?
+WHERE id = ? AND status = 'working'
+`
+
+type RequeueImportParams struct {
+	Reason   string
+	Attempts int64
+	NextAt   sql.NullInt64
+	ID       int64
+}
+
+func (q *Queries) RequeueImport(ctx context.Context, arg RequeueImportParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, requeueImport,
+		arg.Reason,
+		arg.Attempts,
+		arg.NextAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const restoreImport = `-- name: RestoreImport :execrows
+UPDATE imports SET removed_at = NULL WHERE id = ? AND removed_at IS NOT NULL
+`
+
+func (q *Queries) RestoreImport(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, restoreImport, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const restoreRecipe = `-- name: RestoreRecipe :execrows
 UPDATE recipes SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL
 `
 
 func (q *Queries) RestoreRecipe(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.ExecContext(ctx, restoreRecipe, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const saveImportSource = `-- name: SaveImportSource :execrows
+UPDATE imports
+SET page_url = ?, source_text = ?, source_extra = ?, title = ?, author = ?, cover = ?, attempts = 0
+WHERE id = ? AND status = 'working'
+`
+
+type SaveImportSourceParams struct {
+	PageUrl     string
+	SourceText  string
+	SourceExtra string
+	Title       string
+	Author      string
+	Cover       string
+	ID          int64
+}
+
+func (q *Queries) SaveImportSource(ctx context.Context, arg SaveImportSourceParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, saveImportSource,
+		arg.PageUrl,
+		arg.SourceText,
+		arg.SourceExtra,
+		arg.Title,
+		arg.Author,
+		arg.Cover,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -599,6 +957,48 @@ type SetRatingParams struct {
 
 func (q *Queries) SetRating(ctx context.Context, arg SetRatingParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setRating, arg.Rating, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const startImport = `-- name: StartImport :execrows
+UPDATE imports
+SET status = 'queued', reason = '', attempts = 0, queued_at = ?1, next_at = NULL, removed_at = NULL, draft = '',
+    recipe_id = NULL, source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = ''
+WHERE id = ?2 AND status <> 'working'
+`
+
+type StartImportParams struct {
+	Now sql.NullInt64
+	ID  int64
+}
+
+// Puts an import in the queue and forgets what an earlier try left behind.
+func (q *Queries) StartImport(ctx context.Context, arg StartImportParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, startImport, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const startImportFromText = `-- name: StartImportFromText :execrows
+UPDATE imports
+SET status = 'queued', reason = '', attempts = 0, queued_at = ?1, next_at = NULL, removed_at = NULL, draft = '',
+    recipe_id = NULL, pasted = 1, source_text = ?2, source_extra = ''
+WHERE id = ?3 AND status <> 'working'
+`
+
+type StartImportFromTextParams struct {
+	Now        sql.NullInt64
+	SourceText string
+	ID         int64
+}
+
+func (q *Queries) StartImportFromText(ctx context.Context, arg StartImportFromTextParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, startImportFromText, arg.Now, arg.SourceText, arg.ID)
 	if err != nil {
 		return 0, err
 	}

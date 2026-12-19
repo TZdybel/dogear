@@ -30,7 +30,7 @@
       {{range .Sections}}
       {{with .Name}}<h3>{{.}}</h3>{{end}}
       <ul class="ingredients">
-        {{range .Items}}<li>{{with .Before}}{{.}} {{end}}{{with .Amount}}<b>{{.}}</b>{{end}}{{with .After}} {{.}}{{end}}{{with .Remark}} <span class="muted">({{.}})</span>{{end}}</li>
+        {{range .Items}}<li>{{if .Guessed}}<span class="guess">{{end}}{{with .Before}}{{.}} {{end}}{{if .Amount}}<b>{{if .Guessed}}~{{end}}{{.Amount}}</b>{{end}}{{with .After}} {{.}}{{end}}{{if .Guessed}}</span>{{end}}{{with .Remark}} <span class="muted">({{.}})</span>{{end}}{{if .Guessed}} <small class="muted">({{t "guessed"}})</small>{{end}}</li>
         {{end}}
       </ul>
       {{end}}
@@ -39,7 +39,7 @@
     {{if .Steps}}
     <section class="cook" aria-labelledby="steps">
       <h2 id="steps">{{t "steps"}}</h2>
-      <ol class="steps">{{range .Steps}}<li>{{.}}</li>{{end}}</ol>
+      <ol class="steps">{{range .Steps}}<li>{{if .Guessed}}<span><span class="guess">{{.Text}}</span> <small class="muted">({{t "guessed"}})</small></span>{{else}}{{.Text}}{{end}}</li>{{end}}</ol>
     </section>
     {{end}}
     {{template "rating" .Rating}}
@@ -47,6 +47,8 @@
       <h2 id="notes-heading">{{t "notes"}}</h2>
       {{template "notes" .Notes}}
     </section>
+    {{with .Calories}}<p class="muted">{{t "author_calories" "Text" .}}</p>{{end}}
+    {{with .Original}}<details class="original"><summary>{{t "original_text"}}</summary><p>{{.}}</p></details>{{end}}
     {{if .SourceURL}}
     <p class="source muted"><a href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{.SourceHost}}</a></p>
     {{end}}

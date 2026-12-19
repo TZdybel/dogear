@@ -20,21 +20,17 @@ import (
 const maxUpload = 25 << 20
 
 func (s *server) handleNew(w http.ResponseWriter, r *http.Request) {
-	recipe := &store.Recipe{}
-	// "Write recipe" on a saved link fills in the source.
-	if id, err := strconv.ParseInt(r.URL.Query().Get("link"), 10, 64); err == nil {
-		link, err := s.Store.ImportURL(r.Context(), id)
-		if err != nil {
-			s.fail(w, "loading link", err)
-			return
-		}
-		recipe.SourceURL = link
-	}
-	p := s.formPage(r, recipe)
-	for range 3 {
+	s.renderBlank(w, s.formPage(r, &store.Recipe{}))
+}
+
+// renderBlank shows a form with a few empty lines to start with.
+func (s *server) renderBlank(w http.ResponseWriter, p formPage) {
+	for len(p.Ingredients) < 3 {
 		p.Ingredients = append(p.Ingredients, rowView{Kind: "ingredient"})
 	}
-	p.StepRows = []rowView{{}}
+	if len(p.StepRows) == 0 {
+		p.StepRows = []rowView{{}}
+	}
 	s.render(w, http.StatusOK, "form", p)
 }
 
@@ -59,6 +55,7 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 		Prep:        numberText(recipe.PrepMinutes),
 		Cook:        numberText(recipe.CookMinutes),
 		SourceURL:   recipe.SourceURL,
+		Original:    recipe.Original,
 	}
 	if recipe.ID != 0 {
 		p.PageTitle = t.T("form_edit")
@@ -73,7 +70,8 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 			p.Ingredients = append(p.Ingredients, rowView{Kind: "section", Text: sec.Name})
 		}
 		for _, ing := range sec.Ingredients {
-			row := rowView{Kind: "ingredient", Text: s.lineText(recipe.Language, ing)}
+			row := rowView{Kind: "ingredient", Text: s.lineText(recipe.Language, ing), Guessed: ing.Source == store.Guessed && ing.ID != 0}
+			p.Guesses = p.Guesses || row.Guessed
 			if ing.ID != 0 {
 				row.ID = strconv.FormatInt(ing.ID, 10)
 			}
@@ -81,7 +79,12 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 		}
 	}
 	for _, step := range recipe.Steps {
-		p.StepRows = append(p.StepRows, rowView{Text: step})
+		row := rowView{Text: step.Text, Guessed: step.Guessed && step.ID != 0}
+		if step.ID != 0 {
+			row.ID = strconv.FormatInt(step.ID, 10)
+		}
+		p.Guesses = p.Guesses || row.Guessed
+		p.StepRows = append(p.StepRows, row)
 	}
 	return p
 }
@@ -148,15 +151,19 @@ func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 
 // formError shows the form again with everything that was typed.
 func (s *server) formError(w http.ResponseWriter, r *http.Request, recipe *store.Recipe, message string) {
-	p := s.formPage(r, recipe)
+	s.renderError(w, r, s.formPage(r, recipe), message)
+}
+
+func (s *server) renderError(w http.ResponseWriter, r *http.Request, p formPage, message string) {
 	p.Error = s.Translator.T(message)
+	p.Agreed, p.AgreedSteps = r.PostForm["agreed"], r.PostForm["agreed_step"]
 	// Show numbers as typed, also when they are the problem.
 	p.Servings, p.Prep, p.Cook = r.PostForm.Get("servings"), r.PostForm.Get("prep"), r.PostForm.Get("cook")
 	s.render(w, http.StatusUnprocessableEntity, "form", p)
 }
 
 // readRecipe reads the form. current is the stored recipe when editing:
-// ingredient lines that were not touched keep their stored parts. message
+// lines that were not touched keep their stored parts and marks. message
 // is the translation of what is wrong, or "".
 func (s *server) readRecipe(f url.Values, current *store.Recipe) (recipe *store.Recipe, message string) {
 	recipe = &store.Recipe{
@@ -169,15 +176,13 @@ func (s *server) readRecipe(f url.Values, current *store.Recipe) (recipe *store.
 			recipe.Categories = append(recipe.Categories, c)
 		}
 	}
-	for _, text := range f["step"] {
-		if text = cleanText(text, 3000); text != "" {
-			recipe.Steps = append(recipe.Steps, text)
-		}
+	preferred := ""
+	if current != nil { // what the form does not show
+		recipe.Author, recipe.Original, recipe.Calories = current.Author, current.Original, current.Calories
+		preferred = current.Language
 	}
-	if current != nil {
-		recipe.Author = current.Author // not in the form; imports will fill it in
-	}
-	recipe.Language = s.recipeLanguage(f["row_text"])
+	recipe.Steps = readSteps(f, current)
+	recipe.Language = s.recipeLanguage(f["row_text"], preferred)
 	recipe.Sections = s.readIngredients(f, recipe.Language, current)
 
 	var ok [3]bool
@@ -226,8 +231,18 @@ func (s *server) readIngredients(f url.Values, lang string, current *store.Recip
 				out = append(out, store.Section{})
 			}
 			ing, known := stored[ids[n]]
-			if !known || s.lineText(current.Language, ing) != line {
+			switch {
+			case !known:
 				ing = store.Ingredient{Parts: s.lines(lang).Parse(line)}
+			case s.lineText(current.Language, ing) != line:
+				old := ing
+				ing = store.Ingredient{ID: old.ID, Parts: s.lines(lang).Parse(line)}
+				// Another amount of the same thing: its basic name is known.
+				if ing.Name == "" && ing.NameAfterAmount == old.NameAfterAmount {
+					ing.Name = old.Name
+				}
+			case ing.Source == store.Guessed && slices.Contains(f["agreed"], ids[n]):
+				ing.Source = store.Confirmed
 			}
 			last := &out[len(out)-1]
 			last.Ingredients = append(last.Ingredients, ing)
@@ -236,10 +251,41 @@ func (s *server) readIngredients(f url.Values, lang string, current *store.Recip
 	return out
 }
 
+// readSteps reads the steps. One that was not touched keeps its mark until
+// someone confirms it.
+func readSteps(f url.Values, current *store.Recipe) []store.Step {
+	guessed := map[string]store.Step{}
+	if current != nil {
+		for _, st := range current.Steps {
+			if st.Guessed {
+				guessed[strconv.FormatInt(st.ID, 10)] = st
+			}
+		}
+	}
+	var out []store.Step
+	ids := f["step_id"]
+	for n, text := range f["step"] {
+		if text = cleanText(text, 3000); text == "" {
+			continue
+		}
+		step := store.Step{Text: text}
+		if n < len(ids) {
+			if old, ok := guessed[ids[n]]; ok && cleanText(old.Text, 3000) == text && !slices.Contains(f["agreed_step"], ids[n]) {
+				step = old
+			}
+		}
+		out = append(out, step)
+	}
+	return out
+}
+
 // recipeLanguage is the language that knows the most units in the lines. If
-// it makes no difference, it is the language of the interface.
-func (s *server) recipeLanguage(lines []string) string {
-	best := s.Translator.Lang()
+// it makes no difference, it is the preferred one, or that of the interface.
+func (s *server) recipeLanguage(lines []string, preferred string) string {
+	best := preferred
+	if s.ingredients[best] == nil {
+		best = s.Translator.Lang()
+	}
 	most := s.ingredients[best].Reads(lines)
 	for _, lang := range i18n.Supported {
 		if n := s.ingredients[lang].Reads(lines); n > most {

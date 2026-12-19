@@ -26,10 +26,15 @@ const maxBody = 64 << 10
 
 // Store is what the server needs from the database.
 type Store interface {
-	AddImport(ctx context.Context, sourceURL string, now time.Time) (id int64, existed bool, err error)
+	AddImport(ctx context.Context, n store.NewImport, now time.Time) (id int64, existed bool, err error)
 	ListImports(ctx context.Context, limit int) ([]store.Import, error)
 	CountOpenImports(ctx context.Context) (int, error)
-	ImportURL(ctx context.Context, id int64) (string, error)
+	GetImport(ctx context.Context, id int64) (*store.Import, error)
+	StartImport(ctx context.Context, id int64, now time.Time) error
+	StartImportFromText(ctx context.Context, id int64, text string, now time.Time) error
+	RemoveImport(ctx context.Context, id int64, now time.Time) error
+	RestoreImport(ctx context.Context, id int64) error
+	SaveDraft(ctx context.Context, importID int64, r *store.Recipe, now time.Time) (int64, error)
 
 	ListCards(ctx context.Context) ([]store.Card, error)
 	GetRecipe(ctx context.Context, id int64) (*store.Recipe, error)
@@ -59,7 +64,11 @@ type Options struct {
 	Location   *time.Location
 	Logger     *slog.Logger
 	Version    string
-	Now        func() time.Time // for tests; defaults to time.Now
+	// Wake tells the import worker that there is something to do. It is nil
+	// if imports are off because there is no key for the AI. Links are then
+	// only saved.
+	Wake func()
+	Now  func() time.Time // for tests; defaults to time.Now
 }
 
 type server struct {
@@ -99,7 +108,15 @@ func New(opts Options) (http.Handler, error) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleHome)
+	mux.HandleFunc("GET /add", s.handleAdd)
 	mux.HandleFunc("GET /review", s.handleReview)
+	mux.HandleFunc("GET /review/{id}", s.handleDraft)
+	mux.HandleFunc("POST /review/{id}", s.handleSaveDraft)
+	mux.HandleFunc("POST /review/{id}/import", s.handleStart)
+	mux.HandleFunc("GET /review/{id}/text", s.handleText)
+	mux.HandleFunc("POST /review/{id}/text", s.handleSaveText)
+	mux.HandleFunc("POST /review/{id}/remove", s.handleRemove)
+	mux.HandleFunc("POST /review/{id}/restore", s.handleRestoreImport)
 	mux.HandleFunc("POST /links", s.handlePaste)
 	mux.HandleFunc("GET /recipes/new", s.handleNew)
 	mux.HandleFunc("POST /recipes", s.handleCreate)

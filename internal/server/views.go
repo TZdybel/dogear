@@ -1,6 +1,11 @@
 package server
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/store"
+)
 
 // The types in this file are what the templates in web/templates show.
 
@@ -19,9 +24,9 @@ type page struct {
 }
 
 type flash struct {
-	Kind   string // "ok" or "warn"
-	Text   string
-	UndoID int64 // recipe that "undo" takes out of the trash
+	Kind string // "ok" or "warn"
+	Text string
+	Undo string // address that takes it back, or ""
 }
 
 // option is one choice of a filter, a category or a setting.
@@ -81,7 +86,9 @@ type recipePage struct {
 	Rating      ratingView
 	Facts       []factView
 	Sections    []sectionView
-	Steps       []string
+	Steps       []store.Step
+	Calories    string // as the author wrote it
+	Original    string // the text the recipe was read from
 	Notes       notesView
 	SourceURL   string
 	SourceHost  string
@@ -96,7 +103,10 @@ type sectionView struct {
 
 // ingredientView is an ingredient line with its amount set apart:
 // "2 łyżki" + "masła", or "sól" + "do smaku".
-type ingredientView struct{ Before, Amount, After, Remark string }
+type ingredientView struct {
+	ingredient.Line
+	Guessed bool // an estimate that nobody has checked
+}
 
 type ratingView struct {
 	ID      int64
@@ -142,28 +152,62 @@ type formPage struct {
 	Prep        string
 	Cook        string
 	SourceURL   string
+	Original    string   // the text the recipe was read from
+	Note        string   // what to look at in a draft
+	Guesses     bool     // some lines are marked
+	Agreed      []string // marked lines that were confirmed before an error
+	AgreedSteps []string
 	Blank       rowView
 }
 
 // rowView is one editable line: an ingredient, a section name or a step.
 type rowView struct {
-	Kind string // "ingredient" or "section"; unused for steps
-	ID   string
-	Text string
+	Kind    string // "ingredient" or "section"; unused for steps
+	ID      string
+	Text    string
+	Guessed bool // marked, with a button to confirm it
 }
 
 type reviewPage struct {
 	page
-	Highlight int64
-	Links     []linkView
+	ImportsOff bool // there is no key for the AI
+	Highlight  int64
+	Links      []linkView
+	Saved      []linkView // those with a recipe
 }
 
+// linkView is one import on the "To review" page.
 type linkView struct {
 	ID             int64
-	SourceURL      string
+	Title          string // "" while it is not known
+	SourceURL      string // "" for pasted text
+	Place          string // "tiktok.com", or what it is instead
+	Cover          string
+	State          string // the status, for the look
+	Text           string // what is going on
+	Hint           string // more about it, such as what is missing
 	CreatedAtISO   string
 	CreatedAtLocal string
-	RecipeID       int64 // the recipe written from this link, or 0
+	RecipeID       int64
+	// What can be done. The first one that is set is the main button.
+	CanReview, CanStart, CanRetry, CanPaste, CanIdea, CanWrite bool
+}
+
+type addPage struct {
+	page
+	ImportsOff bool
+	Text       string
+	Error      string
+}
+
+type textPage struct {
+	page
+	ID        int64
+	Title     string
+	SourceURL string
+	Text      string
+	Hint      string
+	Error     string
 }
 
 type trashPage struct {

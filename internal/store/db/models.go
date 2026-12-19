@@ -9,10 +9,27 @@ import (
 )
 
 type Import struct {
-	ID        int64
-	SourceUrl string
-	Status    string
-	CreatedAt int64
+	ID          int64
+	SourceUrl   sql.NullString
+	PageUrl     string
+	Pasted      int64
+	Status      string
+	Reason      string
+	Attempts    int64
+	QueuedAt    sql.NullInt64
+	NextAt      sql.NullInt64
+	SourceText  string
+	SourceExtra string
+	Title       string
+	Author      string
+	Cover       string
+	Draft       string
+	AiModel     string
+	TokensIn    int64
+	TokensOut   int64
+	RecipeID    sql.NullInt64
+	CreatedAt   int64
+	RemovedAt   sql.NullInt64
 }
 
 type Ingredient struct {
@@ -26,6 +43,7 @@ type Ingredient struct {
 	NameAfterAmount string
 	Remark          string
 	OriginalText    string
+	AmountSource    string
 }
 
 type IngredientSection struct {
@@ -36,21 +54,23 @@ type IngredientSection struct {
 }
 
 type Recipe struct {
-	ID          int64
-	Title       string
-	TitleSearch string
-	Language    string
-	Servings    sql.NullInt64
-	PrepMinutes sql.NullInt64
-	CookMinutes sql.NullInt64
-	Rating      sql.NullInt64
-	Notes       string
-	Cover       string
-	Author      string
-	SourceUrl   string
-	CreatedAt   int64
-	UpdatedAt   int64
-	DeletedAt   sql.NullInt64
+	ID             int64
+	Title          string
+	TitleSearch    string
+	Language       string
+	Servings       sql.NullInt64
+	PrepMinutes    sql.NullInt64
+	CookMinutes    sql.NullInt64
+	Rating         sql.NullInt64
+	Notes          string
+	Cover          string
+	Author         string
+	SourceUrl      string
+	CreatedAt      int64
+	UpdatedAt      int64
+	DeletedAt      sql.NullInt64
+	OriginalText   string
+	AuthorCalories string
 }
 
 type RecipeCategory struct {
@@ -63,4 +83,5 @@ type Step struct {
 	RecipeID int64
 	Position int64
 	Text     string
+	Guessed  int64
 }

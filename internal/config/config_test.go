@@ -147,3 +147,29 @@ func TestTokenNeverPrinted(t *testing.T) {
 		}
 	}
 }
+
+func TestGeminiSettings(t *testing.T) {
+	files := map[string]string{"/key": " from-file\n", "/options": `{"domain":"a.example.com","builtin_https":false,"gemini_api_key":"from-options","gemini_model":""}`}
+	read := func(name string) ([]byte, error) { return []byte(files[name]), nil }
+	load := func(env map[string]string) (Config, error) {
+		env["DOGEAR_DOMAIN"], env["DOGEAR_TLS"] = "a.example.com", "false"
+		return Load(func(k string) string { return env[k] }, read)
+	}
+	for want, env := range map[string]map[string]string{
+		"":             {},
+		"from-env":     {"DOGEAR_GEMINI_API_KEY": "from-env", "DOGEAR_GEMINI_API_KEY_FILE": "/key"},
+		"from-file":    {"DOGEAR_GEMINI_API_KEY_FILE": "/key", "DOGEAR_OPTIONS_FILE": "/options"},
+		"from-options": {"DOGEAR_OPTIONS_FILE": "/options"},
+	} {
+		c, err := load(env)
+		if err != nil || c.GeminiKey.Reveal() != want {
+			t.Errorf("key %q, want %q (%v)", c.GeminiKey.Reveal(), want, err)
+		}
+		if shown := fmt.Sprintf("%v %+v %#v %v", c, c, c, c.LogAttrs()); want != "" && strings.Contains(shown, want) {
+			t.Errorf("the key is visible: %s", shown)
+		}
+	}
+	if _, err := load(map[string]string{"DOGEAR_GEMINI_MODEL": "../other?x"}); err == nil {
+		t.Error("a model name that changes the address was accepted")
+	}
+}

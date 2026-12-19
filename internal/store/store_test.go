@@ -16,15 +16,15 @@ func TestAddAndList(t *testing.T) {
 	}
 	t0 := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 
-	id1, existed, err := st.AddImport(ctx, "https://example.com/1", t0)
+	id1, existed, err := st.AddImport(ctx, NewImport{SourceURL: "https://example.com/1"}, t0)
 	if err != nil || existed {
 		t.Fatalf("first add: id=%d existed=%v err=%v", id1, existed, err)
 	}
-	id2, _, err := st.AddImport(ctx, "https://example.com/2", t0.Add(time.Minute))
+	id2, _, err := st.AddImport(ctx, NewImport{SourceURL: "https://example.com/2"}, t0.Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, existed, err := st.AddImport(ctx, "https://example.com/1", t0.Add(time.Hour))
+	again, existed, err := st.AddImport(ctx, NewImport{SourceURL: "https://example.com/1"}, t0.Add(time.Hour))
 	if err != nil || !existed || again != id1 {
 		t.Fatalf("duplicate: id=%d existed=%v err=%v, want id %d existed", again, existed, err, id1)
 	}
@@ -36,7 +36,7 @@ func TestAddAndList(t *testing.T) {
 	if len(list) != 2 || list[0].ID != id2 || list[1].ID != id1 {
 		t.Fatalf("want newest first [%d %d], got %+v", id2, id1, list)
 	}
-	if !list[1].CreatedAt.Equal(t0) || list[1].Status != "received" {
+	if !list[1].CreatedAt.Equal(t0) || list[1].Status != Queued || !list[1].QueuedAt.Equal(t0) {
 		t.Errorf("row not stored as given: %+v", list[1])
 	}
 

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -51,6 +52,11 @@ type Config struct {
 	CloudflareToken Secret
 	// ACMEEmail is an optional contact address for the ACME account.
 	ACMEEmail string
+	// GeminiKey is the key for the AI that reads recipes. Without it, links
+	// are only saved.
+	GeminiKey Secret
+	// GeminiModel is the AI model, or "" for the one Dogear was tested with.
+	GeminiModel string
 	// Language is the interface language code, such as "en" or "pl".
 	Language string
 	// Location is the time zone used to show times.
@@ -67,6 +73,8 @@ type options struct {
 	BuiltinHTTPS       *bool   `json:"builtin_https"`
 	CloudflareAPIToken *string `json:"cloudflare_api_token"`
 	ACMEEmail          *string `json:"acme_email"`
+	GeminiAPIKey       *string `json:"gemini_api_key"`
+	GeminiModel        *string `json:"gemini_model"`
 	Language           *string `json:"language"`
 	Timezone           *string `json:"timezone"`
 }
@@ -97,11 +105,12 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 	}
 
 	cfg := Config{
-		Domain:    strings.ToLower(strings.TrimSpace(pick("DOGEAR_DOMAIN", opts.Domain, ""))),
-		ACMEEmail: strings.TrimSpace(pick("DOGEAR_ACME_EMAIL", opts.ACMEEmail, "")),
-		Language:  strings.ToLower(strings.TrimSpace(pick("DOGEAR_LANGUAGE", opts.Language, "en"))),
-		Listen:    pick("DOGEAR_LISTEN", nil, ":8443"),
-		DataDir:   pick("DOGEAR_DATA_DIR", nil, "/data"),
+		GeminiModel: strings.TrimSpace(pick("DOGEAR_GEMINI_MODEL", opts.GeminiModel, "")),
+		Domain:      strings.ToLower(strings.TrimSpace(pick("DOGEAR_DOMAIN", opts.Domain, ""))),
+		ACMEEmail:   strings.TrimSpace(pick("DOGEAR_ACME_EMAIL", opts.ACMEEmail, "")),
+		Language:    strings.ToLower(strings.TrimSpace(pick("DOGEAR_LANGUAGE", opts.Language, "en"))),
+		Listen:      pick("DOGEAR_LISTEN", nil, ":8443"),
+		DataDir:     pick("DOGEAR_DATA_DIR", nil, "/data"),
 	}
 
 	cfg.TLS = true
@@ -116,11 +125,13 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		cfg.TLS = b
 	}
 
-	token, err := loadToken(getenv, readFile, opts.CloudflareAPIToken)
-	if err != nil {
+	var err error
+	if cfg.CloudflareToken, err = loadSecret(getenv, readFile, "DOGEAR_CLOUDFLARE_API_TOKEN", opts.CloudflareAPIToken); err != nil {
 		return Config{}, err
 	}
-	cfg.CloudflareToken = token
+	if cfg.GeminiKey, err = loadSecret(getenv, readFile, "DOGEAR_GEMINI_API_KEY", opts.GeminiAPIKey); err != nil {
+		return Config{}, err
+	}
 
 	tz := pick("DOGEAR_TIMEZONE", opts.Timezone, getenv("TZ"))
 	if tz == "" {
@@ -143,14 +154,16 @@ func lookup(getenv func(string) string, key string) (string, bool) {
 	return v, v != ""
 }
 
-func loadToken(getenv func(string) string, readFile func(string) ([]byte, error), opt *string) (Secret, error) {
-	if v := getenv("DOGEAR_CLOUDFLARE_API_TOKEN"); v != "" {
+// loadSecret reads a secret from the variable env, from the file that
+// env+"_FILE" names, or from the options file.
+func loadSecret(getenv func(string) string, readFile func(string) ([]byte, error), env string, opt *string) (Secret, error) {
+	if v := getenv(env); v != "" {
 		return Secret(strings.TrimSpace(v)), nil
 	}
-	if path := getenv("DOGEAR_CLOUDFLARE_API_TOKEN_FILE"); path != "" {
+	if path := getenv(env + "_FILE"); path != "" {
 		data, err := readFile(path)
 		if err != nil {
-			return "", fmt.Errorf("reading DOGEAR_CLOUDFLARE_API_TOKEN_FILE: %w", err)
+			return "", fmt.Errorf("reading %s_FILE: %w", env, err)
 		}
 		return Secret(strings.TrimSpace(string(data))), nil
 	}
@@ -159,6 +172,10 @@ func loadToken(getenv func(string) string, readFile func(string) ([]byte, error)
 	}
 	return "", nil
 }
+
+// modelName allows what names of models are made of, because the name
+// becomes part of an address.
+var modelName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
 func (c Config) validate() error {
 	if c.Domain == "" {
@@ -169,6 +186,9 @@ func (c Config) validate() error {
 	}
 	if c.TLS && c.CloudflareToken == "" {
 		return errors.New("built-in HTTPS needs a Cloudflare API token: set DOGEAR_CLOUDFLARE_API_TOKEN or the cloudflare_api_token option, or turn built-in HTTPS off")
+	}
+	if c.GeminiModel != "" && !modelName.MatchString(c.GeminiModel) {
+		return fmt.Errorf("gemini_model %q must be a model name such as gemini-3.5-flash-lite", c.GeminiModel)
 	}
 	if c.Listen == "" {
 		return errors.New("DOGEAR_LISTEN must not be empty")
@@ -202,12 +222,13 @@ func validHostname(h string) bool {
 }
 
 // LogAttrs describes the configuration for the start-up log line.
-// It never includes the token, only whether one is set.
+// It never includes a secret, only whether it is set.
 func (c Config) LogAttrs() []any {
 	return []any{
 		"domain", c.Domain,
 		"builtin_https", c.TLS,
 		"cloudflare_token_set", c.CloudflareToken != "",
+		"gemini_key_set", c.GeminiKey != "",
 		"language", c.Language,
 		"timezone", c.Location.String(),
 		"listen", c.Listen,

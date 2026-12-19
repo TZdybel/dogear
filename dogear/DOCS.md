@@ -1,8 +1,8 @@
 # Dogear
 
-Your household's cookbook. Write recipes on a phone or computer, rate them,
-find them again, and save links from TikTok, Instagram or Chrome by sharing
-them.
+Your household's cookbook. Share a link from TikTok, Instagram or Chrome and get
+a recipe draft in Polish, or write recipes by hand. Rate them and find them
+again.
 
 **Home network only.** Dogear has no login. Never expose it to the internet.
 
@@ -23,6 +23,13 @@ Ingress, and it does not depend on Home Assistant.
    Dogear uses it only to write a short-lived TXT record that proves to Let's
    Encrypt that you own the domain. Nothing needs to reach this machine from
    the internet.
+3. **Gemini API key** (for importing recipes). In
+   [Google AI Studio](https://aistudio.google.com/) create a key in its own
+   Google project **without billing**. Then nothing can be charged: when the
+   free limit is reached, imports wait. Without a key, Dogear only saves links.
+
+   Dogear sends the text of posts, pages and pasted recipes to Google. On the
+   free tier Google may use it to improve its products.
 
 ## Configuration
 
@@ -31,6 +38,8 @@ Ingress, and it does not depend on Home Assistant.
 | `domain` | Dogear's address, such as `dogear.example.com`. Required. |
 | `builtin_https` | Get a trusted certificate automatically. Turn off only if your own reverse proxy handles HTTPS. |
 | `cloudflare_api_token` | The token from above. Required with built-in HTTPS. Never logged. |
+| `gemini_api_key` | The key from above. Never logged or shown. |
+| `gemini_model` | Optional. Another Gemini model than the one Dogear was tested with. |
 | `acme_email` | Optional contact address for Let's Encrypt. |
 | `language` | Interface language: `en` or `pl`. |
 | `timezone` | Optional. Defaults to Home Assistant's time zone. |
@@ -53,16 +62,34 @@ network, allow it. Dogear then appears in the share menu of other apps.
 
 ## Using Dogear
 
-- **+** writes a new recipe. Only the name is required. Type one ingredient
-  per line, such as "2 tbsp butter", or paste a whole list.
+- **Share** a link to Dogear, or paste a link or the whole text of a recipe
+  under **+**. You can close Dogear, the import goes on.
+- **To review** shows how it went. Check a finished draft against the original
+  text and save it. Only then is it in the cookbook.
+- A dashed line and the word "guessed" mark amounts that are not in the source.
+  Change or confirm them. The mark stays until someone does.
+- Dogear can't watch videos yet. If a post's description is not a whole recipe,
+  open *Paste text*, add what is missing and make a draft from that.
+- Links saved with an older version wait for a tap on *Import*.
+- *Write by hand* under **+** opens an empty recipe. Only the name is required.
+  Type one ingredient per line, such as "2 tbsp butter", or paste a whole list.
 - The folded corner shows the rating. Tap it on a recipe page to rate.
-- **To review** holds shared links. *Write recipe* opens an empty recipe with
-  the link as its source.
 - Deleted recipes stay in the trash for 30 days.
 - Drag and zoom a picture on its plate in the form. The cookbook shows exactly
   that part.
 - Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
   camera to JPEG. Dogear stores a smaller copy without the photo's location.
+
+## When an import fails
+
+The link is always kept, and *Paste text* and *Write by hand* are ways out.
+
+| Message | What to do |
+|---|---|
+| The platform does not let Dogear in | Dogear tries again after 1 and 10 minutes. If it keeps failing, an update may help: TikTok and Instagram change often. |
+| The platform shows this post only after logging in | Copy the description in the TikTok or Instagram app and paste it. |
+| The AI is busy, or the limit is used up | Nothing. Dogear goes on by itself at the time shown. |
+| Google does not accept the Gemini API key | Check `gemini_api_key`. A new key can take a minute to work. |
 
 ## Data and backups
 

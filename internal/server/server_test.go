@@ -32,6 +32,12 @@ func newTestServer(t *testing.T) http.Handler {
 
 func newTestServerWith(t *testing.T, st *store.Store) http.Handler {
 	t.Helper()
+	return newTestServerWake(t, st, nil)
+}
+
+// newTestServerWake has imports switched on.
+func newTestServerWake(t *testing.T, st *store.Store, wake func()) http.Handler {
+	t.Helper()
 	tr, err := i18n.New("en")
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +60,7 @@ func newTestServerWith(t *testing.T, st *store.Store) http.Handler {
 		Location:   warsaw,
 		Logger:     slog.New(slog.DiscardHandler),
 		Version:    "test",
+		Wake:       wake,
 		Now:        func() time.Time { return time.Date(2026, 12, 18, 11, 30, 0, 0, time.UTC) },
 	})
 	if err != nil {
@@ -92,10 +99,10 @@ func TestShareSavesLinkAndRedirects(t *testing.T) {
 	rec = do(h, "GET", "/review?added=1", nil, nil)
 	body := rec.Body.String()
 	for _, want := range []string{
-		`<li class="new">`,
+		`<li class="link link-received new" id="import-1">`,
 		`href="https://vm.tiktok.com/ZNdAbC123/"`,
-		"Saved. The link is at the top of the list.",
-		"Added 2026-12-18 12:30", // shown in the configured time zone
+		"Saved. You can close Dogear, the import goes on.",
+		"2026-12-18 12:30", // shown in the configured time zone
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
@@ -131,8 +138,12 @@ func TestPasteAndNoLink(t *testing.T) {
 		t.Fatalf("paste: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	rec = do(h, "POST", "/links", url.Values{"link": {"no link here"}}, nil)
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "no link here</textarea>") {
+		t.Errorf("no link: %d", rec.Code)
+	}
+	rec = do(h, "POST", "/share", url.Values{"text": {"no link here"}}, nil)
 	if rec.Header().Get("Location") != "/review?error=no-link" {
-		t.Errorf("no link: %q", rec.Header().Get("Location"))
+		t.Errorf("no link shared: %q", rec.Header().Get("Location"))
 	}
 	rec = do(h, "GET", "/review", nil, map[string]string{"HX-Request": "true"})
 	if !strings.Contains(rec.Body.String(), "carbonara") || strings.Contains(rec.Body.String(), "<html") {

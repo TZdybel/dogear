@@ -1,33 +1,108 @@
 -- name: CreateImport :one
-INSERT INTO imports (source_url, created_at)
-VALUES (?, ?)
+INSERT INTO imports (source_url, page_url, pasted, source_text, status, queued_at, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_url) DO NOTHING
 RETURNING id;
 
 -- name: GetImport :one
-SELECT id, source_url, status, created_at
-FROM imports
-WHERE id = ?;
+SELECT * FROM imports WHERE id = ?;
 
--- name: GetImportByURL :one
-SELECT id, source_url, status, created_at
-FROM imports
-WHERE source_url = ?;
+-- name: FindImportByURL :one
+-- The same post may have been shared under another address before.
+SELECT * FROM imports
+WHERE source_url = sqlc.arg(source_url) OR source_url = sqlc.arg(page_url) OR page_url = sqlc.arg(page_url)
+ORDER BY id LIMIT 1;
+
+-- name: FindRecipeByURL :one
+SELECT id FROM recipes
+WHERE source_url IN (sqlc.arg(source_url), sqlc.arg(page_url)) AND source_url <> '' AND deleted_at IS NULL
+ORDER BY id DESC LIMIT 1;
 
 -- name: ListImports :many
--- With the newest recipe written from each link, or 0.
-SELECT i.id, i.source_url, i.status, i.created_at,
-       CAST(COALESCE((SELECT MAX(r.id) FROM recipes r
-                      WHERE r.source_url = i.source_url AND r.deleted_at IS NULL), 0) AS INTEGER) AS recipe_id
+-- With the recipe made from each, or 0 if there is none outside the trash.
+SELECT sqlc.embed(i), CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
 FROM imports i
+LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted_at IS NULL
+WHERE i.removed_at IS NULL
 ORDER BY i.id DESC
 LIMIT ?;
 
 -- name: CountOpenImports :one
 SELECT COUNT(*)
 FROM imports i
-WHERE NOT EXISTS (SELECT 1 FROM recipes r
-                  WHERE r.source_url = i.source_url AND r.deleted_at IS NULL);
+WHERE i.removed_at IS NULL AND i.status <> 'duplicate'
+  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = i.recipe_id AND r.deleted_at IS NULL);
+
+-- name: StartImport :execrows
+-- Puts an import in the queue and forgets what an earlier try left behind.
+UPDATE imports
+SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, draft = '',
+    recipe_id = NULL, source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = ''
+WHERE id = sqlc.arg(id) AND status <> 'working';
+
+-- name: StartImportFromText :execrows
+UPDATE imports
+SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, draft = '',
+    recipe_id = NULL, pasted = 1, source_text = sqlc.arg(source_text), source_extra = ''
+WHERE id = sqlc.arg(id) AND status <> 'working';
+
+-- name: ClaimImport :one
+UPDATE imports
+SET status = 'working'
+WHERE id = (SELECT q.id FROM imports q
+            WHERE q.status = 'queued' AND q.removed_at IS NULL AND (q.next_at IS NULL OR q.next_at <= sqlc.arg(now))
+            ORDER BY q.next_at IS NOT NULL, q.next_at, q.id LIMIT 1)
+RETURNING *;
+
+-- name: NextImportAt :one
+SELECT CAST(COALESCE(MIN(next_at), 0) AS INTEGER) FROM imports
+WHERE status = 'queued' AND removed_at IS NULL AND next_at IS NOT NULL;
+
+-- name: RequeueImport :execrows
+UPDATE imports
+SET status = 'queued', reason = ?, attempts = ?, next_at = ?
+WHERE id = ? AND status = 'working';
+
+-- name: RecoverImports :execrows
+-- For imports that were running when the app stopped without a goodbye.
+UPDATE imports
+SET status = CASE WHEN attempts >= 2 THEN 'failed' ELSE 'queued' END,
+    reason = CASE WHEN attempts >= 2 THEN 'interrupted' ELSE '' END,
+    attempts = attempts + 1
+WHERE status = 'working';
+
+-- name: SaveImportSource :execrows
+UPDATE imports
+SET page_url = ?, source_text = ?, source_extra = ?, title = ?, author = ?, cover = ?, attempts = 0
+WHERE id = ? AND status = 'working';
+
+-- name: FinishImport :execrows
+UPDATE imports
+SET status = ?, reason = ?, draft = ?, ai_model = ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, next_at = NULL
+WHERE id = ? AND status = 'working';
+
+-- name: MarkDuplicate :execrows
+-- page_url stays empty, so that the first import keeps being the one found.
+UPDATE imports SET status = 'duplicate', recipe_id = ?, next_at = NULL WHERE id = ? AND status = 'working';
+
+-- name: CloseImport :execrows
+UPDATE imports SET status = 'saved', reason = '', recipe_id = ?, draft = '', cover = '', source_extra = '', next_at = NULL
+WHERE id = ? AND removed_at IS NULL AND status <> 'saved';
+
+-- name: CloseImportsByURL :exec
+-- A recipe written by hand from a link closes that link's import.
+UPDATE imports SET status = 'saved', reason = '', recipe_id = sqlc.arg(recipe_id), draft = '', cover = '', source_extra = '', next_at = NULL
+WHERE (imports.source_url = sqlc.arg(url) OR imports.page_url = sqlc.arg(url))
+  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL);
+
+-- name: RemoveImport :execrows
+UPDATE imports SET removed_at = ? WHERE id = ? AND removed_at IS NULL;
+
+-- name: RestoreImport :execrows
+UPDATE imports SET removed_at = NULL WHERE id = ? AND removed_at IS NOT NULL;
+
+-- name: PurgeImports :execrows
+DELETE FROM imports WHERE removed_at < ?;
 
 -- name: ListCards :many
 SELECT r.id, r.title, r.title_search, r.rating, r.cover,
@@ -39,7 +114,7 @@ ORDER BY r.created_at DESC, r.id DESC;
 
 -- name: GetRecipe :one
 SELECT id, title, title_search, language, servings, prep_minutes, cook_minutes, rating,
-       notes, cover, author, source_url, created_at, updated_at, deleted_at
+       notes, cover, author, source_url, created_at, updated_at, deleted_at, original_text, author_calories
 FROM recipes
 WHERE id = ?;
 
@@ -54,19 +129,19 @@ ORDER BY position;
 
 -- name: ListIngredients :many
 SELECT i.id, i.section_id, i.position, i.amount, i.amount_max, i.unit, i.name,
-       i.name_after_amount, i.remark, i.original_text
+       i.name_after_amount, i.remark, i.original_text, i.amount_source
 FROM ingredients i
 JOIN ingredient_sections s ON s.id = i.section_id
 WHERE s.recipe_id = ?
 ORDER BY s.position, i.position;
 
 -- name: ListSteps :many
-SELECT text FROM steps WHERE recipe_id = ? ORDER BY position;
+SELECT id, text, guessed FROM steps WHERE recipe_id = ? ORDER BY position;
 
 -- name: CreateRecipe :one
 INSERT INTO recipes (title, title_search, language, servings, prep_minutes, cook_minutes,
-                     cover, author, source_url, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     cover, author, source_url, original_text, author_calories, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: UpdateRecipe :execrows
@@ -86,11 +161,11 @@ INSERT INTO ingredient_sections (recipe_id, position, name) VALUES (?, ?, ?) RET
 
 -- name: AddIngredient :exec
 INSERT INTO ingredients (section_id, position, amount, amount_max, unit, name,
-                         name_after_amount, remark, original_text)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                         name_after_amount, remark, original_text, amount_source)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: AddStep :exec
-INSERT INTO steps (recipe_id, position, text) VALUES (?, ?, ?);
+INSERT INTO steps (recipe_id, position, text, guessed) VALUES (?, ?, ?, ?);
 
 -- name: DeleteCategories :exec
 DELETE FROM recipe_categories WHERE recipe_id = ?;
@@ -124,5 +199,8 @@ ORDER BY deleted_at DESC, id DESC;
 DELETE FROM recipes WHERE deleted_at < ?;
 
 -- name: ListCovers :many
--- Includes recipes in the trash: they can still be restored.
-SELECT cover FROM recipes WHERE cover <> '';
+-- Includes recipes in the trash and removed imports: they can still be
+-- restored. Covers of drafts are kept as long as the draft is.
+SELECT cover FROM recipes WHERE cover <> ''
+UNION
+SELECT cover FROM imports WHERE cover <> '';

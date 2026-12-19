@@ -34,3 +34,18 @@ func TestExtractURL(t *testing.T) {
 		})
 	}
 }
+
+func TestClean(t *testing.T) {
+	for link, want := range map[string]string{
+		"":                              "",
+		"https://e.com/a?id=5&utm_x=1":  "https://e.com/a?id=5",
+		"https://e.com/a?b=2&a=1#steps": "https://e.com/a?b=2&a=1",
+		"https://www.tiktok.com/@a/video/1?_r=1&_t=x": "https://www.tiktok.com/@a/video/1",
+		"https://www.instagram.com/p/X/?igsh=abc":     "https://www.instagram.com/p/X/",
+		"https://tiktok.com.evil.example/a?x=1":       "https://tiktok.com.evil.example/a?x=1",
+	} {
+		if got := Clean(link); got != want {
+			t.Errorf("Clean(%q) = %q, want %q", link, got, want)
+		}
+	}
+}

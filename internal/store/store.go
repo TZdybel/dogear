@@ -7,11 +7,9 @@ import (
 	"context"
 	"database/sql"
 	"embed"
-	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
-	"time"
 
 	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite" // pure Go SQLite driver, registers "sqlite"
@@ -22,16 +20,7 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Import is one link shared with Dogear.
-type Import struct {
-	ID        int64
-	SourceURL string
-	Status    string
-	CreatedAt time.Time
-	RecipeID  int64 // newest recipe written from this link, or 0
-}
-
-// TrashDays is how long a deleted recipe can be restored.
+// TrashDays is how long a deleted recipe or a removed link can be restored.
 const TrashDays = 30
 
 // Store is the app's database.
@@ -78,64 +67,3 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 // Close closes the database.
 func (s *Store) Close() error { return s.sqlDB.Close() }
-
-// AddImport saves a link. If the same link is already saved, it returns
-// the existing row's id and existed = true.
-func (s *Store) AddImport(ctx context.Context, sourceURL string, now time.Time) (id int64, existed bool, err error) {
-	id, err = s.queries.CreateImport(ctx, db.CreateImportParams{
-		SourceUrl: sourceURL,
-		CreatedAt: now.UTC().UnixMilli(),
-	})
-	if err == nil {
-		return id, false, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return 0, false, fmt.Errorf("saving link: %w", err)
-	}
-	// ON CONFLICT DO NOTHING returned no row: the link exists.
-	row, err := s.queries.GetImportByURL(ctx, sourceURL)
-	if err != nil {
-		return 0, false, fmt.Errorf("finding existing link: %w", err)
-	}
-	return row.ID, true, nil
-}
-
-// ListImports returns up to limit links, newest first.
-func (s *Store) ListImports(ctx context.Context, limit int) ([]Import, error) {
-	rows, err := s.queries.ListImports(ctx, int64(limit))
-	if err != nil {
-		return nil, fmt.Errorf("listing links: %w", err)
-	}
-	out := make([]Import, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, Import{
-			ID:        r.ID,
-			SourceURL: r.SourceUrl,
-			Status:    r.Status,
-			CreatedAt: time.UnixMilli(r.CreatedAt).UTC(),
-			RecipeID:  r.RecipeID,
-		})
-	}
-	return out, nil
-}
-
-// ImportURL returns the link saved under id, or "" if there is none.
-func (s *Store) ImportURL(ctx context.Context, id int64) (string, error) {
-	row, err := s.queries.GetImport(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("reading link %d: %w", id, err)
-	}
-	return row.SourceUrl, nil
-}
-
-// CountOpenImports returns how many links have no recipe yet.
-func (s *Store) CountOpenImports(ctx context.Context) (int, error) {
-	n, err := s.queries.CountOpenImports(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("counting links: %w", err)
-	}
-	return int(n), nil
-}

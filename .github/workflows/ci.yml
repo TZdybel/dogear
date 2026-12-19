@@ -95,6 +95,11 @@ jobs:
           load: true
           tags: dogear:ci
           build-args: VERSION=ci
+      - name: yt-dlp runs in the image
+        run: |
+          want="$(sed -n 's/^ARG YTDLP_VERSION=//p' Dockerfile)"
+          got="$(docker run --rm --entrypoint yt-dlp dogear:ci --version)"
+          [ "$want" = "$got" ] || { echo "yt-dlp is $got, want $want"; exit 1; }
       - name: Scan image for known vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

@@ -292,8 +292,8 @@ func TestWriteRecipeFromLink(t *testing.T) {
 	h := newTestServer(t)
 	do(h, "POST", "/links", url.Values{"link": {"https://example.com/soup"}}, nil)
 	wantText(t, body(t, h, "/", nil), `<b class="badge">1</b>`)
-	wantText(t, body(t, h, "/review", nil), `href="/recipes/new?link=1"`)
-	wantText(t, body(t, h, "/recipes/new?link=1", nil), `value="https://example.com/soup"`)
+	wantText(t, body(t, h, "/review", nil), `href="/review/1"`)
+	wantText(t, body(t, h, "/review/1", nil), `value="https://example.com/soup"`)
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Soup"}, "source_url": {"https://example.com/soup"}})
 	review := body(t, h, "/review", nil)
 	wantText(t, review, `href="`+at+`"`, "Open recipe")
@@ -384,14 +384,16 @@ func TestPictures(t *testing.T) {
 func TestNewAddressesAreProtected(t *testing.T) {
 	h := newTestServer(t)
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Soup"}})
-	for _, path := range []string{"/recipes", at, at + "/rating", at + "/notes", at + "/trash", at + "/restore"} {
+	do(h, "POST", "/links", url.Values{"link": {"https://example.com/"}}, nil)
+	for _, path := range []string{"/recipes", at, at + "/rating", at + "/notes", at + "/trash", at + "/restore",
+		"/links", "/review/1", "/review/1/import", "/review/1/text", "/review/1/remove", "/review/1/restore"} {
 		if rec := do(h, "POST", path, url.Values{"title": {"x"}}, map[string]string{"Sec-Fetch-Site": "cross-site"}); rec.Code != http.StatusForbidden {
 			t.Errorf("cross-site POST %s: %d", path, rec.Code)
 		}
 	}
 	// The strict CSP blocks inline code, so a page must not need any.
 	inline := regexp.MustCompile(`(?i)<script>|<style|\sstyle=|\son[a-z]+=|hx-on|javascript:`)
-	for _, path := range []string{"/", "/recipes/new", at, at + "/edit", "/review", "/trash", "/nope"} {
+	for _, path := range []string{"/", "/recipes/new", at, at + "/edit", "/add", "/review", "/review/1", "/review/1/text", "/trash", "/nope"} {
 		rec := do(h, "GET", path, nil, nil)
 		if m := inline.FindString(rec.Body.String()); m != "" {
 			t.Errorf("%s contains %q", path, m)

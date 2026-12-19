@@ -39,10 +39,11 @@ func sample() *Recipe {
 				{Parts: ingredient.Parts{Amount: ptr(1.0), AmountMax: ptr(2.0), Unit: "clove", NameAfterAmount: "czosnku", Original: "1-2 ząbki czosnku"}},
 			}},
 			{Name: "Dodatki", Ingredients: []Ingredient{
-				{Parts: ingredient.Parts{Amount: ptr(3.0), NameAfterAmount: "jajka", Remark: "na twardo", Original: "3 jajka (na twardo)"}},
+				{Parts: ingredient.Parts{Amount: ptr(3.0), NameAfterAmount: "jajka", Remark: "na twardo", Original: "3 jajka (na twardo)"}, Source: Guessed},
 			}},
 		},
-		Steps: []string{"Zagotuj.", "Podawaj."},
+		Steps:    []Step{{Text: "Zagotuj."}, {Text: "Podawaj.", Guessed: true}},
+		Original: "Żurek od babci. #zurek", Calories: "350 kcal / porcja",
 	}
 }
 
@@ -82,8 +83,8 @@ func TestUpgradeFrom010(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Import{
-		{ID: 2, SourceURL: "https://example.com/2", Status: "received", CreatedAt: time.UnixMilli(2000).UTC()},
-		{ID: 1, SourceURL: "https://example.com/1", Status: "received", CreatedAt: time.UnixMilli(1000).UTC()},
+		{ID: 2, SourceURL: "https://example.com/2", Status: Received, CreatedAt: time.UnixMilli(2000).UTC()},
+		{ID: 1, SourceURL: "https://example.com/1", Status: Received, CreatedAt: time.UnixMilli(1000).UTC()},
 	}
 	if !reflect.DeepEqual(links, want) {
 		t.Errorf("links after the upgrade:\n got %+v\nwant %+v", links, want)
@@ -116,6 +117,9 @@ func TestRecipeRoundTrip(t *testing.T) {
 			want.Sections[i].Ingredients[j].ID = got.Sections[i].Ingredients[j].ID
 		}
 	}
+	for i := range got.Steps {
+		want.Steps[i].ID = got.Steps[i].ID
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("recipe changed on the way:\n got %+v\nwant %+v", got, want)
 	}
@@ -124,7 +128,7 @@ func TestRecipeRoundTrip(t *testing.T) {
 	if err := errors.Join(st.SetRating(ctx, id, ptr(0)), st.SetNotes(ctx, id, "mniej soli")); err != nil {
 		t.Fatal(err)
 	}
-	got.Title, got.Steps = "Żurek biały", []string{"Tylko jeden krok."}
+	got.Title, got.Steps = "Żurek biały", []Step{{Text: "Tylko jeden krok."}}
 	stale := *got
 	if err := st.UpdateRecipe(ctx, got, t0); err != nil {
 		t.Fatal(err)
@@ -134,7 +138,7 @@ func TestRecipeRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if after.Title != "Żurek biały" || len(after.Steps) != 1 || len(after.Sections) != 2 ||
-		after.Rating == nil || *after.Rating != 0 || after.Notes != "mniej soli" {
+		after.Rating == nil || *after.Rating != 0 || after.Notes != "mniej soli" || after.Original != sample().Original || after.Calories != sample().Calories {
 		t.Errorf("after the update: %+v", after)
 	}
 
@@ -226,7 +230,7 @@ func TestCardsAndTrash(t *testing.T) {
 func TestLinksWithRecipes(t *testing.T) {
 	ctx := context.Background()
 	st := open(t)
-	link, _, err := st.AddImport(ctx, "https://example.com/zurek", t0)
+	_, _, err := st.AddImport(ctx, NewImport{SourceURL: "https://example.com/zurek"}, t0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,10 +247,4 @@ func TestLinksWithRecipes(t *testing.T) {
 	check("recipe written", 0, id)
 	_ = st.TrashRecipe(ctx, id, t0)
 	check("recipe in the trash", 1, 0)
-	if u, err := st.ImportURL(ctx, link); u != "https://example.com/zurek" || err != nil {
-		t.Errorf("link address: %q %v", u, err)
-	}
-	if u, err := st.ImportURL(ctx, 99); u != "" || err != nil {
-		t.Errorf("unknown link: %q %v", u, err)
-	}
 }
