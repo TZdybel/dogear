@@ -41,6 +41,7 @@
   --title: Bricolage, Figtree, system-ui, sans-serif;
   font-family: Figtree, system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent; /* no blue box after a tap; :focus-visible is for keyboards */
 }
 
 :root[data-theme="light"] { color-scheme: light; }
@@ -153,8 +154,11 @@ legend { padding: 0; }
 
 /* ---------- Bottom bar ---------- */
 
+/* Chrome on Android has a strip behind the gesture bar that comes and goes. The
+   sum keeps the tabs in place then. With viewport-fit=cover in the page's
+   head, Chrome would take the strip away after each page load. */
 .tabs {
-  position: fixed; z-index: 10; left: 1rem; right: 1rem; bottom: max(.9rem, env(safe-area-inset-bottom));
+  position: fixed; z-index: 10; left: 1rem; right: 1rem; bottom: calc(env(safe-area-inset-bottom, 0px) + .9rem);
   max-width: 26rem; height: 4rem; margin: 0 auto; padding: 0 .4rem;
   display: grid; grid-template-columns: 1fr 3.25rem 1fr; align-items: center;
   background: light-dark(#fff, #34432a); border-radius: 2rem; box-shadow: 0 .5rem 2rem light-dark(#2b3d0047, #000a);
