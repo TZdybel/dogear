@@ -17,7 +17,7 @@ import (
 	"github.com/TZdybel/dogear/internal/textfold"
 )
 
-// Language of every draft (PRD 5.3).
+// Language of every draft, whatever the interface language.
 const Language = "pl"
 
 // Limits for an answer that went wrong. No real recipe comes near them.

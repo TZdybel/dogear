@@ -141,7 +141,7 @@ func TestParseAndShow(t *testing.T) {
 	}
 }
 
-// TestPolishWordForms covers the forms named in PRD 5.2.
+// TestPolishWordForms covers how units and names change with the amount.
 func TestPolishWordForms(t *testing.T) {
 	l := language(t, "pl")
 	for n, want := range map[float64]string{

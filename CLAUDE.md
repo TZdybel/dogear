@@ -1,0 +1,80 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Dogear is a self-hosted cookbook for one household: share a TikTok, Instagram or web link from an Android phone and get a recipe draft in Polish to check and save. It is one Go binary with an embedded web interface and SQLite, shipped as a Docker image and a Home Assistant app. It has no login and is for home networks only.
+
+## Commands
+
+```sh
+go test -race ./...                                     # all tests; they need no network, yt-dlp or API key
+go test ./internal/draft -run 'TestName/subtest' -v     # one test
+gofmt -l . && go vet ./...                              # CI fails on both
+go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run   # the version CI uses
+
+# After changing internal/store/queries.sql or a migration. CI runs the same with "diff".
+go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
+
+# Run locally without HTTPS, then open http://dogear.test:8080 (the name must lead to 127.0.0.1)
+DOGEAR_DOMAIN=dogear.test DOGEAR_TLS=false DOGEAR_LISTEN=127.0.0.1:8080 \
+  DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
+```
+
+- Requests for any host name but `DOGEAR_DOMAIN` get a 421 (or, for `/` without built-in HTTPS, a redirect to `https://<domain>/`), so `localhost` works only if it is the domain.
+- Without `DOGEAR_GEMINI_API_KEY` there is no import worker and links are only saved. Real imports from TikTok and Instagram also need `yt-dlp` on the `PATH`.
+- `go run ./tools/icons` draws the app icons. `go run ./tools/ytdlp` updates the yt-dlp version and checksums in the `Dockerfile`.
+
+## Architecture
+
+`cmd/dogear/main.go` wires everything: config, store, folders for pictures, videos and snapshots, the import worker, the HTTP server, and an hourly loop for daily database copies and clean-up.
+
+### From link to recipe
+
+1. `internal/server` takes a share, paste or upload, adds a row to `imports` and calls `Wake`.
+2. `internal/importer` is the only worker and does one import at a time. **The queue is the `imports` table**, so imports survive a restart. `Status` says where an import stands; `Stage` says how far the reading came, so that it can go on from there.
+3. The text comes from `internal/social` (yt-dlp) or `internal/webpage` (recipe data in the page, else its text), downloaded through `internal/fetch`.
+4. `internal/ai` sends it to Gemini. If the text is not the whole recipe, the import becomes `needs_video` and the worker goes on to have the video watched.
+5. `internal/draft` turns the `ai.Answer` into a `store.Draft`: `Build` for text, `Watched` to merge in what the video told.
+6. The draft is JSON in `imports.draft`. Only when a person saves it in `/review/{id}` does it become a recipe.
+
+Failures are an `importer.Problem` with a reason code. Every code needs a translation `reason_<code>`; a test checks this.
+
+### AI answers are not trusted
+
+The prompts (`internal/ai/rules.txt`, `rules_video.txt`) and the checks in `internal/draft` belong together. Our code, not the model, looks amounts up in the source text and converts units. What can't be confirmed is marked (`amount_source`: `stated`, `video`, `guessed`, `confirmed`, or empty if typed by a person). Amounts from the text always win over those from the video. Servings and times can't be marked in the form, so they are kept only if the text names them.
+
+### Languages
+
+- Interface text is in `internal/i18n/locales/*.toml`, never in Go code or templates. `en.toml` and `pl.toml` must have the same keys; a test checks this.
+- The interface language is a setting, but drafts are always Polish (`draft.Language`), and each recipe stores its own language.
+- `internal/ingredient` splits a line such as "2 łyżki masła" into amount, unit and name and builds it again. Its unit words come from the same files (`unit_<code>`, `unit_<code>_also`). Polish needs two forms of a name: `Name` (masło) and `NameAfterAmount` (masła).
+
+### Stored formats that must stay readable
+
+- Migrations in `internal/store/migrations` run at start-up on people's real data. Add a new one; never edit a released one.
+- Unit codes and the JSON names in `ingredient.Parts` and `store.Draft` are in databases: don't rename them or change their meaning.
+- The export (`internal/server/export.go`) has its own types, apart from the database, and `copy.go` reads it back in, including files from older versions. A new field for recipes or imports usually belongs in both. Raise `exportVersion` only if the meaning of a field changes.
+
+### Web interface
+
+Server-rendered `html/template` files with a vendored htmx and plain CSS and JavaScript in `web/`; there is no build step. The Content-Security-Policy allows no inline scripts or styles, so everything goes into `web/static/app.js` and `app.css`.
+
+### Security rules that shape the code
+
+`SECURITY.md` has the full list. When changing code, keep these:
+
+- Anything from a link is downloaded through `internal/fetch`, which blocks private addresses, also after redirects, and limits size and time. yt-dlp reaches the internet only through its proxy.
+- yt-dlp gets only addresses that `internal/social` has rebuilt as a TikTok or Instagram post, runs without a shell, and sees none of Dogear's environment or data.
+- Uploaded pictures are always decoded and written again. Videos are only stored and passed on, never opened.
+- Keys never appear in logs, pages or the export.
+
+## Releases
+
+- `version` in `dogear/config.yaml` must match the tag `vX.Y.Z`, and `dogear/CHANGELOG.md` needs a `## X.Y.Z` section: it becomes the text of the GitHub release. Pushing the tag builds and publishes the image.
+- Merging the automatic `update/yt-dlp` pull request releases a patch version with everything on master since the last release.
+- `dogear/` is the Home Assistant app definition, and `dogear/DOCS.md` is its user manual. Changes that users notice usually belong there, in `README.md` and in the changelog. A new setting also needs `dogear/config.yaml`, `dogear/translations/en.yaml` and `internal/config`.
+- Never name another file `config.yaml`: Home Assistant treats each one in this repository as an app. That is why `sqlc.yaml` and `.golangci.yml` have those names.
+
+## Conventions
+
+- Comments, documentation and interface text are in plain, short English sentences. Comments explain why, not what.

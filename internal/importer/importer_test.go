@@ -652,7 +652,7 @@ func TestLeftoverVideos(t *testing.T) {
 	}
 }
 
-// TestFailures goes through the table in PRD 10.2 for everything before the
+// TestFailures goes through everything that can go wrong before the
 // video.
 func TestFailures(t *testing.T) {
 	blocked := &Problem{Reason: Blocked, Retry: true, Err: errors.New("429")}
