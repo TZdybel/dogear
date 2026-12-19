@@ -1,7 +1,7 @@
 # Home Assistant app definition for Dogear.
 # "version" must match an image tag pushed by .github/workflows/release.yml.
 name: Dogear
-version: "1.0.2"
+version: "1.0.3"
 slug: dogear
 description: Your household's cookbook. Share a link and get a recipe draft, write, rate and find recipes. Home network only.
 url: https://github.com/TZdybel/dogear
@@ -18,9 +18,11 @@ backup_exclude:
   - "videos/*"
 ports:
   8443/tcp: 443
-# Home Assistant can only open its own address. There, Dogear answers plain HTTP
-# on the same port with a redirect to https://<domain>.
-webui: "http://[HOST]:[PORT:8443]"
+# "Open Web UI" shows a small page that leads to https://<domain>. "webui" can't
+# do that: it only knows the address at which Home Assistant was opened.
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:silverware-fork-knife
 watchdog: "tcp://[HOST]:[PORT:8443]"
 environment:
   DOGEAR_OPTIONS_FILE: /data/options.json

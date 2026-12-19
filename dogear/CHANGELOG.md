@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- **Open Web UI** now leads to Dogear also if you open Home Assistant at another
+  address, such as your own domain. In 1.0.2 it could end up in Home Assistant
+  again.
+
 ## 1.0.2
 
 - **Open Web UI:** the button on the app's page in Home Assistant opens Dogear.
