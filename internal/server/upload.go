@@ -5,6 +5,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -27,6 +28,8 @@ type Videos interface {
 	Save(r io.Reader) (name string, err error)
 	Remove(name string) error
 	Room(size int64) error
+	// Temp keeps a file only until it is closed.
+	Temp(r io.Reader, limit int64) (file *os.File, size int64, err error)
 }
 
 // handleVideoPage offers to upload a video for a link.
@@ -131,36 +134,46 @@ func (s *server) receiveVideo(w http.ResponseWriter, r *http.Request) (name, mes
 	default:
 		return "", "error_video_busy", http.StatusServiceUnavailable
 	}
-	if r.ContentLength > video.Limit+formRoom {
-		return "", "reason_video_large", http.StatusRequestEntityTooLarge
+	err := s.receive(w, r, "video", video.Limit, func(part io.Reader) (err error) {
+		name, err = s.Videos.Save(part)
+		return err
+	})
+	if err != nil {
+		return s.uploadProblem(err)
+	}
+	return name, "", 0
+}
+
+// receive hands the uploaded file in the given field to save while it
+// arrives. The error is io.EOF if there is no file.
+func (s *server) receive(w http.ResponseWriter, r *http.Request, field string, limit int64, save func(io.Reader) error) error {
+	if r.ContentLength > limit+formRoom {
+		return video.ErrTooLarge
 	}
 	if err := s.Videos.Room(max(r.ContentLength, 0)); err != nil {
-		return s.uploadProblem(err)
+		return err
 	}
 
 	// The server's own time limits fit pages, not 200 MB over weak Wi-Fi.
 	rc := http.NewResponseController(w)
 	end := time.Now().Add(uploadTime)
 	_ = rc.SetWriteDeadline(end.Add(time.Minute))
-	r.Body = http.MaxBytesReader(w, &patient{body: r.Body, rc: rc, end: end}, video.Limit+formRoom)
+	r.Body = http.MaxBytesReader(w, &patient{body: r.Body, rc: rc, end: end}, limit+formRoom)
 	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	parts, err := r.MultipartReader()
 	if err != nil || kind != "multipart/form-data" {
-		return "", "error_video_none", http.StatusBadRequest
+		return io.EOF
 	}
 	for {
 		part, err := parts.NextPart()
 		if err != nil {
-			return s.uploadProblem(err)
+			return err
 		}
-		if part.FormName() != "video" || part.FileName() == "" {
+		if part.FormName() != field || part.FileName() == "" {
 			continue
 		}
 		// The name and type that the phone gives are not used for anything.
-		if name, err = s.Videos.Save(part); err != nil {
-			return s.uploadProblem(err)
-		}
-		return name, "", 0
+		return save(part)
 	}
 }
 

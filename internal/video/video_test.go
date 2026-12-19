@@ -134,3 +134,30 @@ func TestSweep(t *testing.T) {
 		t.Errorf("gone %v, left %v, %v", gone, files(t, f), err)
 	}
 }
+
+func TestTemp(t *testing.T) {
+	dir := t.TempDir()
+	f, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	file, size, err := f.Temp(strings.NewReader("12345"), 5)
+	if err != nil || size != 5 {
+		t.Fatal(size, err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Errorf("the file has a name: %v", left)
+	}
+	var b [3]byte
+	if _, err := file.ReadAt(b[:], 1); err != nil || string(b[:]) != "234" {
+		t.Errorf("%q %v", b, err)
+	}
+	_ = file.Close()
+	if _, _, err := f.Temp(strings.NewReader("123456"), 5); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("too large: %v", err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Errorf("left behind: %v", left)
+	}
+}

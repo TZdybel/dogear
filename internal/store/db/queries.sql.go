@@ -24,6 +24,52 @@ func (q *Queries) AddCategory(ctx context.Context, arg AddCategoryParams) error 
 	return err
 }
 
+const addCopiedImport = `-- name: AddCopiedImport :execrows
+INSERT INTO imports (source_url, page_url, pasted, status, reason, stage, uploaded, source_text, title, author, cover, draft, recipe_id, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (source_url) DO NOTHING
+`
+
+type AddCopiedImportParams struct {
+	SourceUrl  sql.NullString
+	PageUrl    string
+	Pasted     int64
+	Status     string
+	Reason     string
+	Stage      string
+	Uploaded   int64
+	SourceText string
+	Title      string
+	Author     string
+	Cover      string
+	Draft      string
+	RecipeID   sql.NullInt64
+	CreatedAt  int64
+}
+
+func (q *Queries) AddCopiedImport(ctx context.Context, arg AddCopiedImportParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, addCopiedImport,
+		arg.SourceUrl,
+		arg.PageUrl,
+		arg.Pasted,
+		arg.Status,
+		arg.Reason,
+		arg.Stage,
+		arg.Uploaded,
+		arg.SourceText,
+		arg.Title,
+		arg.Author,
+		arg.Cover,
+		arg.Draft,
+		arg.RecipeID,
+		arg.CreatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const addIngredient = `-- name: AddIngredient :exec
 INSERT INTO ingredients (section_id, position, amount, amount_max, unit, name,
                          name_after_amount, remark, original_text, amount_source, amount_quote)
@@ -498,6 +544,33 @@ func (q *Queries) GetRecipe(ctx context.Context, id int64) (Recipe, error) {
 	return i, err
 }
 
+const importDates = `-- name: ImportDates :many
+SELECT created_at FROM imports
+`
+
+func (q *Queries) ImportDates(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, importDates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var created_at int64
+		if err := rows.Scan(&created_at); err != nil {
+			return nil, err
+		}
+		items = append(items, created_at)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCards = `-- name: ListCards :many
 SELECT r.id, r.title, r.title_search, r.rating, r.cover,
        CAST(COALESCE((SELECT GROUP_CONCAT(c.category) FROM recipe_categories c
@@ -904,6 +977,40 @@ func (q *Queries) PurgeTrash(ctx context.Context, deletedAt sql.NullInt64) (int6
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const recipeOrigins = `-- name: RecipeOrigins :many
+SELECT created_at, source_url, CAST(deleted_at IS NULL AS INTEGER) AS live FROM recipes
+`
+
+type RecipeOriginsRow struct {
+	CreatedAt int64
+	SourceUrl string
+	Live      int64
+}
+
+// What tells whether a recipe from a copy is here already.
+func (q *Queries) RecipeOrigins(ctx context.Context) ([]RecipeOriginsRow, error) {
+	rows, err := q.db.QueryContext(ctx, recipeOrigins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecipeOriginsRow
+	for rows.Next() {
+		var i RecipeOriginsRow
+		if err := rows.Scan(&i.CreatedAt, &i.SourceUrl, &i.Live); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const recoverImports = `-- name: RecoverImports :execrows

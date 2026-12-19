@@ -276,8 +276,10 @@ type trashView struct {
 
 type settingsPage struct {
 	page
-	Snapshot string // when the last daily copy was made, or ""
-	YTDLP    string // its version, or ""
+	uploadView // for a copy
+	Error      string
+	Snapshot   string // when the last daily copy was made, or ""
+	YTDLP      string // its version, or ""
 }
 
 type messagePage struct {

@@ -409,6 +409,8 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .card-box h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
 .card-box p { margin: 0; }
 .card-box .button { margin-top: 1rem; }
+.card-box .upload { justify-items: start; margin: 0; }
+.card-box .upload-state { justify-self: stretch; margin-top: 1rem; padding: 0; background: none; box-shadow: none; }
 
 @media (min-width: 46rem) {
   .cards { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); column-gap: 1.4rem; }

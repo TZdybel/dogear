@@ -156,6 +156,29 @@ func (f *Folder) Save(r io.Reader) (name string, err error) {
 	return name, err
 }
 
+// Temp stores what r delivers in a file without a name. It is gone as soon as
+// it is closed, also if the app is cut off. More than limit bytes are
+// ErrTooLarge.
+func (f *Folder) Temp(r io.Reader, limit int64) (file *os.File, size int64, err error) {
+	id := make([]byte, 16)
+	_, _ = rand.Read(id) // never fails
+	name := hex.EncodeToString(id) + ".part"
+	if file, err = f.root.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600); err != nil {
+		return nil, 0, full(err)
+	}
+	if err = f.root.Remove(name); err == nil {
+		size, err = io.Copy(file, io.LimitReader(r, limit+1))
+	}
+	if err == nil && size > limit {
+		err = ErrTooLarge
+	}
+	if err != nil {
+		_ = file.Close()
+		return nil, 0, full(err)
+	}
+	return file, size, nil
+}
+
 func full(err error) error {
 	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
 		return ErrNoSpace

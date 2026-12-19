@@ -9,6 +9,7 @@ package ingredient
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -28,6 +29,11 @@ var units = []string{
 	"tsp", "tbsp", "cup_250", "pinch", "handful",
 	"piece", "clove", "slice", "bunch", "sprig",
 	"can", "jar", "pack", "bag",
+}
+
+// Known reports whether unit is a code that lines can be built with.
+func Known(unit string) bool {
+	return unit == "" || unit == ToTaste || unit == Some || slices.Contains(units, unit)
 }
 
 // decimalUnits show "1,5 kg". All others show "1½ łyżki".

@@ -84,7 +84,8 @@ network, allow it. Dogear then appears in the share menu of other apps.
 - Deleted recipes stay in the trash for 30 days.
 - Drag and zoom a picture on its plate in the form. The cookbook shows exactly
   that part.
-- *Settings* (the gear on the first page) has the export: one ZIP with everything.
+- *Settings* (the gear on the first page) has the export: one ZIP with
+  everything. *Load a ZIP* next to it adds what is missing from such a file.
 - Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
   camera to JPEG. Dogear stores a smaller copy without the photo's location.
 
@@ -116,6 +117,10 @@ key of the certificate. Encrypt it if it leaves your home.
 Dogear also copies its database once a day into `snapshots` and keeps seven. The
 [README](https://github.com/TZdybel/dogear#your-data) tells how to go back to one
 of them, and how to open a backup on another computer.
+
+**Uninstalling the app deletes its data.** Make a backup first. An export from
+*Settings* can be loaded again as well, but it holds only recipes, links and
+pictures, not the configuration.
 
 Make a backup before every update. An older version cannot open data that a
 newer one has changed.

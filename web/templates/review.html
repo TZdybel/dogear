@@ -73,12 +73,14 @@
 {{template "tabs" .}}
 {{template "foot" .}}{{end}}
 
-{{define "upload"}}<form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-limit="{{.Limit}}" data-large="{{t "reason_video_large"}}" data-failed="{{t "error_video_failed"}}">
+{{define "upload"}}<form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-next="/review" data-limit="{{.Limit}}" data-large="{{t "reason_video_large"}}" data-failed="{{t "error_video_failed"}}">
     <label class="button button-plain button-wide">{{template "icon" "film"}}<span>{{t "video_choose"}}</span><input type="file" name="video" accept="video/*" required></label>
     <button class="button" type="submit">{{t "video_send"}}</button>
-    <div class="upload-state" hidden><progress max="100" value="0" aria-label="{{t "video_sending"}}"></progress><span role="status" data-sending="{{t "video_sending"}}" data-sent="{{t "video_sent"}}"></span><button class="text-button danger" type="button">{{t "cancel"}}</button></div>
+    {{template "upload-state" (t "video_sent")}}
     <p class="hint">{{t "video_privacy"}}</p>
   </form>{{end}}
+
+{{define "upload-state"}}<div class="upload-state" hidden><progress max="100" value="0" aria-label="{{t "video_sending"}}"></progress><span role="status" data-sending="{{t "video_sending"}}" data-sent="{{.}}"></span><button class="text-button danger" type="button">{{t "cancel"}}</button></div>{{end}}
 
 {{define "video"}}{{template "head" .}}
 <main class="wrap narrow">

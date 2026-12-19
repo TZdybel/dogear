@@ -16,10 +16,21 @@
 {{define "settings"}}{{template "head" .}}
 <main class="wrap narrow">
   <header class="page-head"><h1>{{t "settings_title"}}</h1><a class="round" href="/" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
+  {{template "flash" .}}
+  {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
   <section class="card-box">
     <h2>{{t "export_title"}}</h2>
     <p>{{t "export_text"}}</p>
     <a class="button" href="/export" download>{{template "icon" "download"}}{{t "export_button"}}</a>
+  </section>
+  <section class="card-box">
+    <h2>{{t "copy_title"}}</h2>
+    <p>{{t "copy_text"}}</p>
+    <form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-next="/settings" data-limit="{{.Limit}}" data-large="{{t "error_copy_large"}}" data-failed="{{t "error_copy_failed"}}">
+      <label class="button">{{template "icon" "upload"}}<span>{{t "copy_choose"}}</span><input type="file" name="copy" accept=".zip,application/zip,application/x-zip-compressed" required></label>
+      <button class="button" type="submit">{{t "copy_send"}}</button>
+      {{template "upload-state" (t "copy_saving")}}
+    </form>
   </section>
   <section class="card-box">
     <h2>{{t "snapshots_title"}}</h2>

@@ -468,7 +468,7 @@ function setUpUpload() {
   const form = $(".upload");
   if (!form) return;
   const input = $("input[type=file]", form), state = $(".upload-state", form);
-  const bar = $("progress", state), words = $("span", state);
+  const bar = $("progress", state), words = $("span", state), stop = $("button", state);
   form.classList.add("auto");
   let request, lock;
 
@@ -489,7 +489,7 @@ function setUpUpload() {
     if (!file || request) return;
     if (file.size > Number(form.dataset.limit)) { end(form.dataset.large); return; }
     const body = new FormData();
-    body.append("video", file, "video");
+    body.append(input.name, file, input.name);
     request = new XMLHttpRequest();
     request.open("POST", form.action);
     request.setRequestHeader("Accept", "text/plain");
@@ -497,12 +497,13 @@ function setUpUpload() {
       if (!e.lengthComputable) return;
       const percent = Math.floor(100 * e.loaded / e.total);
       bar.value = percent;
+      stop.hidden = percent === 100; // it has arrived
       words.textContent = percent < 100 ? words.dataset.sending + " " + percent + "%" : words.dataset.sent;
     });
     request.addEventListener("load", (e) => {
       const { status, responseText, responseURL } = e.target;
       const there = new URL(responseURL || location.href);
-      if (status < 300 && there.pathname === "/review") {
+      if (status < 300 && there.pathname === form.dataset.next) {
         end();
         location.assign(there);
         return;
@@ -512,6 +513,7 @@ function setUpUpload() {
     request.addEventListener("error", () => end(form.dataset.failed));
     request.addEventListener("abort", () => end());
     bar.value = 0;
+    stop.hidden = false;
     words.textContent = words.dataset.sending;
     form.classList.add("busy");
     state.hidden = false;
@@ -521,7 +523,7 @@ function setUpUpload() {
     try { lock = await navigator.wakeLock?.request("screen"); } catch { /* it works without */ }
     if (!request) { lock?.release(); lock = null; }
   });
-  $("button", state).addEventListener("click", () => request?.abort());
+  stop.addEventListener("click", () => request?.abort());
 }
 
 // Messages such as "saved" come with the address. Take them out of it, so
@@ -529,7 +531,7 @@ function setUpUpload() {
 function tidyAddress() {
   const url = new URL(location.href);
   const before = url.search;
-  for (const name of ["saved", "restored", "trashed", "added", "existing", "started", "removed", "error"]) url.searchParams.delete(name);
+  for (const name of ["saved", "restored", "trashed", "added", "existing", "started", "removed", "error", "loaded", "links", "known", "broken"]) url.searchParams.delete(name);
   if (url.search !== before) history.replaceState(history.state, "", url);
 }
 

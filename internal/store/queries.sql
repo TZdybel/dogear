@@ -246,3 +246,15 @@ DELETE FROM recipes WHERE deleted_at < ?;
 SELECT cover FROM recipes WHERE cover <> ''
 UNION
 SELECT cover FROM imports WHERE cover <> '';
+
+-- name: RecipeOrigins :many
+-- What tells whether a recipe from a copy is here already.
+SELECT created_at, source_url, CAST(deleted_at IS NULL AS INTEGER) AS live FROM recipes;
+
+-- name: ImportDates :many
+SELECT created_at FROM imports;
+
+-- name: AddCopiedImport :execrows
+INSERT INTO imports (source_url, page_url, pasted, status, reason, stage, uploaded, source_text, title, author, cover, draft, recipe_id, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (source_url) DO NOTHING;

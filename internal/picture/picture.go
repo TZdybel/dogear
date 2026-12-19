@@ -123,6 +123,32 @@ func Middle(name string) (x, y float64) {
 	return 50, 50
 }
 
+// Square returns the side of the chosen square in percent of the photo's
+// shorter side, or 0 if nobody has placed the photo.
+func Square(name string) float64 {
+	if _, c, _ := parse(name); c != nil {
+		return float64(c.size) / 10
+	}
+	return 0
+}
+
+// Place returns the name of a photo with another square, given as Middle and
+// Square return it. It is "" if that is not possible.
+func Place(name string, x, y, size float64) string {
+	id, _, ok := parse(name)
+	if !ok {
+		return ""
+	}
+	if size == 0 {
+		return id + ".jpg"
+	}
+	name = fmt.Sprintf("%s-%.0f-%.0f-%.0f.jpg", id, 10*x, 10*y, 10*size)
+	if _, _, ok := parse(name); !ok {
+		return ""
+	}
+	return name
+}
+
 // Prepare checks that a picture can be used under this name, and cuts out
 // the chosen square if that has not been done yet.
 func (f *Folder) Prepare(name string) error {

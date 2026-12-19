@@ -40,12 +40,15 @@ type (
 		// PicturePlace is the middle of the part that the cookbook shows, in
 		// percent of the width and height.
 		PicturePlace *[2]float64 `json:"picture_place,omitempty"`
-		Author       string      `json:"author"`
-		SourceURL    string      `json:"source_url"`
-		Original     string      `json:"original_text"`
-		Calories     string      `json:"author_calories"`
-		CreatedAt    *time.Time  `json:"created_at,omitempty"`
-		DeletedAt    *time.Time  `json:"deleted_at,omitempty"` // in the trash since
+		// PictureSquare is the side of that part, in percent of the shorter
+		// side. It is missing if the whole picture is shown.
+		PictureSquare float64    `json:"picture_square,omitempty"`
+		Author        string     `json:"author"`
+		SourceURL     string     `json:"source_url"`
+		Original      string     `json:"original_text"`
+		Calories      string     `json:"author_calories"`
+		CreatedAt     *time.Time `json:"created_at,omitempty"`
+		DeletedAt     *time.Time `json:"deleted_at,omitempty"` // in the trash since
 	}
 	exportSection struct {
 		Name        string             `json:"name"`
@@ -70,15 +73,21 @@ type (
 		FromVideo bool   `json:"from_video,omitempty"`
 	}
 	exportImport struct {
-		ID        int64         `json:"id"`
-		SourceURL string        `json:"source_url"`
-		Status    string        `json:"status"`
-		Reason    string        `json:"reason,omitempty"`
-		Title     string        `json:"title"`
-		Text      string        `json:"original_text"`
-		CreatedAt time.Time     `json:"created_at"`
-		Missing   []string      `json:"missing,omitempty"`
-		Draft     *exportRecipe `json:"draft,omitempty"`
+		ID        int64     `json:"id"`
+		SourceURL string    `json:"source_url"`
+		Status    string    `json:"status"`
+		Reason    string    `json:"reason,omitempty"`
+		Title     string    `json:"title"`
+		Text      string    `json:"original_text"`
+		CreatedAt time.Time `json:"created_at"`
+		// What Dogear needs to go on with it.
+		PageURL  string              `json:"page_url,omitempty"`
+		Stage    string              `json:"stage,omitempty"`
+		Pasted   bool                `json:"pasted,omitempty"`
+		Uploaded bool                `json:"uploaded,omitempty"`
+		Missing  []string            `json:"missing,omitempty"`
+		About    map[string][]string `json:"missing_about,omitempty"`
+		Draft    *exportRecipe       `json:"draft,omitempty"`
 	}
 )
 
@@ -181,9 +190,10 @@ func (s *server) export(ctx context.Context, w io.Writer, ids []int64, now time.
 		if i.RecipeID != 0 {
 			return nil, nil // it is in the cookbook
 		}
-		e := exportImport{ID: i.ID, SourceURL: i.SourceURL, Status: string(i.Status), Reason: i.Reason, Title: i.Title, Text: i.SourceText, CreatedAt: i.CreatedAt}
+		e := exportImport{ID: i.ID, SourceURL: i.SourceURL, Status: string(i.Status), Reason: i.Reason, Title: i.Title, Text: i.SourceText, CreatedAt: i.CreatedAt,
+			PageURL: i.PageURL, Stage: string(i.Stage), Pasted: i.Pasted, Uploaded: i.Uploaded}
 		if i.Draft != nil {
-			e.Draft, e.Missing = s.exportRecipe(draftRecipe(i), covers), i.Draft.Missing
+			e.Draft, e.Missing, e.About = s.exportRecipe(draftRecipe(i), covers), i.Draft.Missing, i.Draft.Where
 		}
 		return e, nil
 	}); err != nil {
@@ -239,6 +249,7 @@ func (s *server) exportRecipe(r *store.Recipe, covers map[string]string) *export
 			_ = in.Close()
 			x, y := picture.Middle(r.Cover)
 			e.Picture, e.PicturePlace = "pictures/"+picture.Large(r.Cover), &[2]float64{x, y}
+			e.PictureSquare = picture.Square(r.Cover)
 			covers[e.Picture] = r.Cover
 		}
 	}

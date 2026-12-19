@@ -44,6 +44,8 @@ type Store interface {
 	ListCards(ctx context.Context) ([]store.Card, error)
 	GetRecipe(ctx context.Context, id int64) (*store.Recipe, error)
 	AllRecipes(ctx context.Context) ([]int64, error)
+	OnlyNew(ctx context.Context, c *store.Copy) error
+	AddCopy(ctx context.Context, c *store.Copy, now time.Time) error
 	GetAnyRecipe(ctx context.Context, id int64) (*store.Recipe, error)
 	CreateRecipe(ctx context.Context, r *store.Recipe, now time.Time) (int64, error)
 	UpdateRecipe(ctx context.Context, r *store.Recipe, now time.Time) error
@@ -88,6 +90,7 @@ type server struct {
 	ingredients map[string]*ingredient.Language // by language code
 	uploads     chan struct{}                   // videos that are arriving
 	exporting   sync.Mutex                      // one at a time is enough for the Pi
+	loading     sync.Mutex                      // the same for copies that are loaded
 }
 
 // New returns the app's root handler with all protections applied.
@@ -148,6 +151,7 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /trash", s.handleTrashList)
 	mux.HandleFunc("GET /settings", s.handleSettings)
 	mux.HandleFunc("GET /export", s.handleExport)
+	mux.HandleFunc("POST /settings/copy", s.handleCopy)
 	mux.HandleFunc("POST /pictures", s.handleUpload)
 	mux.Handle("GET /pictures/{name}", opts.Pictures)
 	mux.HandleFunc("POST /share", s.handleShare)

@@ -127,7 +127,12 @@ Everything is in the data folder (`/data` in the container):
   meantime stays gone.
 - **Export:** *Settings* → *Download ZIP* gives everything in a form that other
   programs can read: `dogear.json` and the pictures. It holds no keys or
-  settings. Dogear can't read it back in; that is what backups are for.
+  settings.
+- **Load a copy:** *Settings* → *Load a ZIP* reads such a file back in, also into
+  a new or another Dogear. It only adds what is missing: nothing is changed,
+  deleted or added twice, not even what is in the trash. Links that were in the
+  queue wait for a tap. A backup of the data folder is still the better way back,
+  because it has the settings and the certificate too.
 
 ### Restore a Home Assistant backup on a computer with Docker
 
@@ -142,7 +147,7 @@ Everything is in the data folder (`/data` in the container):
    ```sh
    docker run --rm -p 127.0.0.1:8080:8443 -v "$PWD/restored/data:/data" \
      -e DOGEAR_DOMAIN=127.0.0.1 -e DOGEAR_TLS=false \
-     ghcr.io/tzdybel/dogear:1.0.0
+     ghcr.io/tzdybel/dogear:1.0.1
    ```
 
 4. Open `http://127.0.0.1:8080`. Delete the unpacked files when you are done: they
