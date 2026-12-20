@@ -122,6 +122,7 @@ func (s *server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Logger.Info("recipe saved", "id", id)
+	s.wake()
 	toRecipe(w, r, id, "saved")
 }
 
@@ -151,6 +152,7 @@ func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		s.failRecipe(w, r, "saving recipe", err)
 	default:
 		s.Logger.Info("recipe saved", "id", recipe.ID)
+		s.wake()
 		toRecipe(w, r, recipe.ID, "saved")
 	}
 }

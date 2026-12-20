@@ -43,6 +43,11 @@ protect against is in [SECURITY.md](SECURITY.md).
 - A draft is not in the cookbook until someone saves it.
 - Ingredients are typed as one line and stored as amount, unit and name, next
   to the original wording.
+- The recipe page estimates calories, protein, fat and carbohydrates. Dogear does
+  the sums itself, with a table of about 290 foods from
+  [USDA FoodData Central](https://fdc.nal.usda.gov/). Gemini is asked once about
+  each food that the table lacks, and its answer is checked and remembered. The
+  page says what is not counted and whether amounts are guessed.
 - Uploaded pictures are shrunk and saved without location data.
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
@@ -76,7 +81,9 @@ protect against is in [SECURITY.md](SECURITY.md).
 pasted to Google, and the **whole video** if it has to be watched or if you
 upload one. On the free tier Google may use all of it to improve its products.
 Dogear deletes Google's copy of a video after the import; if that fails, Google
-does after two days. Don't paste or upload anything private.
+does after two days. For the calories, it also sends the **names of ingredients**
+that its own table lacks, from all recipes, also those written by hand. Nothing
+else of those recipes is sent. Don't paste or upload anything private.
 
 Phones install Dogear for one exact address (host name and port). Choose it
 before installing; changing it later means reinstalling on every phone.
@@ -212,7 +219,9 @@ DOGEAR_DOMAIN=dogear.test DOGEAR_TLS=false DOGEAR_LISTEN=127.0.0.1:8080 \
   a new patch version of Dogear. `go run ./tools/ytdlp` does the same step by
   hand; with `-now` it doesn't wait three days.
 - The instructions for the AI are in `internal/ai/rules.txt` and, for videos,
-  `rules_video.txt`.
+  `rules_video.txt`. Those for foods are in `rules_foods.txt`.
+- Foods that Dogear knows by itself are in `internal/nutrition/foods.txt`. The
+  file explains its format. Each row has its number in FoodData Central.
 - Icons are drawn by `go run ./tools/icons`.
 - A release is a tag `vX.Y.Z` matching `version` in `dogear/config.yaml`;
   GitHub Actions builds and pushes the image and makes a GitHub release from

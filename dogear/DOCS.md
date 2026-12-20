@@ -33,6 +33,10 @@ serves the small page that leads from Home Assistant to Dogear's address.
    Google may use all of it to improve its products. Don't upload anything
    private.
 
+   To estimate calories, Dogear also sends the names of ingredients that it
+   doesn't know, from all recipes, also those written by hand. Nothing else of
+   those recipes is sent.
+
 ## Configuration
 
 | Option | Meaning |
@@ -83,6 +87,11 @@ network, allow it. Dogear then appears in the share menu of other apps.
   a link that could not be imported or under **+**.
 - *Write by hand* under **+** opens an empty recipe. Only the name is required.
   Type one ingredient per line, such as "2 tbsp butter", or paste a whole list.
+- **Nutrition** on a recipe page is an estimate of calories, protein, fat and
+  carbohydrates, for one serving or, without a number of servings, for the whole
+  recipe. It says what is not counted and whether amounts are guessed. *How this
+  was calculated* shows every ingredient. Foods that Dogear doesn't know are
+  looked up by the AI, usually within a minute. It is no dietary advice.
 - The folded corner shows the rating. Tap it on a recipe page to rate.
 - Deleted recipes stay in the trash for 30 days.
 - The same link can't be imported twice. If its recipe is in the trash, Dogear

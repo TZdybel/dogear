@@ -171,13 +171,12 @@ func TestCopyRoundTrip(t *testing.T) {
 	before := unpack(t, export)
 
 	st := openStore(t)
-	woken := 0
-	empty := newTestServerWake(t, st, func() { woken++ })
+	empty := newTestServerWake(t, st, func() {})
 	got := load(t, empty, export)
 	wantCounts(t, got, "3", "5", "0", "0")
 	wantText(t, body(t, empty, "/settings?"+got.Encode(), nil), "New recipes: 3. New links and drafts: 5.")
-	if woken != 0 {
-		t.Error("loading a copy started imports")
+	if i, err := st.ClaimImport(ctx, now.AddDate(1, 0, 0)); err != nil || i != nil {
+		t.Errorf("loading a copy started an import: %+v %v", i, err)
 	}
 	after := unpack(t, do(empty, "GET", "/export", nil, nil).Body.String())
 	if a, b := same(before["dogear.json"]), same(after["dogear.json"]); a != b {

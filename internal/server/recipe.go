@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/store"
 )
@@ -81,7 +82,7 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 		Categories:  s.categoryNames(recipe.Categories),
 		Tone:        tone(recipe.Categories),
 		Rating:      s.ratingView(recipe.ID, recipe.Rating),
-		Calories:    recipe.Calories,
+		Nutrition:   nutritionView{Author: recipe.Calories},
 		Original:    recipe.Original,
 		Notes:       notesView{ID: recipe.ID, Text: recipe.Notes},
 		SourceURL:   recipe.SourceURL,
@@ -117,6 +118,12 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, st := range recipe.Steps {
 		p.Steps = append(p.Steps, stepView{Text: st.Text, Mark: stepMark(st)})
+	}
+	// The recipe matters more than its calories.
+	if foods, err := s.Store.Foods(r.Context()); err != nil {
+		s.Logger.Error("loading foods", "err", err)
+	} else {
+		p.Nutrition.fill(nutrition.Of(recipe, foods), s.Wake != nil)
 	}
 	s.render(w, http.StatusOK, "recipe", p)
 }
@@ -210,6 +217,7 @@ func (s *server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Logger.Info("recipe restored", "id", id)
+	s.wake()
 	toRecipe(w, r, id, "restored")
 }
 

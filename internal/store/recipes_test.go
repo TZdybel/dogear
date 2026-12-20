@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -247,4 +248,62 @@ func TestLinksWithRecipes(t *testing.T) {
 	check("recipe written", 0, id)
 	_ = st.TrashRecipe(ctx, id, t0)
 	check("recipe in the trash", 0, 0)
+}
+
+// TestFoodsAfterUpgrade opens a database as version 1.0.4 left it.
+func TestFoodsAfterUpgrade(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "dogear.db")
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, old, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.ExecContext(ctx, `
+		INSERT INTO recipes (id, title, title_search, language, created_at, updated_at, deleted_at) VALUES (1, 'A', 'a', 'pl', 1, 1, NULL), (2, 'B', 'b', 'pl', 1, 1, 5);
+		INSERT INTO ingredient_sections (id, recipe_id, position) VALUES (1, 1, 0), (2, 2, 0);
+		INSERT INTO ingredients (section_id, position, amount, unit, name, original_text)
+		VALUES (1, 0, 5, 'g', 'skyr', ''), (1, 1, 9, 'g', 'skyr', ''), (1, 2, NULL, '', 'sos', ''), (2, 0, 1, 'g', 'kosz', '')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	st, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if r, err := st.GetRecipe(ctx, 1); err != nil || len(r.Sections[0].Ingredients) != 3 {
+		t.Fatalf("recipe after the upgrade: %+v %v", r, err)
+	}
+	used, err := st.UsedIngredients(ctx)
+	if err != nil || len(used) != 2 || !slices.Contains(used, UsedIngredient{Language: "pl", Name: "skyr", Unit: "g", HasAmount: true}) || !slices.Contains(used, UsedIngredient{Language: "pl", Name: "sos"}) {
+		t.Errorf("used %+v %v", used, err)
+	}
+
+	f := Food{FoodKey: FoodKey{"pl", "skyr", "g"}, Model: "test"}
+	for range 2 { // the second time it has an answer
+		if err := st.SaveFoods(ctx, []Food{f}, t0); err != nil {
+			t.Fatal(err)
+		}
+		if all, err := st.Foods(ctx); err != nil || len(all) != 1 || all[f.FoodKey] != f {
+			t.Errorf("foods %+v %v, want %+v", all, err, f)
+		}
+		f.Known, f.Kcal, f.Protein, f.Fat, f.Carbs, f.Grams = true, 64, 12, 0, 4, 1
+	}
+	if n, err := st.PurgeFoods(ctx, t0.AddDate(1, 0, 0)); err != nil || n != 0 {
+		t.Errorf("forgot %d foods that are known: %v", n, err)
+	}
 }

@@ -146,7 +146,7 @@ func (g *Gemini) copyOf(ctx context.Context, v Video) (*genai.File, error) {
 		if status := statusOf(err); status != 403 && status != 404 {
 			return nil, g.explain(ctx, err)
 		}
-		if file, err = g.send(ctx, v); err != nil {
+		if file, err = g.upload(ctx, v); err != nil {
 			return nil, err
 		}
 	}
@@ -165,7 +165,7 @@ func (g *Gemini) copyOf(ctx context.Context, v Video) (*genai.File, error) {
 	return file, nil
 }
 
-func (g *Gemini) send(ctx context.Context, v Video) (*genai.File, error) {
+func (g *Gemini) upload(ctx context.Context, v Video) (*genai.File, error) {
 	r, size, err := v.Open()
 	if err != nil {
 		return nil, err
@@ -194,6 +194,16 @@ func (g *Gemini) Forget(ctx context.Context, name string) error {
 }
 
 func (g *Gemini) ask(ctx context.Context, contents []*genai.Content, rules string, schema map[string]any, limit time.Duration) (*Answer, Usage, error) {
+	text, used, err := g.send(ctx, contents, rules, schema, limit)
+	if err != nil {
+		return nil, used, err
+	}
+	a, err := parse(text)
+	return a, used, err
+}
+
+// send makes one request and returns the JSON of the answer.
+func (g *Gemini) send(ctx context.Context, contents []*genai.Content, rules string, schema map[string]any, limit time.Duration) (string, Usage, error) {
 	used := Usage{Model: g.model}
 	resp, err := g.client.Models.GenerateContent(ctx, g.model, contents, &genai.GenerateContentConfig{
 		HTTPOptions:        &genai.HTTPOptions{Timeout: &limit},
@@ -203,16 +213,15 @@ func (g *Gemini) ask(ctx context.Context, contents []*genai.Content, rules strin
 		MaxOutputTokens:    16_000,
 	})
 	if err != nil {
-		return nil, used, g.explain(ctx, err)
+		return "", used, g.explain(ctx, err)
 	}
 	if u := resp.UsageMetadata; u != nil {
 		used.In, used.Out = int(u.PromptTokenCount), int(u.CandidatesTokenCount+u.ThoughtsTokenCount)
 	}
 	if len(resp.Candidates) == 0 || resp.Candidates[0].FinishReason != genai.FinishReasonStop {
-		return nil, used, ErrUnusable
+		return "", used, ErrUnusable
 	}
-	a, err := parse(resp.Text())
-	return a, used, err
+	return resp.Text(), used, nil
 }
 
 func parse(text string) (*Answer, error) {

@@ -215,6 +215,21 @@ error_draft_changed = "This draft changed while you were editing, because Dogear
 error_draft_saved = "Someone else has just saved this draft. You will find the recipe in the cookbook."
 error_link_known = "The recipe from this link is already in the cookbook or in the trash. It can't be added twice."
 
+# Calories and nutrients on the recipe page
+nutrition = "Nutrition"
+nutrition_serving = "Estimate for one serving"
+nutrition_whole = "Estimate for the whole recipe, because the number of servings is not given"
+kcal = "Calories"
+protein = "Protein"
+fat = "Fat"
+carbs = "Carbs"
+nutrition_unchecked = "Some amounts are guessed or come from the video."
+nutrition_skipped = "Not counted: {{.Names}}."
+nutrition_waiting = "Dogear is still looking up: {{.Names}}. Come back in a moment."
+nutrition_how = "How this was calculated"
+nutrition_how_text = "Ingredients of the whole recipe, before cooking. Seasoning to taste and pinches don't count."
+nutrition_ai = "from the AI"
+
 # Settings: export and what runs by itself
 settings_title = "Settings"
 export_title = "A copy of everything"

@@ -688,6 +688,45 @@ func (q *Queries) ListCovers(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listFoods = `-- name: ListFoods :many
+SELECT language, name, unit, known, kcal, protein, fat, carbs, grams, ai_model, created_at FROM foods
+`
+
+func (q *Queries) ListFoods(ctx context.Context) ([]Food, error) {
+	rows, err := q.db.QueryContext(ctx, listFoods)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Food
+	for rows.Next() {
+		var i Food
+		if err := rows.Scan(
+			&i.Language,
+			&i.Name,
+			&i.Unit,
+			&i.Known,
+			&i.Kcal,
+			&i.Protein,
+			&i.Fat,
+			&i.Carbs,
+			&i.Grams,
+			&i.AiModel,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listImports = `-- name: ListImports :many
 SELECT i.id, i.source_url, i.page_url, i.pasted, i.status, i.reason, i.attempts, i.queued_at, i.next_at, i.source_text, i.source_extra, i.title, i.author, i.cover, i.draft, i.ai_model, i.tokens_in, i.tokens_out, i.recipe_id, i.created_at, i.removed_at, i.stage, i.video, i.uploaded, i.busy_since, CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
 FROM imports i
@@ -983,6 +1022,52 @@ func (q *Queries) ListTrash(ctx context.Context) ([]ListTrashRow, error) {
 	return items, nil
 }
 
+const listUsedIngredients = `-- name: ListUsedIngredients :many
+SELECT DISTINCT r.language, i.name, i.name_after_amount, i.unit, CAST(i.amount IS NOT NULL AS INTEGER) AS has_amount
+FROM ingredients i
+JOIN ingredient_sections s ON s.id = i.section_id
+JOIN recipes r ON r.id = s.recipe_id
+WHERE r.deleted_at IS NULL
+`
+
+type ListUsedIngredientsRow struct {
+	Language        string
+	Name            string
+	NameAfterAmount string
+	Unit            string
+	HasAmount       int64
+}
+
+// Every ingredient outside the trash, once for each way it is measured.
+func (q *Queries) ListUsedIngredients(ctx context.Context) ([]ListUsedIngredientsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUsedIngredients)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsedIngredientsRow
+	for rows.Next() {
+		var i ListUsedIngredientsRow
+		if err := rows.Scan(
+			&i.Language,
+			&i.Name,
+			&i.NameAfterAmount,
+			&i.Unit,
+			&i.HasAmount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVideos = `-- name: ListVideos :many
 SELECT video FROM imports WHERE video <> '' AND status IN ('queued', 'working') AND removed_at IS NULL
 `
@@ -1039,6 +1124,19 @@ func (q *Queries) NextImportAt(ctx context.Context) (int64, error) {
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const purgeFoods = `-- name: PurgeFoods :execrows
+DELETE FROM foods WHERE known = 0 AND created_at < ?
+`
+
+// Those without an answer are asked again some day.
+func (q *Queries) PurgeFoods(ctx context.Context, createdAt int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, purgeFoods, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const purgeImports = `-- name: PurgeImports :execrows
@@ -1199,6 +1297,45 @@ func (q *Queries) RestoreRecipe(ctx context.Context, id int64) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const saveFood = `-- name: SaveFood :exec
+INSERT INTO foods (language, name, unit, known, kcal, protein, fat, carbs, grams, ai_model, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (language, name, unit) DO UPDATE
+SET known = excluded.known, kcal = excluded.kcal, protein = excluded.protein, fat = excluded.fat, carbs = excluded.carbs,
+    grams = excluded.grams, ai_model = excluded.ai_model, created_at = excluded.created_at
+`
+
+type SaveFoodParams struct {
+	Language  string
+	Name      string
+	Unit      string
+	Known     int64
+	Kcal      float64
+	Protein   float64
+	Fat       float64
+	Carbs     float64
+	Grams     float64
+	AiModel   string
+	CreatedAt int64
+}
+
+func (q *Queries) SaveFood(ctx context.Context, arg SaveFoodParams) error {
+	_, err := q.db.ExecContext(ctx, saveFood,
+		arg.Language,
+		arg.Name,
+		arg.Unit,
+		arg.Known,
+		arg.Kcal,
+		arg.Protein,
+		arg.Fat,
+		arg.Carbs,
+		arg.Grams,
+		arg.AiModel,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const saveImportSource = `-- name: SaveImportSource :execrows

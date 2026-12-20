@@ -90,6 +90,7 @@ type (
 	AI interface {
 		Extract(ctx context.Context, s ai.Source) (*ai.Answer, ai.Usage, error)
 		Watch(ctx context.Context, s ai.Source, v ai.Video) (*ai.Answer, ai.Usage, error)
+		Foods(ctx context.Context, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error)
 		// Forget deletes the AI's copy of a video.
 		Forget(ctx context.Context, name string) error
 	}
@@ -143,6 +144,9 @@ type Worker struct {
 	pauseReason string
 	limits      int // how often in a row the limit came without a time
 	busy        int // how often in a row the AI stayed busy
+
+	foodsDue  bool      // there may be foods to ask about
+	foodsNext time.Time // not before
 }
 
 // New fills in the defaults.
@@ -182,17 +186,19 @@ func (w *Worker) Run(ctx context.Context) {
 	} else if n > 0 {
 		w.Logger.Warn("imports were interrupted and start again", "count", n)
 	}
+	w.foodsDue = true
 	for ctx.Err() == nil {
 		worked, err := w.Step(ctx)
 		if err != nil && ctx.Err() == nil {
 			w.Logger.Error("import queue", "err", err)
 		}
-		if worked && err == nil {
+		if err == nil && (worked || w.Foods(ctx)) {
 			continue
 		}
 		select {
 		case <-ctx.Done():
 		case <-w.wake:
+			w.foodsDue = true
 		case <-time.After(w.idle(ctx, err)):
 		}
 	}
@@ -301,13 +307,7 @@ func (w *Worker) failed(ctx context.Context, log *slog.Logger, i *store.Import, 
 	case errors.Is(p.Err, errPaused):
 		return true, w.Store.RequeueImport(ctx, i.ID, w.pauseReason, i.Attempts, w.paused, i.BusySince)
 	case errors.As(p.Err, &limit) && (limit.Daily || i.Stage != store.StageWatch || now.Sub(since) < maxLimited):
-		w.paused = limit.Until
-		if w.paused.IsZero() {
-			w.paused = now.Add([]time.Duration{time.Minute, 10 * time.Minute, time.Hour}[min(w.limits, 2)])
-		}
-		w.limits++
-		w.pauseReason = AILimit
-		log.Warn("limit of AI requests reached", "until", w.paused, "daily", limit.Daily)
+		w.limited(log, limit)
 		if limit.Daily {
 			since = time.Time{} // this says nothing about the import
 		}
@@ -342,6 +342,17 @@ func (w *Worker) failed(ctx context.Context, log *slog.Logger, i *store.Import, 
 		}
 	}
 	return false, w.Store.FinishImport(ctx, i.ID, *r)
+}
+
+// limited stops all requests to the AI until the limit allows them again.
+func (w *Worker) limited(log *slog.Logger, limit ai.LimitError) {
+	w.paused = limit.Until
+	if w.paused.IsZero() {
+		w.paused = w.Now().Add([]time.Duration{time.Minute, 10 * time.Minute, time.Hour}[min(w.limits, 2)])
+	}
+	w.limits++
+	w.pauseReason = AILimit
+	log.Warn("limit of AI requests reached", "until", w.paused, "daily", limit.Daily)
 }
 
 // ---- Videos ----

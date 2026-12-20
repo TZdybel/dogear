@@ -84,6 +84,7 @@ func (s *server) handleCopy(w http.ResponseWriter, r *http.Request) {
 		fail("error_copy_failed", http.StatusInternalServerError)
 		return
 	}
+	s.wake() // for foods that are new here
 	s.Logger.Info("copy loaded", "recipes", done.recipes, "links", done.links, "known", done.known, "broken_pictures", done.broken)
 	q := url.Values{}
 	for name, n := range map[string]int{"loaded": done.recipes, "links": done.links, "known": done.known, "broken": done.broken} {
@@ -355,7 +356,7 @@ func (s *server) copiedImport(e *exportImport) (i store.Import, ok bool) {
 		return i, false // what it repeats is in the copy too
 	default:
 		// It was in the queue. Here it waits for a tap, so that loading a
-		// copy doesn't send anything to the AI.
+		// copy starts no imports.
 		i.Status = store.Received
 	}
 	if i.Stage != store.StageWatch && i.Stage != store.StageWatched || i.Draft == nil {

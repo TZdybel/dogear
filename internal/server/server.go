@@ -55,6 +55,7 @@ type Store interface {
 	TrashRecipe(ctx context.Context, id int64, now time.Time) error
 	RestoreRecipe(ctx context.Context, id int64) error
 	ListTrash(ctx context.Context) ([]store.Trashed, error)
+	Foods(ctx context.Context) (map[store.FoodKey]store.Food, error)
 }
 
 // Pictures is what the server needs from the pictures folder.
@@ -80,7 +81,7 @@ type Options struct {
 	Snapshots  interface{ Last() time.Time }
 	// Wake tells the import worker that there is something to do. It is nil
 	// if imports are off because there is no key for the AI. Links are then
-	// only saved.
+	// only saved. The worker also asks about foods in new recipes.
 	Wake func()
 	Now  func() time.Time // for tests; defaults to time.Now
 }

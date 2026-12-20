@@ -43,6 +43,10 @@ Failures are an `importer.Problem` with a reason code. Every code needs a transl
 
 The prompts (`internal/ai/rules.txt`, `rules_video.txt`) and the checks in `internal/draft` belong together. Our code, not the model, looks amounts up in the source text and converts units. What can't be confirmed is marked (`amount_source`: `stated`, `video`, `guessed`, `confirmed`, or empty if typed by a person). Amounts from the text always win over those from the video. Servings and times can't be marked in the form, so they are kept only if the text names them.
 
+### Calories and nutrients
+
+`internal/nutrition` estimates them each time a recipe page is opened; nothing is stored with the recipe. Values come from `foods.txt` (Polish names, USDA data), then from the `foods` table, which remembers the AI's answers. The import worker asks about foods that neither has, when no import is due (`internal/importer/foods.go`). A match is strict: an unknown word in a name means another food ("mleko kokosowe" is not "mleko"). AI answers must pass the same checks as our own table.
+
 ### Languages
 
 - Interface text is in `internal/i18n/locales/*.toml`, never in Go code or templates. `en.toml` and `pl.toml` must have the same keys; a test checks this.

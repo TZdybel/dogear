@@ -215,6 +215,21 @@ error_draft_changed = "Ten szkic zmienił się w trakcie Twojej edycji, bo Dogea
 error_draft_saved = "Ktoś inny właśnie zapisał ten szkic. Przepis jest już w książce."
 error_link_known = "Przepis z tego linku jest już w książce albo w koszu. Nie można dodać go drugi raz."
 
+# Calories and nutrients on the recipe page
+nutrition = "Wartości odżywcze"
+nutrition_serving = "Szacunek na jedną porcję"
+nutrition_whole = "Szacunek dla całego przepisu, bo nie podano liczby porcji"
+kcal = "Kalorie"
+protein = "Białko"
+fat = "Tłuszcz"
+carbs = "Węgl."
+nutrition_unchecked = "Część ilości jest zgadnięta albo pochodzi z filmu."
+nutrition_skipped = "Nie policzono: {{.Names}}."
+nutrition_waiting = "Dogear jeszcze sprawdza: {{.Names}}. Zajrzyj tu za chwilę."
+nutrition_how = "Jak to policzono"
+nutrition_how_text = "Składniki całego przepisu, przed gotowaniem. Przyprawy „do smaku” i szczypty się nie liczą."
+nutrition_ai = "według AI"
+
 # Settings: export and what runs by itself
 settings_title = "Ustawienia"
 export_title = "Kopia wszystkich danych"

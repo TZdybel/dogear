@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+- **Nutrition:** a recipe page now estimates calories, protein, fat and
+  carbohydrates, for one serving or for the whole recipe. It says if amounts are
+  guessed and what is not counted. *How this was calculated* lists every
+  ingredient. Calories that the author stated are shown next to it.
+- **Good to know:** Dogear has its own table of about 290 foods. It sends the
+  names of other ingredients to Google's Gemini, once each, also from recipes
+  written by hand and from those you already have. Nothing else of those recipes
+  is sent. Without a Gemini key, nothing is sent and only the table is used.
+
 ## 1.0.4
 
 - A recipe that you move to the trash no longer comes back under **To review**.

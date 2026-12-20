@@ -44,6 +44,10 @@ type world struct {
 	downloads int
 	watched   []ai.Video
 	forgotten []string
+
+	foods    [][]ai.FoodQuestion // one list per request
+	foodsErr error
+	onFoods  func()
 }
 
 func (w *world) Get(_ context.Context, link string, _ int64) (*fetch.File, error) {

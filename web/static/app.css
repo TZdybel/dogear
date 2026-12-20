@@ -274,6 +274,25 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .steps li { counter-increment: step; display: grid; grid-template-columns: 2.1rem 1fr; padding: .7rem 0; white-space: pre-line; }
 .steps li::before { content: counter(step); color: var(--accent); font: 800 1.35rem/1.25 var(--title); }
 
+.nutrition table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0 0 .7rem; border-radius: var(--radius); background: linear-gradient(var(--card), var(--card)) no-repeat; text-align: center; }
+.nutrition caption { margin: -.2rem 0 .6rem; color: var(--muted); text-align: left; }
+.nutrition th, .nutrition td { padding: 0 .2rem; }
+.nutrition th + th, .nutrition td + td { border-left: 1px solid var(--rule); }
+.nutrition th { padding-top: .7rem; color: var(--muted); font-size: .82rem; font-weight: 600; }
+.nutrition td { vertical-align: top; padding-bottom: .7rem; font-size: 1.15rem; font-weight: 750; line-height: 1.2; }
+.nutrition td small { font-size: .78rem; font-weight: 600; color: var(--muted); }
+.nutrition th .i { width: 2.3rem; height: 2.3rem; margin: 0 auto .25rem; padding: .45rem; border-radius: 50%; color: var(--of); background: color-mix(in srgb, var(--of) 17%, transparent); }
+.nutrition .kcal { --of: light-dark(#d2500a, #ff9a55); }
+.nutrition .protein { --of: light-dark(#b3324a, #f5909f); }
+.nutrition .fat { --of: light-dark(#946a00, #f2c744); }
+.nutrition .carbs { --of: light-dark(#477000, #b7e04c); }
+.nutrition p { margin: .3rem 0; font-size: .95rem; color: var(--muted); overflow-wrap: anywhere; }
+.nutrition .original { margin-top: .2rem; }
+.nutrition ul { margin: .4rem 0 0; padding: 0; list-style: none; }
+.nutrition li { padding: .4rem 0; border-bottom: 1px solid var(--rule); }
+.nutrition li:last-child { border-bottom: 0; }
+.nutrition li small { white-space: nowrap; }
+
 .rating { margin-top: 1.9rem; }
 .rating-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: .8rem 1.2rem; border: 0; border-radius: var(--radius); background: linear-gradient(120deg, #6a9a08, #3f6400); color: #fff; text-align: left; }
 .rating-row small { display: block; }

@@ -1,9 +1,13 @@
 package server
 
 import (
+	"math"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -87,7 +91,7 @@ type recipePage struct {
 	Facts       []factView
 	Sections    []sectionView
 	Steps       []stepView
-	Calories    string // as the author wrote it
+	Nutrition   nutritionView
 	Original    string // the text the recipe was read from
 	Notes       notesView
 	SourceURL   string
@@ -95,6 +99,54 @@ type recipePage struct {
 }
 
 type factView struct{ Name, Value string }
+
+// nutritionView is the estimate of a recipe, rounded for people.
+type nutritionView struct {
+	Shown                     bool // there is an estimate
+	PerServing                bool
+	Kcal, Protein, Fat, Carbs int
+	Unchecked                 bool   // some amounts are guessed or from the video
+	Skipped                   string // names of what is not counted
+	Waiting                   string // names of what the AI will be asked about
+	Lines                     []nutritionLine
+	Author                    string // the calories as the author wrote them
+}
+
+type nutritionLine struct {
+	Name        string
+	Grams, Kcal int
+	AI          bool
+}
+
+// fill rounds an estimate. asks is false if there is no AI to ask.
+func (v *nutritionView) fill(e nutrition.Estimate, asks bool) {
+	skipped := e.Skipped
+	if asks {
+		v.Waiting = names(e.Unknown)
+	} else {
+		skipped = slices.Concat(skipped, e.Unknown)
+	}
+	if !e.Enough {
+		return
+	}
+	round := func(n float64) int { return int(math.Round(n)) }
+	v.Shown, v.PerServing, v.Unchecked, v.Skipped = true, e.PerServing, e.Unchecked, names(skipped)
+	v.Kcal, v.Protein, v.Fat, v.Carbs = round(e.Total.Kcal/10)*10, round(e.Total.Protein), round(e.Total.Fat), round(e.Total.Carbs)
+	for _, l := range e.Lines {
+		v.Lines = append(v.Lines, nutritionLine{l.Name, round(l.Grams), round(l.Kcal), l.AI})
+	}
+}
+
+// names lists each name once.
+func names(list []string) string {
+	var out []string
+	for _, n := range list {
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return strings.Join(out, ", ")
+}
 
 type sectionView struct {
 	Name  string

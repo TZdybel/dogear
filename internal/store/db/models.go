@@ -8,6 +8,20 @@ import (
 	"database/sql"
 )
 
+type Food struct {
+	Language  string
+	Name      string
+	Unit      string
+	Known     int64
+	Kcal      float64
+	Protein   float64
+	Fat       float64
+	Carbs     float64
+	Grams     float64
+	AiModel   string
+	CreatedAt int64
+}
+
 type Import struct {
 	ID          int64
 	SourceUrl   sql.NullString

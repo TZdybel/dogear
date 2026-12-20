@@ -42,12 +42,12 @@
       <ol class="steps">{{range .Steps}}<li>{{if .Mark}}<span><span class="unchecked {{.Mark}}">{{.Text}}</span>{{template "unchecked-word" .Mark}}</span>{{else}}{{.Text}}{{end}}</li>{{end}}</ol>
     </section>
     {{end}}
+    {{template "nutrition" .Nutrition}}
     {{template "rating" .Rating}}
     <section aria-labelledby="notes-heading">
       <h2 id="notes-heading">{{t "notes"}}</h2>
       {{template "notes" .Notes}}
     </section>
-    {{with .Calories}}<p class="muted">{{t "author_calories" "Text" .}}</p>{{end}}
     {{with .Original}}<details class="original"><summary>{{t "original_text"}}</summary><p>{{.}}</p></details>{{end}}
     {{if .SourceURL}}
     <p class="source muted"><a href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{.SourceHost}}</a></p>
@@ -58,6 +58,34 @@
   </article>
 </main>
 {{template "foot" .}}{{end}}
+
+{{define "nutrition"}}{{if or .Shown .Waiting .Author}}
+<section class="nutrition" aria-labelledby="nutrition">
+  <h2 id="nutrition">{{t "nutrition"}}</h2>
+  {{if .Shown}}
+  <table>
+    <caption>{{if .PerServing}}{{t "nutrition_serving"}}{{else}}{{t "nutrition_whole"}}{{end}}</caption>
+    <thead><tr>
+      <th scope="col" class="kcal">{{template "icon" "flame"}}{{t "kcal"}}</th>
+      <th scope="col" class="protein">{{template "icon" "meat"}}{{t "protein"}}</th>
+      <th scope="col" class="fat">{{template "icon" "drop"}}{{t "fat"}}</th>
+      <th scope="col" class="carbs">{{template "icon" "wheat"}}{{t "carbs"}}</th>
+    </tr></thead>
+    <tbody><tr><td>{{.Kcal}} <small>kcal</small></td><td>{{.Protein}} <small>g</small></td><td>{{.Fat}} <small>g</small></td><td>{{.Carbs}} <small>g</small></td></tr></tbody>
+  </table>
+  {{if .Unchecked}}<p>{{t "nutrition_unchecked"}}</p>{{end}}
+  {{with .Skipped}}<p>{{t "nutrition_skipped" "Names" .}}</p>{{end}}
+  {{end}}
+  {{with .Waiting}}<p>{{t "nutrition_waiting" "Names" .}}</p>{{end}}
+  {{with .Author}}<p>{{t "author_calories" "Text" .}}</p>{{end}}
+  {{if .Shown}}
+  <details class="original"><summary>{{t "nutrition_how"}}</summary>
+    <p>{{t "nutrition_how_text"}}</p>
+    <ul>{{range .Lines}}<li>{{.Name}} <span class="muted">{{.Grams}} g</span> – <b>{{.Kcal}} kcal</b>{{if .AI}} <small class="muted">({{t "nutrition_ai"}})</small>{{end}}</li>{{end}}</ul>
+  </details>
+  {{end}}
+</section>
+{{end}}{{end}}
 
 {{define "unchecked-word"}}{{if eq . "guessed"}} <small class="muted">({{t "guessed"}})</small>{{else if eq . "video"}} <small class="muted">({{t "from_video"}})</small>{{end}}{{end}}
 

@@ -1,0 +1,311 @@
+# Foods that Dogear knows by itself. Values are for 100 g of the edible part, as it is bought: dry pasta, raw meat.
+# They come from USDA FoodData Central, SR Legacy (April 2018), which is in the public domain: https://fdc.nal.usda.gov/
+#
+# number in FoodData Central | Polish names | kcal, protein, fat, carbohydrates, alcohol | grams in 1 ml | grams in one unit
+#
+# Names are separated by ", " and have no Polish letters. "*" stands for any ending, "/" separates forms of one word, and a
+# word with "?" may be missing. Weights of units are typical ones, by our own estimate.
+# Dairy and eggs
+173410 | maslo/masla extra? | 717 0.85 81.11 0.06 0 | 0.96 | pack=200 slice=5
+172346 | margaryn* | 717 0.16 80.71 0.7 0 | 0.947 | pack=250
+171401 | smalec*, smalc* | 902 0 100 0 0 | 0.865 |
+171265 | mlek* krowi*?, mlek* 3,2% tlust*?, mlek* pelnotlust*, mlek* tlust* | 61 3.15 3.25 4.8 0 | 1.03 |
+171267 | mlek* 2%, mlek* 1,5%, mlek* poltlust* | 50 3.3 1.98 4.8 0 | 1.03 |
+171275 | mlek* skondensowan* slodzon*?, mlek* zageszczon* slodzon*? | 321 7.91 8.7 54.4 0 | 1.29 | can=530
+170876 | mlek* proszku pelne*? | 496 26.32 26.71 38.42 0 | 0.541 |
+170858 | smietank* 30% kremow*?, smietana/smietany 30% kremow*?, smietank* kremow*?, smietana/smietany kremow* | 292 2.17 30.91 2.96 0 | 1.01 | pack=200
+170859 | smietank* 36% kremow*?, smietana/smietany 36% kremow*? | 340 2.84 36.08 2.84 0 | 1.01 | pack=200
+171257 | smietana/smietany kwasn*?, smietana/smietany 18% kwasn*? | 198 2.44 19.35 4.63 0 | 0.972 | pack=200
+171256 | smietana/smietany 12% kwasn*? | 135 2.94 12 4.26 0 | 1.02 | pack=200
+171255 | smietank* 12%, smietank* 10% | 131 3.13 11.5 4.3 0 | 1.02 | pack=200
+171284 | jogurt* naturaln*? gest*? | 61 3.47 3.25 4.66 0 | 1.03 | pack=180
+171304 | jogurt* greck* naturaln*?, jogurt* typ* greck* | 97 9 5 3.98 0 | 1.03 | pack=200
+172225 | maslank* naturaln*? | 62 3.21 3.31 4.88 0 | 1.04 |
+170904 | kefir* naturaln*? | 43 3.79 1.02 4.77 0 | 1.03 |
+172179 | serek* wiejsk*, serk* wiejsk* | 98 11.12 4.3 3.38 0 | 0.951 | pack=200
+170851 | ricott* | 150 7.54 10.18 7.27 0 | 1.04 | pack=250
+173418 | serek* smietankow*, serk* smietankow*, serek* kremow*, serk* kremow*, ser/sera/sery/serow philadelphia, philadelphia, serek* philadelphia | 350 6.15 34.44 5.52 0 | 0.981 | pack=125
+170845 | mozzarell* kulk*?, ser/sera/sery/serow mozzarell* | 299 22.17 22.14 2.4 0 | 0.473 | piece=125 pack=125 slice=20
+170848 | parmezan* tart*/start*?, ser/sera/sery/serow parmezan* tart*/start*?, parmigiano reggiano?, grana padano | 392 35.75 25 3.22 0 | 0.423 | slice=10
+170899 | cheddar* tart*/start*?, ser/sera/sery/serow cheddar* tart*/start*? | 410 24.25 33.82 2.13 0 | 0.478 | slice=20
+171241 | gouda/goudy tart*/start*?, ser/sera/sery/serow gouda/goudy tart*/start*?, ser/sera/sery/serow zolt* tart*/start*? | 356 24.94 27.44 2.22 0 | 0.478 | slice=20
+173420 | feta/fety, ser/sera/sery/serow feta/fety, ser/sera/sery/serow typ* feta/fety | 265 14.21 21.49 3.88 0 | 0.634 | pack=200
+173435 | ser/sera/sery/serow kozi* miekk*? | 264 18.52 21.08 0 0 | 0.95 | pack=100
+172175 | ser/sera/sery/serow plesniow* niebiesk*?, gorgonzol*, ser/sera/sery/serow gorgonzol*, roquefort* | 353 21.4 28.74 2.34 0 | 0.571 |
+172178 | camembert*, ser/sera/sery/serow camembert* | 300 19.8 24.26 0.46 0 | 1 | piece=120
+172177 | brie, ser/sera/sery/serow brie | 334 20.75 27.68 0.45 0 | 1 |
+171287 | jajk* kurz*? ugotowan*? rozmiar*? l? m?, jajo/jaja/jaj kurz*? ugotowan*?, jajek kurz*?, jajec* | 143 12.56 9.51 0.72 0 | 1.03 | piece=50
+172183 | bialk* jajo/jaja/jaj/jajek/jajk*? kurz*? | 52 10.9 0.17 0.73 0 | 1.03 | piece=33
+172184 | zoltk* jajo/jaja/jaj/jajek/jajk*? kurz*?, zoltek jajo/jaja/jaj/jajek/jajk*? kurz*? | 322 15.86 26.54 3.59 0 | 1.03 | piece=17
+172191 | jajk* przepiorcz*, jajo/jaja/jaj przepiorcz*, jajek przepiorcz* | 158 13.05 11.09 0.41 0 | 1 | piece=9
+# Fats and oils
+171413 | oliwa/oliwy/oliwie oliwek? extra? virgin? vergine? smazen*? | 884 0 100 0 0 | 0.913 |
+172336 | olej* rzepakow*? roslinn*? smazen*? neutraln*? | 884 0 100 0 0 | 0.947 |
+171025 | olej* slonecznikow* | 884 0 100 0 0 | 0.92 |
+171016 | olej* sezamow* prazon*? | 884 0 100 0 0 | 0.92 |
+171412 | olej* kokosow* rafinowan*? nierafinowan*? | 892 0 99.06 0 0 | 0.92 |
+171009 | majonez* | 680 0.96 74.85 0.57 0 | 0.93 | jar=310
+# Flour, starch, baking
+169761 | maka/maki/make pszenn*? tortow*? luksusow*? krupczatk*? wroclawsk*? poznansk*? uniwersaln*? typ*? chlebow*? | 364 10.33 0.98 76.31 0 | 0.528 |
+168893 | maka/maki/make pszenn*? pelnoziarnist*, maka/maki/make pszenn*? razow*, maka/maki/make graham* | 340 13.21 2.5 71.97 0 | 0.507 |
+168886 | maka/maki/make zytni* | 349 10.88 1.52 75.43 0 | 0.431 |
+169698 | skrob* kukurydzian*, maka/maki/make kukurydzian* skrob* | 381 0.26 0.05 91.27 0 | 0.541 |
+170290 | maka/maki/make kukurydzian* | 361 6.93 3.86 76.85 0 | 0.495 |
+169714 | maka/maki/make ryzow* | 366 5.95 1.42 80.13 0 | 0.668 |
+168446 | maka/maki/make ziemniaczan*, skrob* ziemniaczan* | 357 6.9 0.34 83.1 0 | 0.676 |
+168933 | semolin*, kasza/kaszy manna/manny, manna/manny kasz*?, kasza/kaszy mani*, maka/maki/make semolin* | 360 12.68 1.05 72.83 0 | 0.706 |
+174928 | bulka/bulki/bulek tart*, bulecz* tart* | 395 13.35 5.3 71.98 0 | 0.456 |
+175042 | drozdz* swiez*? | 105 8.4 1.9 18.1 0 | 1 | pack=100
+175043 | drozdz* such*, drozdz* instant* | 325 40.44 7.61 41.22 0 | 0.811 | pack=7 bag=7
+172804 | prosz* pieczenia | 51 0.1 0 24.1 0 | 0.933 | pack=15 bag=15
+175040 | soda/sody oczyszczon*?, soda/sody spozywcz* | 0 0 0 0 0 | 0.933 |
+169599 | zelatyn* spozywcz*? proszk*? | 335 85.6 0.1 0 0 | 0.473 | pack=20 bag=20
+169609 | budyn* waniliow*? smietankow*? proszk*? | 379 0.3 0.4 93.5 0 | 0.7 | pack=40 bag=40
+171329 | papryk* slodk* mielon*? wedzon*? proszk*?, papryk* wedzon* slodk*? ostr*? mielon*? proszk*?, papryk* mielon* slodk*?, papryk* ostr* mielon* proszk*?, papryk* proszk* slodk*? ostr*? | 282 14.14 12.89 53.99 0 | 0.467 |
+# Sugar and sweet
+169655 | cukier/cukru bial*? drobn*? krysztal*? | 387 0 0 99.98 0 | 0.845 |
+168833 | cukier/cukru trzcinow* brazow*?, cukier/cukru brazow* trzcinow*? | 380 0.12 0 98.09 0 | 0.85 |
+169656 | cukier/cukru puder, cukier/cukru pudr* | 389 0 0 99.77 0 | 0.507 |
+169640 | miod/miodu | 304 0.3 0 82.4 0 | 1.43 | jar=400
+169661 | syrop* klonow* | 260 0.04 0.06 67.04 0 | 1.33 |
+169641 | dzem* truskawkow*? malinow*? morelow*? wisniow*? brzoskwiniow*?, konfitur* truskawkow*? malinow*? morelow*? wisniow*? zurawinow*?, powidl* sliwkow*? | 278 0.37 0.07 68.86 0 | 1.35 | jar=280
+170273 | czekolad* gorzk* 70%?, czekolad* gorzk* 80%, czekolad* ciemn* | 598 7.79 42.63 45.9 0 | 0.7 | piece=100 pack=100
+167587 | czekolad* mleczn* | 535 7.65 29.66 59.4 0 | 0.71 | piece=100 pack=100
+167571 | czekolad* bial* | 539 5.87 32.09 59.24 0 | 0.719 | piece=100 pack=100
+169593 | kakao naturaln*? gorzk*? ciemn*? proszk*? | 228 19.6 13.7 57.9 0 | 0.363 |
+# Grains, pasta, bread
+168877 | ryz/ryzu bial*? dlugoziarnist*? basmati? jasminow*? | 365 7.13 0.66 79.95 0 | 0.782 | bag=100 pack=100
+168881 | ryz/ryzu arborio risotto?, ryz/ryzu sushi, ryz/ryzu risotto | 358 6.5 0.52 79.15 0 | 0.845 |
+169703 | ryz/ryzu brazow*, ryz/ryzu pelnoziarnist* | 367 7.54 3.2 76.25 0 | 0.782 | bag=100
+170685 | kasza/kaszy gryczan* palon*? niepalon*? | 346 11.73 2.71 74.95 0 | 0.693 | bag=100
+170284 | kasza/kaszy jeczmien*, peczak*, kasza/kaszy perlow*, kasza/kaszy peczak* | 352 9.91 1.16 77.72 0 | 0.845 | bag=100
+169702 | kasza/kaszy jaglan*, jagl* | 378 11.02 4.22 72.85 0 | 0.845 | bag=100
+169699 | kuskus*, couscous*, kasza/kaszy kuskus | 376 12.76 0.64 77.43 0 | 0.731 |
+170688 | bulgur*, kasza/kaszy bulgur* | 342 12.29 1.33 75.87 0 | 0.592 |
+168874 | quino*, komos* ryzow*? | 368 14.12 6.07 64.16 0 | 0.719 |
+173904 | platki/platkow owsian* gorsk*? blyskawiczn*? zwykl*? | 379 13.15 6.52 67.7 0 | 0.342 |
+169736 | makaron* suchy*? spaghetti? penne? fusilli? swiderk*? tagliatelle? rigatoni? farfalle? linguine? kokardk*? rurk*? muszelk*? wstazk*? nitk*? orzo?, spaghetti, penne, fusilli, tagliatelle, rigatoni, farfalle, linguine, bucatini, orzo, plat* lasagne, makaron* lasagne | 371 13.04 1.51 74.67 0 | 0.45 | pack=500
+168915 | makaron* pelnoziarnist* pszenn*? spaghetti? penne? | 362 13.51 2.68 73.1 0 | 0.45 | pack=500
+169731 | makaron* jajeczn* | 384 14.16 4.44 71.27 0 | 0.4 | pack=250
+169742 | makaron* ryzow* | 364 5.95 0.56 80.18 0 | 0.4 | pack=200
+167535 | tortill* pszenn*?, placek/placki/plackow tortill*?, plack* tortill* | 297 8.01 7.58 49.27 0 | 0.5 | piece=62 pack=370
+167532 | chleb* pszenn*? bial*? tostow*?, pieczyw* tostow*? | 238 10.66 2.15 43.91 0 | 0.25 | slice=30 piece=30
+172684 | chleb* zytn* razow*? | 259 8.5 3.3 48.3 0 | 0.25 | slice=35
+172688 | chleb* razow*, chleb* pelnoziarnist* | 252 12.45 3.5 42.71 0 | 0.25 | slice=35
+174915 | pita/pity/pit, chleb* pita/pity/pit | 275 9.1 1.2 55.7 0 | 0.3 | piece=60
+172796 | bulka/bulki/bulek hamburger*, bulka/bulki/bulek burger*, bulek burger*, bulek hamburger*, bulka/bulki/bulek maslan* | 279 9.77 3.91 50.12 0 | 0.25 | piece=60
+172675 | bagietk* pszenn*?, ciabatt*, bulka/bulki/bulek pszenn*? kajzerk*?, kajzerk* | 272 10.75 2.42 51.88 0 | 0.25 | piece=60 slice=20
+172790 | ciast* francusk* | 551 7.3 38.1 45.1 0 | 1 | piece=275 pack=275
+172821 | biszkopt* podluzn*? | 363 10.6 9.1 59.7 0 | 0.3 | piece=8 pack=120
+174957 | herbatnik* maslan*? | 430 6.69 10.6 77.66 0 | 0.355 | piece=6 pack=100
+# Meat and fish
+171077 | piers* kurcz*, filet* kurcz* piers*?, kurcz* piers*, mies* kurcz* piers* | 120 22.5 2.62 0 0 | 1 | piece=200
+173627 | udzie*/udzca kurcz* kosc*? skor*? bez?, filet* udko/udka/udek/uda/ud kurcz*, mies* udko/udka/udek/uda/ud kurcz* | 121 19.66 4.12 0 0 | 1 | piece=120
+172385 | udko/udka/udek kurcz*, udo/uda/ud kurcz* | 221 16.52 16.61 0.25 0 | 1 | piece=190
+172373 | podudz* kurcz*, palka/palki/palek kurcz* | 161 18.08 9.2 0.11 0 | 1 | piece=90
+172390 | skrzydelk* kurcz*, skrzydel* kurcz* | 191 17.52 12.85 0 0 | 1 | piece=60
+171116 | mies* mielon* kurcz*, kurcz* mielon* mies*? | 143 17.44 8.1 0.04 0 | 1 |
+171098 | piers* indyk*, filet* indyk* piers*?, piers* indycz* | 114 23.66 1.48 0.14 0 | 1 | piece=800
+171505 | mies* mielon* indyk*, indyk* mielon* mies*?, mies* mielon* indycz* | 148 19.66 7.66 0 0 | 1 |
+174036 | wolowin* mielon*, mies* mielon* wolow*, mies* wolow* mielon* | 254 17.17 20 0 0 | 1 |
+171206 | wolowin* gulasz*?, mies* wolow* gulasz*? | 128 21.75 4.48 0.16 0 | 1 |
+167902 | wieprzowin* mielon*, mies* mielon* wieprzow*, mies* wieprzow* mielon* | 263 16.88 21.19 0 0 | 1 |
+167818 | schab* kosc*? bez? srodkow*? | 198 19.74 12.58 0 0 | 1 | slice=100 piece=100
+167843 | lopatk* wieprzow* kosc*? bez?, karkowk* wieprzow*? kosc*? bez?, karczek* wieprzow*? | 236 17.18 17.99 0 0 | 1 | slice=120
+168249 | poledwicz* wieprzow* | 109 20.95 2.17 0 0 | 1 | piece=450
+167853 | zeberk* wieprzow*?, zeberek wieprzow*? | 277 15.47 23.4 0 0 | 1 |
+168277 | bocz* wedzon*? surow*? parzon*? | 393 13.66 37.13 0 0 | 1 | slice=15 pack=150
+167812 | bocz* swiez*, bocz* surow* swiez* | 518 9.34 53.01 0 0 | 1 |
+173864 | szynk* wieprzow*? gotowan*? konserwow*? | 164 16.6 8.8 3.63 0 | 1 | slice=20
+174603 | salami | 425 21.7 37 1.2 0 | 1 | slice=8
+173859 | chorizo | 296 13.63 25.1 3.78 0 | 1 | slice=8 piece=60
+172954 | kielbas* wieprzow*? slask*? wiejsk*? podwawelsk*? zwyczajn*? | 301 12.07 26.56 1.98 0 | 1 | piece=120 slice=10
+172968 | parowk*, parowek | 290 10.26 25.76 4.17 0 | 1 | piece=50
+174370 | jagniecin* mielon*, mies* mielon* jagniec* | 282 16.56 23.41 0 0 | 1 |
+171060 | watrobk* kurcz*? drobiow*?, watrobek kurcz*? drobiow*? | 119 16.92 4.83 0.73 0 | 1 | piece=40
+175167 | losos* atlantyck*? filet*? norwesk*? skor*? bez?, filet* losos* skor*? bez? | 208 20.42 13.42 0 0 | 1 | piece=150 slice=150
+173687 | losos* wedzon* plast*? zimno? | 117 18.28 4.32 0 0 | 1 | slice=20 pack=100
+171955 | dorsz* filet*? atlantyck*?, filet* dorsz* | 82 17.81 0.67 0 0 | 1 | piece=150
+171986 | tunczyk* sosie wlasn*, tunczyk* puszk*/puszce sosie? wlasn*?, tunczyk* wlasn* sosie, tunczyk* wodzie | 116 25.51 0.82 0 0 | 1 | can=120
+173708 | tunczyk* olej*, tunczyk* oliwa/oliwy/oliwie | 198 29.13 8.21 0 0 | 1 | can=120
+175119 | makrel* swiez*? | 205 18.6 13.89 0 0 | 1 | piece=250
+175116 | sledz* swiez*? | 158 17.96 9.04 0 0 | 1 | piece=80
+173717 | pstrag* filet*? | 141 19.94 6.18 0 0 | 1 | piece=250
+175179 | krewetk* surow*? tygrys*? obran*? mrozon*?, krewetek surow*? tygrys*? obran*? mrozon*? | 85 20.1 0.51 0 0 | 0.65 | piece=10
+# Vegetables
+170000 | cebul* bial*? zolt*? cukrow*? czerwon*?, cebulk* | 40 1.1 0.1 9.34 0 | 0.676 | piece=100 slice=10
+170005 | cebulk* dymk*, dymk*, cebul* dymk*, cebulk* zielon*, szczypior* dymk*, cebul* wiosenn* | 32 1.83 0.19 7.34 0 | 0.423 | piece=15 bunch=100
+170499 | szalotk*, cebul* szalotk*, szalotek | 72 2.5 0.1 16.8 0 | 0.676 | piece=30
+169230 | czosn* zabek/zabk*?, zabek/zabk* czosn* | 149 6.36 0.5 33.06 0 | 0.568 | clove=4 piece=4
+169246 | por/pora/pory/porow bial*? czesc*? | 61 1.5 0.3 14.15 0 | 0.376 | piece=150
+170393 | marchew* tart*/start*?, marchw* tart*/start*? | 41 0.93 0.24 9.58 0 | 0.541 | piece=80
+170417 | pietruszk* korzen*, korzen* pietruszk* | 75 1.2 0.3 17.99 0 | 0.562 | piece=80
+169988 | seler* naciow*, lodyg* seler* naciow*? | 14 0.69 0.17 2.97 0 | 0.427 | piece=40
+170400 | seler* korzeniow*?, korzen* seler* | 42 1.5 0.3 9.2 0 | 0.659 | piece=400
+169145 | burak* czerwon*? | 43 1.61 0.17 9.56 0 | 0.575 | piece=120
+170026 | ziemniak* mlod*? obran*? maczyst*?, kartofl* | 77 2.05 0.09 17.49 0 | 0.63 | piece=130
+168482 | batat*, slodk* ziemniak* | 86 1.57 0.05 20.12 0 | 0.562 | piece=250
+170457 | pomidor* dojrzal*? malinow*? podluzn*? gruntow*? | 18 0.88 0.2 3.89 0 | 0.761 | piece=150 slice=20
+170457 | pomidor* koktajlow*, pomidork* koktajlow*? cherry?, pomidor* cherry, pomidork* daktylow* | 18 0.88 0.2 3.89 0 | 0.63 | piece=15 handful=100 pack=250
+170501 | pomidor* puszk*/puszce krojon*?, pomidor* krojon* puszk*/puszce?, pomidor* pelat*, pomidor* krojon* sok/soku | 32 1.64 0.28 7.29 0 | 1.02 | can=400
+170460 | passat* pomidorow*?, przecier* pomidorow* | 38 1.65 0.21 8.98 0 | 1.06 | jar=500 piece=500 pack=500
+170459 | koncentrat* pomidorow* | 82 4.32 0.47 18.91 0 | 1.11 | jar=200 can=70
+168567 | pomidor* suszon* | 258 14.11 2.97 55.76 0 | 0.228 | piece=3
+169384 | pomidor* suszon* olej*, pomidor* suszon* oliwa/oliwy/oliwie, pomidor* suszon* zalew* | 213 5.06 14.08 23.33 0 | 0.465 | piece=5 jar=150
+170108 | papryk* czerwon* swiez*?, papryk* zolt*, papryk* pomaranczow* | 26 0.99 0.3 6.03 0 | 0.63 | piece=180
+170427 | papryk* zielon* | 20 0.86 0.17 4.64 0 | 0.63 | piece=180
+170106 | papryczk* chili? czerwon*? ostr*?, papryczk* chilli czerwon*?, chili swiez* | 40 1.87 0.44 8.81 0 | 0.634 | piece=15
+168576 | jalapen*, papryczk* jalapen*, papryk* jalapen* | 29 0.91 0.37 6.5 0 | 0.38 | piece=14 slice=2
+168409 | ogorek* szklarniow*? gruntow*? zielon*?, ogork* szklarniow*? gruntow*? zielon*? | 15 0.65 0.11 3.63 0 | 0.44 | piece=200
+169379 | ogorek* kiszon*, ogork* kiszon* | 11 0.33 0.2 2.26 0 | 0.655 | piece=65
+169291 | cukini* | 17 1.21 0.32 3.11 0 | 0.524 | piece=300
+169228 | baklazan* | 25 0.98 0.18 5.88 0 | 0.347 | piece=350
+170379 | brokul* | 34 2.82 0.37 6.64 0 | 0.385 | piece=400
+169986 | kalafior* | 25 1.92 0.28 4.97 0 | 0.452 | piece=800
+169975 | kapust* bial*? mlod*? | 25 1.28 0.1 5.8 0 | 0.376 | piece=1500
+169977 | kapust* czerwon* | 31 1.43 0.16 7.37 0 | 0.376 | piece=1100
+169979 | kapust* pekinsk* | 16 1.2 0.2 3.23 0 | 0.321 | piece=800
+170390 | pak choi?, pak choy | 13 1.5 0.2 2.18 0 | 0.296 | piece=200
+169279 | kapust* kiszon*, kapust* kwaszon* | 19 0.91 0.14 4.28 0 | 0.6 |
+170392 | kimchi | 15 1.1 0.5 2.4 0 | 0.634 |
+168462 | szpinak* baby?, lisc* szpinak* | 23 2.86 0.39 3.63 0 | 0.127 | handful=30 pack=125
+168421 | jarmuz* | 35 2.92 1.49 4.42 0 | 0.0888 | handful=20
+169247 | salat* rzymsk*?, lisc* salat* | 17 1.23 0.3 3.29 0 | 0.199 | piece=250 handful=20 slice=10
+169248 | salat* lodow* | 14 0.9 0.14 2.97 0 | 0.304 | piece=500
+169387 | rukol* | 25 2.58 0.66 3.65 0 | 0.0845 | handful=20 pack=100
+169251 | pieczark* brazow*?, pieczarek brazow*? | 22 3.09 0.34 3.26 0 | 0.296 | piece=20
+168580 | boczniak* | 33 3.31 0.41 6.09 0 | 0.363 | piece=25
+169242 | shiitake, grzyb* shiitake | 34 2.24 0.49 6.79 0 | 0.35 | piece=19
+168448 | dyni* hokkaido? miazsz*? | 26 1 0.1 6.5 0 | 0.49 | piece=1200
+169295 | dyni* pizmow* | 45 1 0.1 11.69 0 | 0.592 | piece=1200
+168389 | szparag* zielon*? bial*? | 20 2.2 0.12 3.88 0 | 0.566 | piece=16 bunch=500
+169961 | fasolk* szparagow* | 31 1.83 0.22 6.97 0 | 0.423 |
+170016 | groszek* zielon*? mrozon*?, groszk* zielon*? mrozon*? | 77 5.22 0.4 13.62 0 | 0.566 |
+168411 | edamame | 121 11.91 5.2 8.91 0 | 0.655 |
+169998 | kukurydz* kolb*? | 86 3.27 1.35 18.7 0 | 0.613 | piece=102
+168543 | kukurydz* puszk*/puszce, kukurydz* konserwow* | 79 2.41 0.5 19.44 0 | 0.888 | can=285
+169276 | rzodkiew* czerwon*? | 16 0.68 0.1 3.4 0 | 0.49 | piece=10 bunch=150
+169385 | fenkul*, koper/kopru wlosk* | 31 1.24 0.2 7.3 0 | 0.368 | piece=234
+169094 | oliwk* czarn*, oliwek czarn* | 116 0.84 10.9 6.04 0 | 0.568 | piece=4
+169096 | oliwk* zielon*?, oliwek zielon*? | 145 1.03 15.32 3.84 0 | 0.6 | piece=3
+172238 | kapar* | 23 2.36 0.86 4.89 0 | 0.581 |
+171705 | awokado | 160 2 14.66 8.53 0 | 0.634 | piece=140
+169231 | imbir* swiez*? korzen*? tart*/start*?, korzen* imbir* | 80 1.82 0.75 17.77 0 | 0.406 | cm=6 piece=30 slice=2
+170416 | natk* pietruszk*? zielon*? posiekan*?, pietruszk* zielon*? natk*? lisc*? | 36 2.97 0.79 6.33 0 | 0.254 | bunch=40 sprig=1 handful=10
+172233 | koper/kopru/koperek/koperk* swiez*?, koper* swiez*? | 43 3.46 1.12 7.02 0 | 0.1 | bunch=25 sprig=0.5 handful=8
+172232 | bazyli* swiez*? lisc*?, lisc* bazyli* swiez*? | 23 3.15 0.64 2.65 0 | 0.101 | bunch=30 sprig=2 handful=10 piece=0.5
+169997 | kolendr* swiez*? lisc*? natk*?, lisc* kolendr* | 23 2.13 0.52 3.67 0 | 0.0676 | bunch=40 sprig=2 handful=10
+169994 | szczypior*, szczypiork* | 30 3.27 0.73 4.35 0 | 0.203 | bunch=25 handful=10
+173475 | miet* swiez*? lisc*?, lisc* miet* | 44 3.29 0.73 8.41 0 | 0.385 | bunch=25 sprig=1.5 handful=8
+173470 | tymian* swiez* | 101 5.56 1.68 24.45 0 | 0.162 | sprig=0.5
+173473 | rozmaryn* swiez* | 131 3.31 5.86 20.7 0 | 0.142 | sprig=1
+# Legumes and soy
+173756 | ciecierzyc* such* | 378 20.47 6.04 62.95 0 | 0.845 |
+173800 | ciecierzyc* puszk*/puszce? ugotowan*? konserwow*?, cieciork* puszk*/puszce? | 139 7.05 2.77 22.53 0 | 0.65 | can=240 jar=240
+172420 | soczewic* zielon*? brazow*? such*? | 352 24.63 1.06 63.35 0 | 0.811 |
+174284 | soczewic* czerwon* such*? | 358 23.91 2.17 63.1 0 | 0.811 |
+174285 | fasol* czerwon* puszk*/puszce? konserwow*?, fasol* puszk*/puszce czerwon*? | 124 7.98 1.05 21.49 0 | 0.7 | can=240
+175204 | fasol* bial* puszk*/puszce | 114 7.26 0.29 21.2 0 | 1.11 | can=240
+175202 | fasol* bial* such*?, fasol* jas* such*? | 333 23.36 0.85 60.27 0 | 0.854 |
+172475 | tofu naturaln*? tward*? | 144 17.27 8.72 2.78 0 | 1.07 | pack=180 piece=180
+172442 | miso, pasta/pasty miso | 198 12.79 6.01 25.37 0 | 1.16 |
+# Sauces and broth
+174277 | sos/sosu sojow* jasn*? ciemn*? | 53 8.14 0.57 4.93 0 | 1.08 |
+174531 | sos/sosu rybn* | 35 5.06 0.01 3.64 0 | 1.22 |
+174529 | sos/sosu ostrygow* | 51 1.35 0.25 10.92 0 | 1.22 |
+171610 | sos/sosu worcest* | 77 0 0 19.17 0 | 1.16 |
+172886 | sos/sosu hoisin | 220 3.31 3.39 44.08 0 | 1.08 |
+171167 | sos/sosu teriyaki | 89 5.93 0.02 15.56 0 | 1.22 |
+171186 | srirach*, sos/sosu srirach* | 93 1.93 0.93 19.16 0 | 1.32 |
+174523 | sos/sosu bbq, sos/sosu barbecue | 172 0.82 0.63 40.77 0 | 1.18 |
+168556 | ketchup* lagodn*? pikantn*?, keczup* | 101 1.04 0.1 27.4 0 | 1.01 |
+172234 | musztard* sarepsk*? dijon*? stolow*? delikates*? francusk*? | 60 3.74 3.34 5.83 0 | 1.05 |
+171580 | pesto zielon*? bazyliow*? | 426 5 42.42 6.14 0 | 1.03 | jar=190
+173472 | chrzan* tart*/start*? | 48 1.18 0.69 11.29 0 | 1.01 |
+172241 | ocet* balsamiczn*, oct* balsamiczn* | 88 0.49 0 17.03 0 | 1.08 |
+173469 | ocet* jablkow*, oct* jablkow* | 21 0 0 0.93 0 | 1.01 |
+172240 | ocet* winn*, oct* winn* | 19 0.04 0 0.27 0 | 1.01 |
+172237 | ocet* spirytusow*? ryzow*?, oct* spirytusow*? ryzow*? | 18 0 0 0.04 0 | 1.01 |
+171583 | bulion* warzywn*? gorac*?, wywar* warzywn*? | 5 0.24 0.07 0.93 0 | 0.934 |
+174536 | bulion* drobiow*, bulion* wolow*, rosol* drobiow*?, rosol* wolow*, wywar* miesn* | 6 0.64 0.21 0.44 0 | 1.05 |
+171563 | kostka/kostki/kostek rosolow* drobiow*?, kostka/kostki/kostek bulionow* warzywn*? drobiow*? wolow*?, bulion* kostc*, kostka/kostki/kostek bulion* warzywn*? drobiow*? wolow*? | 198 14.6 4.7 23.5 0 | 1 | piece=10
+173647 | woda/wody ciepl*? zimn*? letni*? gorac*? przegotowan*? mineraln*? gazowan*? gotowan*? makaron*? po? | 0 0 0 0 0 | 1 |
+# Fruit
+171688 | jablk* kwasn*? slodk*?, jablek kwasn*? | 52 0.26 0.17 13.81 0 | 0.528 | piece=170
+173944 | banan* dojrzal*? | 89 1.09 0.33 22.84 0 | 0.634 | piece=110
+167747 | sok/soku cytryn* | 22 0.35 0.24 6.9 0 | 1.03 | piece=40
+167746 | cytryn* sok/soku? | 29 1.1 0.3 9.32 0 | 0.896 | piece=80 slice=8
+167749 | skork* cytryn* otart*? tart*/start*?, skork* otart* cytryn* | 47 1.5 0.3 16 0 | 0.406 | piece=5
+168156 | sok/soku limonk*/limonek, limonk*/limonek sok/soku? | 25 0.42 0.07 8.42 0 | 1.02 | piece=40
+169097 | pomarancz* sok/soku? | 47 0.94 0.12 11.75 0 | 0.761 | piece=140 slice=15
+169098 | sok/soku pomarancz* | 45 0.7 0.2 10.4 0 | 1.05 | piece=80
+167762 | truskaw* mrozon*? | 32 0.67 0.3 7.68 0 | 0.642 | piece=12 handful=80
+167755 | malin* mrozon*? | 52 1.2 0.65 11.94 0 | 0.52 | piece=2 handful=60
+171711 | borowk* amerykansk*? mrozon*?, borowek amerykansk*? mrozon*?, jagod* mrozon*? | 57 0.74 0.33 14.49 0 | 0.626 | handful=60
+173946 | jezyn* mrozon*? | 43 1.39 0.49 9.61 0 | 0.609 | handful=60
+169949 | sliwk* wegierk*?, sliwek wegierk*? | 46 0.7 0.28 11.42 0 | 0.697 | piece=40
+168162 | sliwk* suszon*, sliwek suszon* | 240 2.18 0.38 63.88 0 | 0.735 | piece=9
+169928 | brzoskwin* | 39 0.91 0.25 9.54 0 | 0.651 | piece=150
+169118 | gruszk*, gruszek | 57 0.36 0.14 15.23 0 | 0.592 | piece=170
+174683 | winogron* | 69 0.72 0.16 18.1 0 | 0.638 | handful=100
+169910 | mango | 60 0.82 0.38 14.98 0 | 0.697 | piece=250
+169124 | ananas* swiez*? | 50 0.54 0.12 13.12 0 | 0.697 | piece=905 slice=80
+167765 | arbuz* | 30 0.61 0.15 7.55 0 | 0.642 |
+171722 | zurawin* swiez*, zurawin* mrozon* | 46 0.46 0.13 11.97 0 | 0.423 |
+171723 | zurawin* suszon* | 308 0.17 1.09 82.8 0 | 0.5 | handful=40
+168165 | rodzyn* | 299 3.3 0.25 79.32 0 | 0.613 | handful=30
+173941 | morel* suszon* | 241 3.39 0.51 62.64 0 | 0.549 | piece=7
+168191 | daktyl* suszon*? | 277 1.81 0.15 74.97 0 | 0.65 | piece=12
+169134 | granat*, pestki/pestek/pestka granat*, owoc* granat* | 83 1.67 1.17 18.7 0 | 0.735 | piece=200
+168153 | kiwi | 61 1.14 0.52 14.66 0 | 0.761 | piece=69
+# Nuts and seeds
+170567 | migdal* calych? cal*? | 579 21.15 49.93 21.55 0 | 0.604 | handful=30 piece=1.2
+170568 | platki/platkow migdal*, migdal* platki/platkow, migdal* blanszowan* | 590 21.4 52.52 18.67 0 | 0.389 | handful=20
+170187 | orzech* wlosk* luskan*? | 654 15.23 65.21 13.71 0 | 0.495 | handful=30 piece=5
+170581 | orzech* laskow* luskan*? | 628 14.95 60.75 16.7 0 | 0.571 | handful=30 piece=1.3
+170162 | orzech* nerkow*, nerkowc* | 553 18.22 43.85 30.19 0 | 0.55 | handful=30
+170184 | pistacj* luskan*? niesolon*?, orzech* pistacjow* | 560 20.16 45.32 27.17 0 | 0.52 | handful=30
+170591 | orzeszk* piniow*, orzech* piniow*, pinol* | 673 13.69 68.37 13.08 0 | 0.571 | handful=30
+172430 | orzeszk* ziemn*, orzech* ziemn*, orzech* arachidow*, orzeszk* arachidow*, fistaszk* | 567 25.8 49.24 16.13 0 | 0.617 | handful=30
+172470 | maslo/masla orzechow*, past* orzechow* | 598 22.21 51.36 22.31 0 | 1.09 |
+170170 | wiork* kokosow*, wiorek kokosow* | 660 6.88 64.53 23.65 0 | 0.35 |
+170173 | mlek* kokosow* puszk*/puszce?, mleczk* kokosow* | 197 2.02 21.33 2.81 0 | 0.955 | can=400
+170150 | sezam/sezamu bial*? czarn*? prazon*?, ziarn* sezam/sezamu prazon*? | 573 17.73 49.67 23.45 0 | 0.609 |
+168604 | tahin*, past* tahin*, past* sezamow* | 592 17.4 53.01 21.5 0 | 1.01 |
+170562 | slonecznik* luskan*? pestki/pestek?, pestki/pestek/pestka slonecznik*, ziarn* slonecznik* | 584 20.78 51.46 20 0 | 0.592 | handful=25
+170556 | pestki/pestek/pestka dyni* | 559 30.23 49.05 10.71 0 | 0.545 | handful=25
+170554 | nasion* chia, chia | 486 16.54 30.74 42.12 0 | 0.7 |
+169414 | siemi* lnian* mielon*?, nasion* lnu | 534 18.29 42.16 28.88 0 | 0.71 |
+171330 | maka/maki/make niebiesk*, mak, maku | 525 17.99 41.56 28.13 0 | 0.568 |
+# Spices
+173468 | sol/soli kuchenn*? morsk*? himalajsk*? czarn*?, soli morsk*? | 0 0 0 0 0 | 1.23 |
+170931 | pieprz* czarn*? mielon*? ziarn*? bial*? swiezo? | 251 10.39 3.26 63.95 0 | 0.467 | piece=0.05
+170932 | pieprz* cayenne mielon*?, cayenne, pieprz* kajensk* | 318 12.01 17.27 56.63 0 | 0.365 |
+171319 | chili mielon*? platk*? proszk*?, platki/platkow chili, chilli mielon*? platk*? proszk*?, platki/platkow chilli | 282 13.46 14.28 49.7 0 | 0.548 |
+171320 | cynamon* mielon*? cejlonsk*? | 247 3.99 1.24 80.59 0 | 0.527 |
+170923 | kmin* rzymsk* mielon*?, kumin* | 375 17.81 22.27 44.24 0 | 0.426 |
+170922 | kolendr* mielon*, ziarn* kolendr*, kolendr* ziarn* | 298 12.37 17.77 54.99 0 | 0.365 |
+170924 | curry proszk*?, przypraw* curry | 325 14.29 14.01 55.83 0 | 0.406 |
+172231 | kurkum* mielon*? | 312 9.68 3.25 67.14 0 | 0.609 |
+171328 | oregano suszon*? | 265 9 4.28 68.92 0 | 0.203 |
+171317 | bazyli* suszon* | 233 22.98 4.07 47.75 0 | 0.142 |
+170938 | tymian* suszon*? | 276 9.11 7.43 63.94 0 | 0.203 | sprig=0.5
+170928 | majeran* suszon*? | 271 12.66 7.04 60.56 0 | 0.122 |
+171333 | rozmaryn* suszon*? | 331 4.88 15.22 64.06 0 | 0.243 | sprig=1
+170930 | pietruszk* suszon*, natk* suszon* pietruszk*? | 292 26.63 5.48 50.64 0 | 0.101 |
+171325 | czosn* granulowan*, czosn* proszk*, czosn* suszon* | 331 16.55 0.73 72.73 0 | 0.629 |
+171327 | cebul* granulowan*, cebul* proszk*, cebul* suszon* | 341 10.41 1.04 79.12 0 | 0.487 |
+171326 | galk* muszkatolow* mielon*? | 525 5.84 36.31 49.29 0 | 0.446 |
+170926 | imbir* mielon*, imbir* suszon*, imbir* proszk* | 335 8.98 4.24 71.62 0 | 0.365 |
+171321 | gozdzik* mielon*? | 274 5.97 13 65.53 0 | 0.426 | piece=0.1
+170919 | kardamon* mielon*? | 311 10.76 6.7 68.47 0 | 0.406 |
+170917 | lisc* laurow*, listek laurow*, listk* laurow* | 313 7.61 8.36 74.97 0 | 0.122 | piece=0.2
+171315 | ziel* angielsk*, ziar* ziel* angielsk* | 263 6.09 8.69 72.12 0 | 0.385 | piece=0.1
+173471 | ekstrakt* waniliow*, ekstrakt* wanili* | 288 0.06 0.06 12.65 34.4 | 0.852 |
+# Drinks
+174837 | wino/wina bial* wytrawn*? polwytrawn*? | 82 0.07 0 2.6 10.3 | 0.994 |
+173190 | wino/wina czerwon* wytrawn*? polwytrawn*? | 85 0.07 0 2.61 10.6 | 0.994 |
+168746 | piwo/piwa jasn*? bial*? | 43 0.46 0 3.55 3.9 | 1 | can=500
+174818 | wodk* czyst*? | 231 0 0 0 33.4 | 0.94 |
+174817 | rum/rumu bial*? ciemn*? | 231 0 0 0 33.4 | 0.94 |
+171891 | espresso, kaw* espresso? zaparzon*? | 9 0.12 0.18 1.67 0 | 1 | piece=30

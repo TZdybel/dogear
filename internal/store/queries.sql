@@ -283,3 +283,25 @@ SELECT created_at FROM imports;
 INSERT INTO imports (source_url, page_url, pasted, status, reason, stage, uploaded, source_text, title, author, cover, draft, recipe_id, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_url) DO NOTHING;
+
+-- name: ListFoods :many
+SELECT * FROM foods;
+
+-- name: SaveFood :exec
+INSERT INTO foods (language, name, unit, known, kcal, protein, fat, carbs, grams, ai_model, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (language, name, unit) DO UPDATE
+SET known = excluded.known, kcal = excluded.kcal, protein = excluded.protein, fat = excluded.fat, carbs = excluded.carbs,
+    grams = excluded.grams, ai_model = excluded.ai_model, created_at = excluded.created_at;
+
+-- name: PurgeFoods :execrows
+-- Those without an answer are asked again some day.
+DELETE FROM foods WHERE known = 0 AND created_at < ?;
+
+-- name: ListUsedIngredients :many
+-- Every ingredient outside the trash, once for each way it is measured.
+SELECT DISTINCT r.language, i.name, i.name_after_amount, i.unit, CAST(i.amount IS NOT NULL AS INTEGER) AS has_amount
+FROM ingredients i
+JOIN ingredient_sections s ON s.id = i.section_id
+JOIN recipes r ON r.id = s.recipe_id
+WHERE r.deleted_at IS NULL;

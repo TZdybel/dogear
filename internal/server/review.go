@@ -505,6 +505,7 @@ func (s *server) handleSaveDraft(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			s.Logger.Info("draft saved as recipe", "import", i.ID, "id", id)
+			s.wake()
 			toRecipe(w, r, id, "saved")
 			return
 		case errors.Is(err, store.ErrKnown):
