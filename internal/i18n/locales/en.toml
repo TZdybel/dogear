@@ -114,7 +114,6 @@ imports_off = "Links are only saved for now. To turn them into recipes, set the 
 
 # To review
 links_empty = "Nothing here yet. Share a link to Dogear from TikTok, Instagram or Chrome, or add one with +."
-links_saved = "In the cookbook"
 link_import = "Import"
 link_retry = "Try again"
 link_review = "Review"
@@ -131,6 +130,7 @@ import_needs_video_hint = "The description is not the whole recipe. {{.Missing}}
 import_no_recipe = "No recipe found."
 import_duplicate = "The same post is already here."
 import_has_recipe = "This recipe is already in the cookbook."
+import_in_trash = "This recipe is in the trash. You can restore it."
 import_next_try = "Next try: {{.Time}}."
 import_missing = "Missing: {{.What}}."
 missing_ingredients = "ingredients"
@@ -213,6 +213,7 @@ original_button = "Original"
 author_calories = "Calories, according to the author: {{.Text}}"
 error_draft_changed = "This draft changed while you were editing, because Dogear watched the video. Below is the new version. Your changes were not saved."
 error_draft_saved = "Someone else has just saved this draft. You will find the recipe in the cookbook."
+error_link_known = "The recipe from this link is already in the cookbook or in the trash. It can't be added twice."
 
 # Settings: export and what runs by itself
 settings_title = "Settings"

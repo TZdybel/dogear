@@ -23,6 +23,9 @@ var ErrNotFound = errors.New("recipe not found")
 // read for editing.
 var ErrChanged = errors.New("recipe changed in the meantime")
 
+// ErrKnown means that there is a recipe from the same link already.
+var ErrKnown = errors.New("the link has a recipe already")
+
 // Categories are the fixed category codes, in the order they are shown.
 var Categories = []string{"breakfast", "dinner", "soup", "salad", "snack", "dessert", "baking", "drinks"}
 

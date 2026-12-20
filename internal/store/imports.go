@@ -68,6 +68,7 @@ type Import struct {
 	CreatedAt   time.Time
 	RemovedAt   time.Time
 	RecipeID    int64 // the recipe made from it, if that is not in the trash
+	TrashedID   int64 // the recipe made from it, if that is in the trash
 }
 
 // URL is the best address known.
@@ -116,7 +117,9 @@ type NewImport struct {
 
 // AddImport saves a link or text and puts it in the queue. A link that was
 // saved before is not added again: existed is true then, and an import that
-// had not been started, had failed or was removed starts now.
+// had not been started, had failed or was removed starts now. Nothing starts
+// if the link has a recipe, also one in the trash: restored, it would be in
+// the cookbook twice.
 func (s *Store) AddImport(ctx context.Context, n NewImport, now time.Time) (id int64, existed bool, err error) {
 	ms := now.UTC().UnixMilli()
 	n.PageURL = cmp.Or(n.PageURL, n.SourceURL)
@@ -125,7 +128,13 @@ func (s *Store) AddImport(ctx context.Context, n NewImport, now time.Time) (id i
 			old, err := q.FindImportByURL(ctx, db.FindImportByURLParams{SourceUrl: nullText(n.SourceURL), PageUrl: nullText(n.PageURL)})
 			if err == nil {
 				id, existed = old.ID, true
-				if n.Wait && s.recipeDeleted(ctx, q, old) {
+				if old.RecipeID.Valid {
+					if old.RemovedAt.Valid {
+						_, err = q.RestoreImport(ctx, old.ID)
+					}
+					return err
+				}
+				if n.Wait && recipeGone(old) {
 					_, err := q.ReopenImport(ctx, old.ID)
 					return err
 				}
@@ -136,7 +145,7 @@ func (s *Store) AddImport(ctx context.Context, n NewImport, now time.Time) (id i
 					_, err := q.RestoreImport(ctx, old.ID)
 					return err
 				}
-				return s.startAgain(ctx, q, old, n.Text, now)
+				return startAgain(ctx, q, old, n.Text, now)
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
@@ -162,7 +171,8 @@ func (s *Store) AddImport(ctx context.Context, n NewImport, now time.Time) (id i
 		if n.SourceURL == "" {
 			return nil
 		}
-		// A recipe written by hand may already have this source.
+		// A recipe written by hand may already have this source. Its import
+		// may also have been removed.
 		recipe, err := q.FindRecipeByURL(ctx, db.FindRecipeByURLParams{SourceUrl: n.SourceURL, PageUrl: n.PageURL})
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -180,25 +190,20 @@ func (s *Store) AddImport(ctx context.Context, n NewImport, now time.Time) (id i
 	return id, existed, nil
 }
 
-// startAgain starts a known import again if that makes sense after it was
-// shared once more.
-func (s *Store) startAgain(ctx context.Context, q *db.Queries, old db.Import, text string, now time.Time) error {
-	if text != "" && Status(old.Status) != Working && !s.recipeLives(ctx, q, old.RecipeID) {
+// startAgain starts a known import without a recipe again if that makes sense
+// after it was shared once more.
+func startAgain(ctx context.Context, q *db.Queries, old db.Import, text string, now time.Time) error {
+	if text != "" && Status(old.Status) != Working {
 		_, err := q.StartImportFromText(ctx, db.StartImportFromTextParams{Now: nullTime(now), SourceText: text, ID: old.ID})
 		return err
 	}
 	switch Status(old.Status) {
-	case Received, Failed:
+	case Received, Failed, Saved, Duplicate: // what a duplicate repeats may be gone by now
 		_, err := q.StartImport(ctx, db.StartImportParams{Now: nullTime(now), ID: old.ID})
 		return err
 	case NeedsVideo, NoRecipe: // sharing it once more is like a tap
 		if Stage(old.Stage) == StageWatch && !old.RemovedAt.Valid {
 			_, err := q.StartVideo(ctx, db.StartVideoParams{Now: nullTime(now), ID: old.ID})
-			return err
-		}
-	case Saved, Duplicate: // what a duplicate repeats may be gone by now
-		if !s.recipeLives(ctx, q, old.RecipeID) {
-			_, err := q.StartImport(ctx, db.StartImportParams{Now: nullTime(now), ID: old.ID})
 			return err
 		}
 	}
@@ -218,25 +223,24 @@ func (s *Store) recipeLives(ctx context.Context, q *db.Queries, id sql.NullInt64
 	return err == nil && !r.DeletedAt.Valid
 }
 
-// recipeDeleted reports whether an import became a recipe that is now in the
-// trash or gone. Such an import is not on the list, and its link counts as
-// new when it is shared again.
-func (s *Store) recipeDeleted(ctx context.Context, q *db.Queries, i db.Import) bool {
-	done := Status(i.Status) == Saved || Status(i.Status) == Duplicate && i.RecipeID.Valid
-	return done && !s.recipeLives(ctx, q, i.RecipeID)
-}
+// recipeGone reports whether an import became a recipe that was deleted for
+// good. Its link counts as new when it is shared again.
+func recipeGone(i db.Import) bool { return Status(i.Status) == Saved && !i.RecipeID.Valid }
 
 // ListReview returns up to limit imports for the "To review" page, newest
-// first. Those whose recipe was deleted are not among them.
-func (s *Store) ListReview(ctx context.Context, limit int) ([]Import, error) {
-	rows, err := s.queries.ListReview(ctx, int64(limit))
+// first. Those with a recipe are not among them, except for shared, the one
+// that someone has just shared.
+func (s *Store) ListReview(ctx context.Context, shared int64, limit int) ([]Import, error) {
+	rows, err := s.queries.ListReview(ctx, db.ListReviewParams{Shared: shared, Max: int64(limit)})
 	if err != nil {
 		return nil, fmt.Errorf("listing links to review: %w", err)
 	}
 	out := make([]Import, 0, len(rows))
 	for _, r := range rows {
 		i := importFrom(r.Import)
-		i.RecipeID = r.LiveRecipe
+		if r.LiveRecipe == 0 {
+			i.RecipeID, i.TrashedID = 0, i.RecipeID
+		}
 		out = append(out, i)
 	}
 	return out, nil
@@ -252,7 +256,9 @@ func (s *Store) ListImports(ctx context.Context, limit int) ([]Import, error) {
 	out := make([]Import, 0, len(rows))
 	for _, r := range rows {
 		i := importFrom(r.Import)
-		i.RecipeID = r.LiveRecipe
+		if r.LiveRecipe == 0 {
+			i.RecipeID, i.TrashedID = 0, i.RecipeID
+		}
 		out = append(out, i)
 	}
 	return out, nil
@@ -271,7 +277,7 @@ func (s *Store) GetImport(ctx context.Context, id int64) (*Import, error) {
 		}
 		out = importFrom(row)
 		if !s.recipeLives(ctx, q, row.RecipeID) {
-			out.RecipeID = 0
+			out.RecipeID, out.TrashedID = 0, out.RecipeID
 		}
 		return nil
 	})
@@ -339,14 +345,11 @@ func (s *Store) PurgeImports(ctx context.Context, before time.Time) (int64, erro
 }
 
 // SaveDraft makes a recipe from a checked draft and closes its import. It
-// returns ErrChanged if someone else has already done so.
+// returns ErrChanged if someone else has already done so, and ErrKnown if the
+// link has another recipe, also one in the trash.
 func (s *Store) SaveDraft(ctx context.Context, importID int64, r *Recipe, now time.Time) (int64, error) {
 	var id int64
 	err := s.inTx(ctx, func(q *db.Queries) error {
-		var err error
-		if id, err = createRecipe(ctx, q, r, now); err != nil {
-			return err
-		}
 		old, err := q.GetImport(ctx, importID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
@@ -356,6 +359,16 @@ func (s *Store) SaveDraft(ctx context.Context, importID int64, r *Recipe, now ti
 		}
 		if s.recipeLives(ctx, q, old.RecipeID) {
 			return ErrChanged
+		}
+		_, err = q.FindRecipeByURL(ctx, db.FindRecipeByURLParams{SourceUrl: old.SourceUrl.String, PageUrl: old.PageUrl})
+		if err == nil || old.RecipeID.Valid {
+			return ErrKnown
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if id, err = createRecipe(ctx, q, r, now); err != nil {
+			return err
 		}
 		n, err := q.CloseImport(ctx, db.CloseImportParams{RecipeID: sql.NullInt64{Int64: id, Valid: true}, ID: importID})
 		if err == nil && n == 0 {
@@ -480,19 +493,16 @@ func draftJSON(d *Draft) (string, error) {
 	return string(data), err
 }
 
-// FindOther looks for the same post under another import or recipe. Both
-// numbers are 0 if there is none.
+// FindOther looks for the same post under another import or recipe, also one
+// in the trash. Both numbers are 0 if there is none.
 func (s *Store) FindOther(ctx context.Context, id int64, pageURL string) (importID, recipeID int64, err error) {
 	err = s.inTx(ctx, func(q *db.Queries) error {
 		other, err := q.FindImportByURL(ctx, db.FindImportByURLParams{SourceUrl: nullText(pageURL), PageUrl: nullText(pageURL)})
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if err == nil && other.ID != id && !other.RemovedAt.Valid && !s.recipeDeleted(ctx, q, other) {
-			importID = other.ID
-			if s.recipeLives(ctx, q, other.RecipeID) {
-				recipeID = other.RecipeID.Int64
-			}
+		if err == nil && other.ID != id && (other.RecipeID.Valid || !other.RemovedAt.Valid && !recipeGone(other)) {
+			importID, recipeID = other.ID, other.RecipeID.Int64
 			return nil
 		}
 		recipeID, err = q.FindRecipeByURL(ctx, db.FindRecipeByURLParams{SourceUrl: pageURL, PageUrl: pageURL})

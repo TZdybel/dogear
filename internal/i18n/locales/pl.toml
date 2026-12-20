@@ -114,7 +114,6 @@ imports_off = "Na razie linki są tylko zapisywane. Żeby zamieniały się w prz
 
 # To review
 links_empty = "Na razie pusto. Udostępnij link do Dogear z TikToka, Instagrama lub Chrome albo dodaj go przyciskiem +."
-links_saved = "W książce"
 link_import = "Importuj"
 link_retry = "Spróbuj ponownie"
 link_review = "Sprawdź"
@@ -131,6 +130,7 @@ import_needs_video_hint = "Opis to nie cały przepis. {{.Missing}}"
 import_no_recipe = "Nie znaleziono przepisu."
 import_duplicate = "Ten sam post już tu jest."
 import_has_recipe = "Ten przepis jest już w książce."
+import_in_trash = "Ten przepis jest w koszu. Możesz go przywrócić."
 import_next_try = "Następna próba: {{.Time}}."
 import_missing = "Brakuje: {{.What}}."
 missing_ingredients = "składniki"
@@ -213,6 +213,7 @@ original_button = "Oryginał"
 author_calories = "Kalorie według autora: {{.Text}}"
 error_draft_changed = "Ten szkic zmienił się w trakcie Twojej edycji, bo Dogear obejrzał film. Poniżej jest nowa wersja. Twoje zmiany nie zostały zapisane."
 error_draft_saved = "Ktoś inny właśnie zapisał ten szkic. Przepis jest już w książce."
+error_link_known = "Przepis z tego linku jest już w książce albo w koszu. Nie można dodać go drugi raz."
 
 # Settings: export and what runs by itself
 settings_title = "Ustawienia"

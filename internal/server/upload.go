@@ -35,11 +35,7 @@ type Videos interface {
 // handleVideoPage offers to upload a video for a link.
 func (s *server) handleVideoPage(w http.ResponseWriter, r *http.Request) {
 	i := s.getImport(w, r)
-	if i == nil {
-		return
-	}
-	if i.RecipeID != 0 {
-		toRecipe(w, r, i.RecipeID, "")
+	if i == nil || closed(w, r, i) {
 		return
 	}
 	s.render(w, http.StatusOK, "video", s.videoPage(r, i))
@@ -60,6 +56,8 @@ func (s *server) handleVideo(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case i.RecipeID != 0:
 		message = "error_draft_saved"
+	case i.TrashedID != 0:
+		message = "error_link_known"
 	case i.Status != store.Working:
 		name, message, status = s.receiveVideo(w, r)
 	}

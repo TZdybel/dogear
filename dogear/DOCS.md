@@ -84,8 +84,9 @@ network, allow it. Dogear then appears in the share menu of other apps.
 - *Write by hand* under **+** opens an empty recipe. Only the name is required.
   Type one ingredient per line, such as "2 tbsp butter", or paste a whole list.
 - The folded corner shows the rating. Tap it on a recipe page to rate.
-- Deleted recipes stay in the trash for 30 days. Share the link again to import
-  such a recipe anew.
+- Deleted recipes stay in the trash for 30 days.
+- The same link can't be imported twice. If its recipe is in the trash, Dogear
+  offers to restore it. Once it is gone from there, the link can be imported again.
 - Drag and zoom a picture on its plate in the form. The cookbook shows exactly
   that part.
 - *Settings* (the gear on the first page) has the export: one ZIP with

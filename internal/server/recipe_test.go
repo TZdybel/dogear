@@ -295,11 +295,10 @@ func TestWriteRecipeFromLink(t *testing.T) {
 	wantText(t, body(t, h, "/review", nil), `href="/review/1"`)
 	wantText(t, body(t, h, "/review/1", nil), `value="https://example.com/soup"`)
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Soup"}, "source_url": {"https://example.com/soup"}})
-	review := body(t, h, "/review", nil)
-	wantText(t, review, `href="`+at+`"`, "Open recipe")
-	if strings.Contains(review, `class="badge"`) {
-		t.Error("a link with a recipe still counts")
+	if review := body(t, h, "/review", nil); strings.Contains(review, `class="badge"`) || strings.Contains(review, "example.com/soup") {
+		t.Error("a link with a recipe is still to review")
 	}
+	wantText(t, body(t, h, "/review?existing=1", nil), `href="`+at+`"`, "Open recipe")
 }
 
 func upload(t *testing.T, h http.Handler, field string, data []byte, headers map[string]string) *httptest.ResponseRecorder {

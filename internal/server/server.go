@@ -30,7 +30,7 @@ const maxBody = 64 << 10
 type Store interface {
 	AddImport(ctx context.Context, n store.NewImport, now time.Time) (id int64, existed bool, err error)
 	ListImports(ctx context.Context, limit int) ([]store.Import, error)
-	ListReview(ctx context.Context, limit int) ([]store.Import, error)
+	ListReview(ctx context.Context, shared int64, limit int) ([]store.Import, error)
 	CountOpenImports(ctx context.Context) (int, error)
 	GetImport(ctx context.Context, id int64) (*store.Import, error)
 	StartImport(ctx context.Context, id int64, now time.Time) error

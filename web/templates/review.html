@@ -5,15 +5,6 @@
   {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{end}}
   {{if gt .Waiting 1}}<form class="waiting box" method="post" action="/review/videos"><span>{{t "videos_waiting" "Count" .Waiting}}</span><button class="button button-small" type="submit">{{t "videos_start_all"}}</button></form>{{end}}
   <div id="links" hx-get="/review?highlight={{.Highlight}}" hx-trigger="every 5s" hx-swap="innerMorph">{{template "links" .}}</div>
-  {{if .Saved}}
-  <details class="saved-links">
-    <summary>{{t "links_saved"}} <span class="muted">({{len .Saved}})</span></summary>
-    <ol class="links">{{range .Saved}}
-      <li class="link link-saved" id="import-{{.ID}}">{{template "link-head" .}}
-        <div class="link-do"><a class="button button-small" href="/recipes/{{.RecipeID}}">{{t "link_open_recipe"}}</a>{{template "link-remove" .}}</div></li>{{end}}
-    </ol>
-  </details>
-  {{end}}
 </main>
 {{template "tabs" .}}
 {{template "foot" .}}{{end}}
@@ -25,9 +16,11 @@
   <li class="link link-{{.State}}{{if eq .ID $.Highlight}} new{{end}}" id="import-{{.ID}}">
     {{template "link-head" .}}
     {{if .RecipeID}}<p class="link-state">{{t "import_has_recipe"}}</p>
+    {{else if .TrashedID}}<p class="link-state">{{t "import_in_trash"}}</p>
     {{else if .Text}}<p class="link-state" role="status">{{if eq .State "working"}}<span class="spinner" aria-hidden="true"></span>{{end}}<span><strong>{{.Text}}</strong>{{with .Hint}} {{.}}{{end}}</span></p>{{end}}
     <div class="link-do">
       {{if .RecipeID}}<a class="button button-small" href="/recipes/{{.RecipeID}}">{{t "link_open_recipe"}}</a>
+      {{else if .TrashedID}}<form method="post" action="/recipes/{{.TrashedID}}/restore"><button class="button button-small" type="submit">{{t "restore"}}</button></form>
       {{else}}
         {{if .CanReview}}<a class="button button-small" href="/review/{{.ID}}">{{t "link_review"}}</a>{{end}}
         {{if .CanWatch}}<form method="post" action="/review/{{.ID}}/watch"><button class="{{if .CanReview}}text-button{{else}}button button-small{{end}}" type="submit">{{if eq .State "needs_video" "no_recipe"}}{{t "link_watch"}}{{else}}{{t "link_watch_again"}}{{end}}</button></form>{{end}}
@@ -37,8 +30,8 @@
         {{if .CanUpload}}<a class="text-button" href="/review/{{.ID}}/video">{{t "link_upload"}}</a>{{end}}
         {{if .CanPaste}}<a class="text-button" href="/review/{{.ID}}/text">{{t "link_paste_text"}}</a>{{end}}
         {{if .CanWrite}}<a class="text-button" href="/review/{{.ID}}">{{t "link_write_recipe"}}</a>{{end}}
+        {{template "link-remove" .}}
       {{end}}
-      {{template "link-remove" .}}
     </div>
   </li>
   {{end}}

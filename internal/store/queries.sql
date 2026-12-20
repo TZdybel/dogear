@@ -9,17 +9,17 @@ SELECT * FROM imports WHERE id = ?;
 
 -- name: FindImportByURL :one
 -- The same post may have been shared under another address before. One that
--- is still of use comes before one whose recipe was deleted.
+-- is still of use comes before one whose recipe was deleted for good.
 SELECT * FROM imports
 WHERE source_url = sqlc.arg(source_url) OR source_url = sqlc.arg(page_url) OR page_url = sqlc.arg(page_url)
-ORDER BY status IN ('saved', 'duplicate')
-         AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL), id
+ORDER BY status IN ('saved', 'duplicate') AND recipe_id IS NULL, id
 LIMIT 1;
 
 -- name: FindRecipeByURL :one
+-- Also in the trash: from there it can be restored.
 SELECT id FROM recipes
-WHERE source_url IN (sqlc.arg(source_url), sqlc.arg(page_url)) AND source_url <> '' AND deleted_at IS NULL
-ORDER BY id DESC LIMIT 1;
+WHERE source_url IN (sqlc.arg(source_url), sqlc.arg(page_url)) AND source_url <> ''
+ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1;
 
 -- name: ListImports :many
 -- With the recipe made from each, or 0 if there is none outside the trash.
@@ -31,15 +31,18 @@ ORDER BY i.id DESC
 LIMIT ?;
 
 -- name: ListReview :many
--- The same without those whose recipe is in the trash or was deleted for
--- good. A duplicate without a recipe repeats another import.
+-- Only what still waits for something. The one that was just shared is there
+-- too if its recipe exists already, to say so. A duplicate without a recipe
+-- repeats another import.
 SELECT sqlc.embed(i), CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
 FROM imports i
 LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted_at IS NULL
 WHERE i.removed_at IS NULL
-  AND (r.id IS NOT NULL OR i.status NOT IN ('saved', 'duplicate') OR (i.status = 'duplicate' AND i.recipe_id IS NULL))
+  AND (i.status NOT IN ('saved', 'duplicate')
+       OR (i.status = 'duplicate' AND i.recipe_id IS NULL)
+       OR (i.id = sqlc.arg(shared) AND i.recipe_id IS NOT NULL))
 ORDER BY i.id DESC
-LIMIT ?;
+LIMIT sqlc.arg(max);
 
 -- name: CountOpenImports :one
 SELECT COUNT(*) FROM imports WHERE removed_at IS NULL AND status NOT IN ('saved', 'duplicate');
@@ -48,22 +51,23 @@ SELECT COUNT(*) FROM imports WHERE removed_at IS NULL AND status NOT IN ('saved'
 -- Puts an import in the queue and forgets what an earlier try left behind.
 UPDATE imports
 SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, draft = '',
-    recipe_id = NULL, source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = '',
+    source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = '',
     stage = '', video = '', uploaded = 0, busy_since = NULL
-WHERE id = sqlc.arg(id) AND status <> 'working';
+WHERE id = sqlc.arg(id) AND status <> 'working' AND recipe_id IS NULL;
 
 -- name: ReopenImport :execrows
--- For an import whose recipe was deleted, while nothing can be started.
+-- For an import whose recipe was deleted for good, while nothing can be
+-- started.
 UPDATE imports
-SET status = 'received', reason = '', stage = '', recipe_id = NULL, removed_at = NULL
-WHERE id = ?;
+SET status = 'received', reason = '', stage = '', removed_at = NULL
+WHERE id = ? AND recipe_id IS NULL;
 
 -- name: StartImportFromText :execrows
 UPDATE imports
 SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, draft = '',
-    recipe_id = NULL, pasted = 1, source_text = sqlc.arg(source_text), source_extra = '',
+    pasted = 1, source_text = sqlc.arg(source_text), source_extra = '',
     stage = '', video = '', uploaded = 0, busy_since = NULL
-WHERE id = sqlc.arg(id) AND status <> 'working';
+WHERE id = sqlc.arg(id) AND status <> 'working' AND recipe_id IS NULL;
 
 -- name: StartVideo :execrows
 -- The text was read before and gave no whole recipe. Only the video is left.
@@ -79,12 +83,11 @@ WHERE stage = 'watch' AND status IN ('needs_video', 'no_recipe') AND removed_at 
 -- name: StartUpload :execrows
 -- What is known from the text stays, and what the AI found in it as well.
 UPDATE imports
-SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL, recipe_id = NULL,
+SET status = 'queued', reason = '', attempts = 0, queued_at = sqlc.arg(now), next_at = NULL, removed_at = NULL,
     video = sqlc.arg(video), uploaded = 1, busy_since = NULL,
     draft = CASE WHEN stage = 'watch' THEN draft ELSE '' END,
     stage = CASE WHEN stage = 'watch' OR source_text = '' THEN 'watch' ELSE 'read' END
-WHERE imports.id = sqlc.arg(id) AND status NOT IN ('working', 'duplicate')
-  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL);
+WHERE id = sqlc.arg(id) AND status NOT IN ('working', 'duplicate') AND recipe_id IS NULL;
 
 -- name: ClaimImport :one
 UPDATE imports

@@ -273,16 +273,17 @@ func TestReviewList(t *testing.T) {
 	// An idea needs only its name.
 	mustSave(t, h, importAddress(none), fields(body(t, h, importAddress(none), nil)))
 
-	// In the trash it is not to review, and restored it is in the cookbook.
-	wantText(t, body(t, h, "/review", nil), `id="import-2"`, `class="badge">2<`)
-	do(h, "POST", "/recipes/1/trash", nil, nil)
-	page = body(t, h, "/review", nil)
-	wantText(t, page, `class="badge">2<`)
-	if strings.Contains(page, `id="import-2"`) {
-		t.Error("a recipe in the trash is still to review")
+	// With a recipe it is not to review any more, also from the trash.
+	for _, to := range []string{"", "/trash", "/restore"} {
+		if to != "" {
+			do(h, "POST", "/recipes/1"+to, nil, nil)
+		}
+		page = body(t, h, "/review", nil)
+		wantText(t, page, `class="badge">2<`)
+		if strings.Contains(page, `id="import-2"`) {
+			t.Errorf("still to review after %q", to)
+		}
 	}
-	do(h, "POST", "/recipes/1/restore", nil, nil)
-	wantText(t, body(t, h, "/review", nil), `id="import-2"`, `href="/recipes/1"`)
 
 	do(h, "POST", importAddress(failed)+"/remove", nil, nil)
 	page = body(t, h, "/review?removed=3", nil)
@@ -299,6 +300,51 @@ func TestReviewList(t *testing.T) {
 		if rec := do(h, "GET", path, nil, nil); rec.Code != http.StatusNotFound {
 			t.Errorf("GET %s: %d", path, rec.Code)
 		}
+	}
+}
+
+// TestLinkOnlyOnce: a link with a recipe is not imported again, and the page
+// says where the recipe is.
+func TestLinkOnlyOnce(t *testing.T) {
+	st := openStore(t)
+	h := newTestServerWake(t, st, func() {})
+	const link = "https://e.com/ciasto"
+	id := finished(t, st, store.NewImport{SourceURL: link, PageURL: link}, "flour 200 g", store.Result{Status: store.Ready, Draft: cake()})
+	open := fields(body(t, h, importAddress(id), nil)) // also open on another phone
+	mustSave(t, h, importAddress(id), open)
+	again := func(want ...string) {
+		t.Helper()
+		for path, field := range map[string]string{"/links": "link", "/share": "text"} {
+			rec := do(h, "POST", path, url.Values{field: {link}}, nil)
+			if at := rec.Header().Get("Location"); at != "/review?existing=1" {
+				t.Fatalf("%s: %d %s", path, rec.Code, at)
+			}
+			page := body(t, h, "/review?existing=1", nil)
+			wantText(t, page, append(want, "This link is already here.")...)
+			for _, way := range []string{`action="/review/1/`, `href="/review/1`} {
+				if strings.Contains(page, way) {
+					t.Errorf("there is still a way to add it: %s", way)
+				}
+			}
+		}
+		if i, err := st.ClaimImport(context.Background(), now); i != nil || err != nil {
+			t.Errorf("it was started: %+v %v", i, err)
+		}
+	}
+	again("already in the cookbook", `href="/recipes/1"`)
+	do(h, "POST", "/recipes/1/trash", nil, nil)
+	again("in the trash", `action="/recipes/1/restore"`)
+	for _, path := range []string{"", "/text", "/video"} {
+		if rec := do(h, "GET", importAddress(id)+path, nil, nil); rec.Header().Get("Location") != "/review?existing=1" {
+			t.Errorf("GET %s: %d %s", path, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	if rec := do(h, "POST", importAddress(id), open, nil); !strings.Contains(rec.Body.String(), "be added twice") {
+		t.Errorf("a draft that was still open: %d", rec.Code)
+	}
+	do(h, "POST", "/recipes/1/restore", nil, nil)
+	if cards, _ := st.ListCards(context.Background()); len(cards) != 1 {
+		t.Errorf("%d recipes, want 1", len(cards))
 	}
 }
 

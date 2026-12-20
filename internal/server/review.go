@@ -47,7 +47,7 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 	if id, err := strconv.ParseInt(q.Get("removed"), 10, 64); err == nil {
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_removed"), Undo: importAddress(id) + "/restore"}
 	}
-	rows, err := s.Store.ListReview(r.Context(), listLimit)
+	rows, err := s.Store.ListReview(r.Context(), p.Highlight, listLimit)
 	if err != nil {
 		s.fail(w, "loading links", err)
 		return
@@ -57,11 +57,7 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 		if st := rows[i].Status; v.CanWatch && (st == store.NeedsVideo || st == store.NoRecipe) {
 			p.Waiting++
 		}
-		if v.RecipeID != 0 && v.ID != p.Highlight {
-			p.Saved = append(p.Saved, v)
-		} else {
-			p.Links = append(p.Links, v)
-		}
+		p.Links = append(p.Links, v)
 	}
 	// What is being read right now comes first, the rest stays newest first.
 	slices.SortStableFunc(p.Links, func(a, b linkView) int {
@@ -84,7 +80,7 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 func (s *server) linkView(i *store.Import) linkView {
 	t := s.Translator
 	v := linkView{
-		ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, Cover: smallCover(i.Cover), State: string(i.Status), RecipeID: i.RecipeID,
+		ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, Cover: smallCover(i.Cover), State: string(i.Status), RecipeID: i.RecipeID, TrashedID: i.TrashedID,
 		CreatedAtISO:   i.CreatedAt.Format(time.RFC3339),
 		CreatedAtLocal: i.CreatedAt.In(s.Location).Format("2006-01-02 15:04"),
 		CanPaste:       s.Wake != nil, CanWrite: true,
@@ -327,6 +323,19 @@ func (s *server) getImport(w http.ResponseWriter, r *http.Request) *store.Import
 	return i
 }
 
+// closed answers a request for an import that has a recipe already.
+func closed(w http.ResponseWriter, r *http.Request, i *store.Import) bool {
+	switch {
+	case i.RecipeID != 0:
+		toRecipe(w, r, i.RecipeID, "")
+	case i.TrashedID != 0: // the list offers to restore it
+		toReview(w, r, i.ID, "existing")
+	default:
+		return false
+	}
+	return true
+}
+
 // changeImport does something to the import named in the address and goes
 // back to the list.
 func (s *server) changeImport(w http.ResponseWriter, r *http.Request, done string, change func(id int64) error) {
@@ -390,7 +399,7 @@ func (s *server) handleRestoreImport(w http.ResponseWriter, r *http.Request) {
 // could read itself is already there.
 func (s *server) handleText(w http.ResponseWriter, r *http.Request) {
 	i := s.getImport(w, r)
-	if i == nil {
+	if i == nil || closed(w, r, i) {
 		return
 	}
 	p := s.textPage(r, i)
@@ -411,7 +420,7 @@ func (s *server) handleSaveText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i := s.getImport(w, r)
-	if i == nil {
+	if i == nil || closed(w, r, i) {
 		return
 	}
 	text := cleanText(r.PostForm.Get("text"), maxBody)
@@ -467,11 +476,7 @@ func (s *server) draftPage(r *http.Request, i *store.Import, recipe *store.Recip
 // to write a recipe for a link by hand or to keep it as an idea.
 func (s *server) handleDraft(w http.ResponseWriter, r *http.Request) {
 	i := s.getImport(w, r)
-	if i == nil {
-		return
-	}
-	if i.RecipeID != 0 {
-		toRecipe(w, r, i.RecipeID, "")
+	if i == nil || closed(w, r, i) {
 		return
 	}
 	s.renderBlank(w, s.draftPage(r, i, draftRecipe(i)))
@@ -485,7 +490,7 @@ func (s *server) handleSaveDraft(w http.ResponseWriter, r *http.Request) {
 	if i == nil {
 		return
 	}
-	if i.RecipeID == 0 && r.PostForm.Get("revision") != strconv.FormatInt(i.Revision, 10) {
+	if i.RecipeID == 0 && i.TrashedID == 0 && r.PostForm.Get("revision") != strconv.FormatInt(i.Revision, 10) {
 		// The video was watched while the form was open. The lines have other
 		// numbers now, so the marks of what was sent can't be trusted.
 		p := s.draftPage(r, i, draftRecipe(i))
@@ -502,11 +507,14 @@ func (s *server) handleSaveDraft(w http.ResponseWriter, r *http.Request) {
 			s.Logger.Info("draft saved as recipe", "import", i.ID, "id", id)
 			toRecipe(w, r, id, "saved")
 			return
-		case !errors.Is(err, store.ErrChanged):
+		case errors.Is(err, store.ErrKnown):
+			message = "error_link_known"
+		case errors.Is(err, store.ErrChanged):
+			message = "error_draft_saved"
+		default:
 			s.failRecipe(w, r, "saving draft", err)
 			return
 		}
-		message = "error_draft_saved"
 	}
 	s.renderError(w, r, s.draftPage(r, i, recipe), message)
 }

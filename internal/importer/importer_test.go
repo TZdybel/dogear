@@ -241,6 +241,22 @@ func TestPost(t *testing.T) {
 	}
 	// By another short link it is only known after following it.
 	w.want(w.step(w.add(store.NewImport{SourceURL: "https://vm.tiktok.com/other"})), store.Duplicate, "")
+	// The same with a recipe, also in the trash.
+	ctx := context.Background()
+	recipe, err := w.st.SaveDraft(ctx, i.ID, &i.Draft.Recipe, w.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := w.step(w.add(store.NewImport{SourceURL: "https://vm.tiktok.com/third"}))
+	w.want(saved, store.Duplicate, "")
+	if err := w.st.TrashRecipe(ctx, recipe, w.now); err != nil {
+		t.Fatal(err)
+	}
+	trashed := w.step(w.add(store.NewImport{SourceURL: "https://vm.tiktok.com/fourth"}))
+	w.want(trashed, store.Duplicate, "")
+	if saved.RecipeID != recipe || trashed.TrashedID != recipe {
+		t.Errorf("recipe %d, in the trash %d, want %d", saved.RecipeID, trashed.TrashedID, recipe)
+	}
 	if w.reads != 1 {
 		t.Errorf("the post was downloaded %d times", w.reads)
 	}

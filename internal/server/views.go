@@ -208,7 +208,6 @@ type reviewPage struct {
 	Waiting    int  // posts whose video nobody has started yet
 	Highlight  int64
 	Links      []linkView
-	Saved      []linkView // those with a recipe
 }
 
 // linkView is one import on the "To review" page.
@@ -224,6 +223,7 @@ type linkView struct {
 	CreatedAtISO   string
 	CreatedAtLocal string
 	RecipeID       int64
+	TrashedID      int64 // its recipe is in the trash
 	// What can be done. The first one that is set is the main button.
 	CanReview, CanWatch, CanStart, CanRetry, CanIdea, CanUpload, CanPaste, CanWrite bool
 }

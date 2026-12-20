@@ -387,8 +387,7 @@ func (q *Queries) DeleteSteps(ctx context.Context, recipeID int64) error {
 const findImportByURL = `-- name: FindImportByURL :one
 SELECT id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at, stage, video, uploaded, busy_since FROM imports
 WHERE source_url = ?1 OR source_url = ?2 OR page_url = ?2
-ORDER BY status IN ('saved', 'duplicate')
-         AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL), id
+ORDER BY status IN ('saved', 'duplicate') AND recipe_id IS NULL, id
 LIMIT 1
 `
 
@@ -398,7 +397,7 @@ type FindImportByURLParams struct {
 }
 
 // The same post may have been shared under another address before. One that
-// is still of use comes before one whose recipe was deleted.
+// is still of use comes before one whose recipe was deleted for good.
 func (q *Queries) FindImportByURL(ctx context.Context, arg FindImportByURLParams) (Import, error) {
 	row := q.db.QueryRowContext(ctx, findImportByURL, arg.SourceUrl, arg.PageUrl)
 	var i Import
@@ -434,8 +433,8 @@ func (q *Queries) FindImportByURL(ctx context.Context, arg FindImportByURLParams
 
 const findRecipeByURL = `-- name: FindRecipeByURL :one
 SELECT id FROM recipes
-WHERE source_url IN (?1, ?2) AND source_url <> '' AND deleted_at IS NULL
-ORDER BY id DESC LIMIT 1
+WHERE source_url IN (?1, ?2) AND source_url <> ''
+ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1
 `
 
 type FindRecipeByURLParams struct {
@@ -443,6 +442,7 @@ type FindRecipeByURLParams struct {
 	PageUrl   string
 }
 
+// Also in the trash: from there it can be restored.
 func (q *Queries) FindRecipeByURL(ctx context.Context, arg FindRecipeByURLParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, findRecipeByURL, arg.SourceUrl, arg.PageUrl)
 	var id int64
@@ -803,20 +803,28 @@ SELECT i.id, i.source_url, i.page_url, i.pasted, i.status, i.reason, i.attempts,
 FROM imports i
 LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted_at IS NULL
 WHERE i.removed_at IS NULL
-  AND (r.id IS NOT NULL OR i.status NOT IN ('saved', 'duplicate') OR (i.status = 'duplicate' AND i.recipe_id IS NULL))
+  AND (i.status NOT IN ('saved', 'duplicate')
+       OR (i.status = 'duplicate' AND i.recipe_id IS NULL)
+       OR (i.id = ?1 AND i.recipe_id IS NOT NULL))
 ORDER BY i.id DESC
-LIMIT ?
+LIMIT ?2
 `
+
+type ListReviewParams struct {
+	Shared int64
+	Max    int64
+}
 
 type ListReviewRow struct {
 	Import     Import
 	LiveRecipe int64
 }
 
-// The same without those whose recipe is in the trash or was deleted for
-// good. A duplicate without a recipe repeats another import.
-func (q *Queries) ListReview(ctx context.Context, limit int64) ([]ListReviewRow, error) {
-	rows, err := q.db.QueryContext(ctx, listReview, limit)
+// Only what still waits for something. The one that was just shared is there
+// too if its recipe exists already, to say so. A duplicate without a recipe
+// repeats another import.
+func (q *Queries) ListReview(ctx context.Context, arg ListReviewParams) ([]ListReviewRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReview, arg.Shared, arg.Max)
 	if err != nil {
 		return nil, err
 	}
@@ -1127,11 +1135,12 @@ func (q *Queries) RemoveImport(ctx context.Context, arg RemoveImportParams) (int
 
 const reopenImport = `-- name: ReopenImport :execrows
 UPDATE imports
-SET status = 'received', reason = '', stage = '', recipe_id = NULL, removed_at = NULL
-WHERE id = ?
+SET status = 'received', reason = '', stage = '', removed_at = NULL
+WHERE id = ? AND recipe_id IS NULL
 `
 
-// For an import whose recipe was deleted, while nothing can be started.
+// For an import whose recipe was deleted for good, while nothing can be
+// started.
 func (q *Queries) ReopenImport(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.ExecContext(ctx, reopenImport, id)
 	if err != nil {
@@ -1307,9 +1316,9 @@ func (q *Queries) SetRating(ctx context.Context, arg SetRatingParams) (int64, er
 const startImport = `-- name: StartImport :execrows
 UPDATE imports
 SET status = 'queued', reason = '', attempts = 0, queued_at = ?1, next_at = NULL, removed_at = NULL, draft = '',
-    recipe_id = NULL, source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = '',
+    source_text = CASE WHEN pasted = 1 THEN source_text ELSE '' END, source_extra = '',
     stage = '', video = '', uploaded = 0, busy_since = NULL
-WHERE id = ?2 AND status <> 'working'
+WHERE id = ?2 AND status <> 'working' AND recipe_id IS NULL
 `
 
 type StartImportParams struct {
@@ -1329,9 +1338,9 @@ func (q *Queries) StartImport(ctx context.Context, arg StartImportParams) (int64
 const startImportFromText = `-- name: StartImportFromText :execrows
 UPDATE imports
 SET status = 'queued', reason = '', attempts = 0, queued_at = ?1, next_at = NULL, removed_at = NULL, draft = '',
-    recipe_id = NULL, pasted = 1, source_text = ?2, source_extra = '',
+    pasted = 1, source_text = ?2, source_extra = '',
     stage = '', video = '', uploaded = 0, busy_since = NULL
-WHERE id = ?3 AND status <> 'working'
+WHERE id = ?3 AND status <> 'working' AND recipe_id IS NULL
 `
 
 type StartImportFromTextParams struct {
@@ -1350,12 +1359,11 @@ func (q *Queries) StartImportFromText(ctx context.Context, arg StartImportFromTe
 
 const startUpload = `-- name: StartUpload :execrows
 UPDATE imports
-SET status = 'queued', reason = '', attempts = 0, queued_at = ?1, next_at = NULL, removed_at = NULL, recipe_id = NULL,
+SET status = 'queued', reason = '', attempts = 0, queued_at = ?1, next_at = NULL, removed_at = NULL,
     video = ?2, uploaded = 1, busy_since = NULL,
     draft = CASE WHEN stage = 'watch' THEN draft ELSE '' END,
     stage = CASE WHEN stage = 'watch' OR source_text = '' THEN 'watch' ELSE 'read' END
-WHERE imports.id = ?3 AND status NOT IN ('working', 'duplicate')
-  AND NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = imports.recipe_id AND r.deleted_at IS NULL)
+WHERE id = ?3 AND status NOT IN ('working', 'duplicate') AND recipe_id IS NULL
 `
 
 type StartUploadParams struct {
