@@ -27,7 +27,8 @@ start)
     key="$(sed -n 's/^GEMINI_API_KEY=//p' .env 2>/dev/null | tr -d "\"'")"
     [ -n "$key" ] || { echo "No GEMINI_API_KEY in .env. Add it or use --no-ai." >&2; exit 1; }
   fi
-  docker build -q --build-arg VERSION=test -t dogear:test . >/dev/null
+  # Browsers keep styles for as long as the version stays the same.
+  docker build -q --build-arg VERSION="test-$(date +%m%d%H%M%S)" -t dogear:test . >/dev/null
   # The key goes through the environment, so that it is in no command line.
   DOGEAR_GEMINI_API_KEY="$key" docker run -d --name "$name" -p "$port:8443" -v "$name:/data" \
     -e DOGEAR_GEMINI_API_KEY -e DOGEAR_GEMINI_MODEL="${GEMINI_MODEL:-}" \
