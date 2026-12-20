@@ -469,6 +469,7 @@ func (s *server) draftPage(r *http.Request, i *store.Import, recipe *store.Recip
 	if i.Status == store.Ready && i.Reason != "" {
 		p.Note = strings.TrimSpace(s.Translator.T("import_not_watched", "Reason", s.Translator.T("reason_"+i.Reason)) + " " + p.Note)
 	}
+	p.Ratings = ratingOptions(recipe.Rating)
 	return p
 }
 
@@ -493,13 +494,16 @@ func (s *server) handleSaveDraft(w http.ResponseWriter, r *http.Request) {
 	if i.RecipeID == 0 && i.TrashedID == 0 && r.PostForm.Get("revision") != strconv.FormatInt(i.Revision, 10) {
 		// The video was watched while the form was open. The lines have other
 		// numbers now, so the marks of what was sent can't be trusted.
-		p := s.draftPage(r, i, draftRecipe(i))
+		recipe := draftRecipe(i)
+		recipe.Rating, _ = readRating(r.PostForm.Get("rating"))
+		p := s.draftPage(r, i, recipe)
 		p.Error = s.Translator.T("error_draft_changed")
 		s.render(w, http.StatusConflict, "form", p)
 		return
 	}
 	recipe, message := s.readRecipe(r.PostForm, draftRecipe(i))
 	recipe.Revision = i.Revision
+	recipe.Rating, _ = readRating(r.PostForm.Get("rating")) // the form offers only good values
 	if message == "" {
 		id, err := s.Store.SaveDraft(r.Context(), i.ID, recipe, s.Now())
 		switch {

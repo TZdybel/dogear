@@ -88,7 +88,7 @@ func TestGuessMarks(t *testing.T) {
 		t.Fatal("a draft is in the cookbook")
 	}
 	page := body(t, h, at, nil)
-	wantText(t, page, "Ciasto &lt;b&gt;", "sugar &lt;i&gt;", `name="agreed" value="2"`, `name="agreed_step" value="6"`)
+	wantText(t, page, "Ciasto &lt;b&gt;", "sugar &lt;i&gt;", `name="agreed" value="2"`, `name="agreed_step" value="6"`, `name="rating" value="" checked`)
 	if n := strings.Count(page, `class="mark"`); n != 5 {
 		t.Errorf("%d marks, want 5", n)
 	}
@@ -100,15 +100,18 @@ func TestGuessMarks(t *testing.T) {
 	f["row_text"][2] = "3 jajka"
 	// First with a mistake: nothing may be lost on the way.
 	f.Set("servings", "many")
+	f.Set("rating", "9")
 	rec := do(h, "POST", at, f, nil)
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("bad number: %d", rec.Code)
 	}
+	wantText(t, rec.Body.String(), `name="rating" value="9" checked`)
 	if n := strings.Count(rec.Body.String(), `class="mark"`); n != 2 {
 		t.Errorf("after an error: %d marks, want 2", n)
 	}
 	f = fields(rec.Body.String())
 	f.Set("servings", "8")
+	f.Set("rating", "9")
 	recipeAt := mustSave(t, h, at, f)
 
 	r, err := st.GetRecipe(ctx, 1)
@@ -127,6 +130,9 @@ func TestGuessMarks(t *testing.T) {
 	if r.Steps[0].Guessed || r.Steps[1].Guessed || !r.Steps[2].Guessed {
 		t.Errorf("steps: %+v", r.Steps)
 	}
+	if r.Rating == nil || *r.Rating != 9 {
+		t.Errorf("rating %v, want 9", r.Rating)
+	}
 	if r.Author != "ola" || r.Calories != "300 kcal" || !strings.Contains(r.Original, "sugar <i>") || r.SourceURL != "https://e.com/ciasto" || r.Language != "pl" {
 		t.Errorf("recipe: %+v", r)
 	}
@@ -137,6 +143,9 @@ func TestGuessMarks(t *testing.T) {
 	page = body(t, h, recipeAt+"/edit", nil)
 	if n := strings.Count(page, `class="mark"`); n != 2 {
 		t.Errorf("edit form: %d marks, want 2", n)
+	}
+	if strings.Contains(page, `name="rating"`) {
+		t.Error("the edit form rates; the recipe page does that")
 	}
 	mustSave(t, h, recipeAt, fields(page))
 	if page = body(t, h, recipeAt, nil); strings.Count(page, "(guessed)") != 2 || !strings.Contains(page, "sugar &lt;i&gt;") {

@@ -196,10 +196,17 @@ func TestRatingAndNotes(t *testing.T) {
 	if got := flap(body(t, h, "/", nil)); got != "–" {
 		t.Errorf("not rated shows %q", got)
 	}
+	corgi := func(page string) string {
+		if m := regexp.MustCompile(`class="card-corgi" src="/static/([\w-]+\.svg)`).FindStringSubmatch(page); m != nil {
+			return m[1]
+		}
+		return ""
+	}
 	for _, c := range []struct {
 		value, flap string
 		top         bool
-	}{{"0", "0", false}, {"7", "7", false}, {"8", "8", true}, {"10", "10", true}, {"", "–", false}} {
+		corgi       string
+	}{{"0", "0", false, ""}, {"7", "7", false, ""}, {"8", "8", true, "corgi.svg"}, {"9", "9", true, "corgi-happy.svg"}, {"10", "10", true, "corgi-starry.svg"}, {"", "–", false, ""}} {
 		rec := do(h, "POST", at+"/rating", url.Values{"rating": {c.value}}, htmx)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "hx-swap-oob") {
 			t.Fatalf("rating %q: %d", c.value, rec.Code)
@@ -207,6 +214,9 @@ func TestRatingAndNotes(t *testing.T) {
 		home := body(t, h, "/", nil)
 		if got := flap(home); got != c.flap || strings.Contains(home, "tone-none top") != c.top {
 			t.Errorf("rating %q: shows %q, stands out %v", c.value, got, !c.top)
+		}
+		if got := corgi(home); got != c.corgi {
+			t.Errorf("rating %q: corgi %q, want %q", c.value, got, c.corgi)
 		}
 	}
 	for _, f := range []url.Values{{"rating": {"11"}}, {"rating": {"-1"}}, {"rating": {"x"}}, {}} {

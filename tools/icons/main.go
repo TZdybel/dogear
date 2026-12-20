@@ -5,8 +5,9 @@
 //
 // It writes the app icons to web/static/icons, the Home Assistant icon to
 // dogear/icon.png, the same drawing as web/static/corgi.svg for the pages,
-// and a sad corgi for searches that find nothing. The output is committed, so this only needs to run again when the
-// design changes.
+// a sad corgi for searches that find nothing, and happier ones for recipes
+// rated 9 and 10. The output is committed, so this only needs to run again
+// when the design changes.
 //
 // Installed phones fetch a new icon only when its file name changes: after
 // changing the design, change iconName here and in the manifest.
@@ -19,6 +20,7 @@ import (
 	"image/draw"
 	"image/png"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -85,11 +87,67 @@ var sadCorgi = []shape{
 	corgi[len(corgi)-1],
 }
 
+// happyCorgi, for a 9, squints with joy and blushes.
+var happyCorgi = withEyes(
+	// Cheeks, then eyes closed in an upward curve.
+	shape{"#f3a3a0", ellipse(60, 127, 8, 5)},
+	shape{"#f3a3a0", ellipse(140, 127, 8, 5)},
+	shape{"#2a1a10", squint(73, 108)},
+	shape{"#2a1a10", squint(127, 108)},
+)
+
+// starryCorgi, for a 10, has stars in its eyes.
+var starryCorgi = withEyes(
+	shape{"#2a1a10", star(73, 108, 16)},
+	shape{"#2a1a10", star(127, 108, 16)},
+	shape{"#ffc531", star(73, 108.7, 11.8)},
+	shape{"#ffc531", star(127, 108.7, 11.8)},
+)
+
+// withEyes is the corgi with other eyes, drawn where its own were.
+func withEyes(eyes ...shape) []shape {
+	const first, count = 7, 4 // the eyes and their shine in corgi
+	out := append([]shape{}, corgi[:first]...)
+	out = append(out, eyes...)
+	return append(out, corgi[first+count:]...)
+}
+
 // circle returns a circle as four curves.
-func circle(x, y, r float64) string {
-	k := r * 0.5523
+func circle(x, y, r float64) string { return ellipse(x, y, r, r) }
+
+func ellipse(x, y, rx, ry float64) string {
+	kx, ky := rx*0.5523, ry*0.5523
 	return fmt.Sprintf("M%[1]g %[2]g C%[1]g %[3]g %[4]g %[5]g %[6]g %[5]g C%[7]g %[5]g %[8]g %[3]g %[8]g %[2]g C%[8]g %[9]g %[7]g %[10]g %[6]g %[10]g C%[4]g %[10]g %[1]g %[9]g %[1]g %[2]g Z",
-		x+r, y, y+k, x+k, y+r, x, x-k, x-r, y-k, y-r)
+		x+rx, y, y+ky, x+kx, y+ry, x, x-kx, x-rx, y-ky, y-ry)
+}
+
+// squint is a closed eye: a thick arc around x, y with round ends.
+func squint(x, y float64) string {
+	return fmt.Sprintf("M%g %g C%g %g %g %g %g %g C%g %g %g %g %g %g C%g %g %g %g %g %g C%g %g %g %g %g %g Z",
+		x-10, y+3,
+		x-8, y-11, x+8, y-11, x+10, y+3, // the outer curve
+		x+10.4, y+6, x+6.4, y+6.6, x+5.8, y+3.6, // round end
+		x+4.2, y-3.6, x-4.2, y-3.6, x-5.8, y+3.6, // the inner curve
+		x-6.4, y+6.6, x-10.4, y+6, x-10, y+3) // round end
+}
+
+// star is a five-pointed star with its outer points at radius r.
+func star(x, y, r float64) string {
+	var b strings.Builder
+	for i := range 10 {
+		radius := r
+		if i%2 == 1 {
+			radius = r * 0.45
+		}
+		a := math.Pi * (float64(i)/5 - 0.5)
+		cmd := "L"
+		if i == 0 {
+			cmd = "M"
+		}
+		fmt.Fprintf(&b, "%s%.2f %.2f ", cmd, x+radius*math.Cos(a), y+radius*math.Sin(a))
+	}
+	b.WriteString("Z")
+	return b.String()
 }
 
 func main() {
@@ -109,6 +167,8 @@ func main() {
 
 	writeSVG(filepath.Join(static, "corgi.svg"), "26 6 152 172", corgi)
 	writeSVG(filepath.Join(static, "corgi-sad.svg"), "18 18 164 164", sadCorgi)
+	writeSVG(filepath.Join(static, "corgi-happy.svg"), "26 6 152 172", happyCorgi)
+	writeSVG(filepath.Join(static, "corgi-starry.svg"), "26 6 152 172", starryCorgi)
 }
 
 func writeSVG(path, viewBox string, shapes []shape) {

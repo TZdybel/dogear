@@ -74,6 +74,7 @@ type cardView struct {
 	Cover      string
 	Rating     string // "" when not rated, which is not the same as "0"
 	Top        bool
+	Corgi      string // the picture beside a top rating, happier for a 9 and a 10
 	Tone       string // colour of the card: its first category, or "none"
 	Categories string
 }
@@ -117,7 +118,6 @@ type nutritionView struct {
 type nutritionLine struct {
 	Name        string
 	Grams, Kcal int
-	AI          bool
 }
 
 // fill rounds an estimate. asks is false if there is no AI to ask. An
@@ -139,7 +139,7 @@ func (v *nutritionView) fill(e nutrition.Estimate, asks bool, times float64) {
 	v.Shown, v.PerServing, v.Unchecked, v.Skipped = true, e.PerServing, e.Unchecked, names(skipped)
 	v.Kcal, v.Protein, v.Fat, v.Carbs = round(e.Total.Kcal/10)*10, round(e.Total.Protein), round(e.Total.Fat), round(e.Total.Carbs)
 	for _, l := range e.Lines {
-		v.Lines = append(v.Lines, nutritionLine{l.Name, round(l.Grams), round(l.Kcal), l.AI})
+		v.Lines = append(v.Lines, nutritionLine{l.Name, round(l.Grams), round(l.Kcal)})
 	}
 }
 
@@ -213,11 +213,29 @@ func (s *server) ratingView(id int64, rating *int) ratingView {
 		v.Top = *rating >= topRating
 		v.Text = s.Translator.T("rating_out_of_ten", "Rating", v.Value)
 	}
-	for n := range 11 {
-		o := strconv.Itoa(n)
-		v.Options = append(v.Options, option{Value: o, On: o == v.Value})
-	}
+	v.Options = ratingOptions(rating)[1:]
 	return v
+}
+
+// ratingOptions are "not rated" and 0 to 10, with the rating chosen.
+func ratingOptions(rating *int) []option {
+	options := []option{{Value: "", On: rating == nil}}
+	for n := range 11 {
+		options = append(options, option{Value: strconv.Itoa(n), On: rating != nil && *rating == n})
+	}
+	return options
+}
+
+// readRating reads a rating from 0 to 10. An empty value means not rated.
+func readRating(v string) (rating *int, ok bool) {
+	if v == "" {
+		return nil, true
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 || n > 10 {
+		return nil, false
+	}
+	return &n, true
 }
 
 type notesView struct {
@@ -248,6 +266,7 @@ type formPage struct {
 	Heard       bool     // some lines are from the video
 	Agreed      []string // marked lines that were confirmed before an error
 	AgreedSteps []string
+	Ratings     []option // only for a draft, which can be rated before it is saved
 	Blank       rowView
 }
 

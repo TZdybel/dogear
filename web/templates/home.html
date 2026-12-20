@@ -51,7 +51,7 @@
   {{range .Cards}}
   <li>
     <a class="card tone-{{.Tone}}{{if .Top}} top{{end}}" href="/recipes/{{.ID}}">
-      {{if .Top}}<img class="card-corgi" src="{{asset "corgi.svg"}}" alt="">{{end}}
+      {{with .Corgi}}<img class="card-corgi" src="{{asset .}}" alt="">{{end}}
       <span class="card-back">{{template "flap" .Rating}}</span>
       {{if .Cover}}<img class="plate" src="{{.Cover}}" alt="" width="640" height="640" loading="lazy" decoding="async">
       {{else}}<span class="plate plate-empty">{{template "icon" "cutlery"}}</span>{{end}}

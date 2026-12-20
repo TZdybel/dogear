@@ -122,6 +122,14 @@ func (s *server) cardView(c store.Card) cardView {
 	v := cardView{ID: c.ID, Title: c.Title, Cover: smallCover(c.Cover), Tone: tone(c.Categories), Categories: s.categoryNames(c.Categories)}
 	if c.Rating != nil {
 		v.Rating, v.Top = strconv.Itoa(*c.Rating), *c.Rating >= topRating
+		switch {
+		case *c.Rating >= 10:
+			v.Corgi = "corgi-starry.svg"
+		case *c.Rating == 9:
+			v.Corgi = "corgi-happy.svg"
+		case v.Top:
+			v.Corgi = "corgi.svg"
+		}
 	}
 	return v
 }

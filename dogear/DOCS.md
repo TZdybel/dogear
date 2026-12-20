@@ -99,7 +99,9 @@ network, allow it. Dogear then appears in the share menu of other apps.
   stay as written.
   Names that change with the number, such as "3 jajka" and "6 jajek", are looked
   up by the AI, usually within a minute; until then the line reads "jajko: 6".
-- The folded corner shows the rating. Tap it on a recipe page to rate.
+- The folded corner shows the rating. Tap it on a recipe page to rate, or rate
+  a draft before you save it. From 8 up a corgi looks over the corner, happier
+  for a 9 and a 10.
 - Deleted recipes stay in the trash for 30 days.
 - The same link can't be imported twice. If its recipe is in the trash, Dogear
   offers to restore it. Once it is gone from there, the link can be imported again.

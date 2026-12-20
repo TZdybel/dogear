@@ -295,6 +295,8 @@ function setUpForm() {
       else if (name === "agreed" || name === "agreed_step") agreed.push([name, value]);
       else if (name === "category") {
         for (const box of form.querySelectorAll("[name=category]")) if (box.value === value) box.checked = true;
+      } else if (name === "rating") {
+        for (const box of form.querySelectorAll("[name=rating]")) box.checked = box.value === value;
       } else if (name === "cover") showCover(value);
       else if (form.elements[name] instanceof HTMLInputElement) form.elements[name].value = value;
     }

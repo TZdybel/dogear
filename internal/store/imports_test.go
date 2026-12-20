@@ -205,6 +205,7 @@ func TestImportBecomesRecipe(t *testing.T) {
 
 	r := got.Draft.Recipe
 	r.Cover = got.Cover
+	r.Rating = ptr(9)
 	recipe, err := st.SaveDraft(ctx, id, &r, t0)
 	must(t, err)
 	if n, _ := st.CountOpenImports(ctx); n != 0 {
@@ -220,6 +221,9 @@ func TestImportBecomesRecipe(t *testing.T) {
 	must(t, err)
 	if saved.Sections[0].Ingredients[1].Source != Guessed {
 		t.Error("the mark of a guess is gone")
+	}
+	if saved.Rating == nil || *saved.Rating != 9 {
+		t.Errorf("rating %v, want 9", saved.Rating)
 	}
 }
 

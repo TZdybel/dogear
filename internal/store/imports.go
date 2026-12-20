@@ -344,7 +344,8 @@ func (s *Store) PurgeImports(ctx context.Context, before time.Time) (int64, erro
 	return n, nil
 }
 
-// SaveDraft makes a recipe from a checked draft and closes its import. It
+// SaveDraft makes a recipe from a checked draft and closes its import. Unlike
+// CreateRecipe it keeps r.Rating: a draft is often checked after cooking. It
 // returns ErrChanged if someone else has already done so, and ErrKnown if the
 // link has another recipe, also one in the trash.
 func (s *Store) SaveDraft(ctx context.Context, importID int64, r *Recipe, now time.Time) (int64, error) {
@@ -369,6 +370,11 @@ func (s *Store) SaveDraft(ctx context.Context, importID int64, r *Recipe, now ti
 		}
 		if id, err = createRecipe(ctx, q, r, now); err != nil {
 			return err
+		}
+		if r.Rating != nil {
+			if _, err := q.SetRating(ctx, db.SetRatingParams{Rating: nullInt(r.Rating), ID: id}); err != nil {
+				return err
+			}
 		}
 		n, err := q.CloseImport(ctx, db.CloseImportParams{RecipeID: sql.NullInt64{Int64: id, Valid: true}, ID: importID})
 		if err == nil && n == 0 {

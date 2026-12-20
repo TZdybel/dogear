@@ -170,14 +170,10 @@ func (s *server) handleRating(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r) {
 		return
 	}
-	var rating *int
-	if v := r.PostForm.Get("rating"); v != "" || !r.PostForm.Has("rating") {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 0 || n > 10 {
-			http.Error(w, s.Translator.T("error_generic"), http.StatusBadRequest)
-			return
-		}
-		rating = &n
+	rating, ok := readRating(r.PostForm.Get("rating"))
+	if !ok || !r.PostForm.Has("rating") {
+		http.Error(w, s.Translator.T("error_generic"), http.StatusBadRequest)
+		return
 	}
 	if err := s.Store.SetRating(r.Context(), id, rating); err != nil {
 		s.failRecipe(w, r, "saving rating", err)

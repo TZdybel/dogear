@@ -46,13 +46,12 @@ func TestNutrition(t *testing.T) {
 	// (5 × 364 + 2 × 717) / 4 = 813.5
 	wantText(t, page, "Estimate for one serving", "<td>810 <small>kcal</small></td>", "<td>13 <small>g</small></td>", "<td>42 <small>g</small></td>", "<td>95 <small>g</small></td>", "Some amounts are guessed",
 		"Not counted: olej.", "still looking up: twaróg &lt;b&gt;.", "according to the author: 300 kcal", `mąka <span class="muted">500 g</span> – <b>1820 kcal</b>`)
-	lacks(page, "from the AI")
 
 	if err := st.SaveFoods(ctx, []store.Food{{FoodKey: store.FoodKey{Language: "pl", Name: "twarog b", Unit: "g"}, Known: true, Kcal: 130, Protein: 18, Fat: 5, Carbs: 3, Grams: 1, Model: "test"}}, now); err != nil {
 		t.Fatal(err)
 	}
 	page = body(t, h, path, nil)
-	wantText(t, page, "<td>890 <small>kcal</small></td>", "from the AI")
+	wantText(t, page, "<td>890 <small>kcal</small></td>")
 	lacks(page, "still looking up")
 
 	page = body(t, h, save(store.Recipe{}, of("mąka", "g", 100, "")), nil)

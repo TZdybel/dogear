@@ -53,6 +53,11 @@
       <label class="field"><span>{{t "cook_minutes"}}</span><input name="cook" type="text" inputmode="numeric" pattern="[0-9]{1,4}" value="{{.Cook}}"></label>
     </div>
     <label class="field"><span>{{t "source_label"}}</span><input name="source_url" type="text" inputmode="url" value="{{.SourceURL}}" maxlength="2000" placeholder="https://…"></label>
+    {{with .Ratings}}<fieldset class="field"><legend>{{t "our_rating"}}</legend>
+      <div class="scores">{{range .}}
+        <label><input class="sr-only" type="radio" name="rating" value="{{.Value}}"{{if .On}} checked{{end}}><span>{{if .Value}}{{.Value}}{{else}}<span aria-hidden="true">–</span><span class="sr-only">{{t "rating_none"}}</span>{{end}}</span></label>{{end}}
+      </div>
+    </fieldset>{{end}}
 
     <div class="actions{{if .Original}} actions-3{{end}}">
       <button class="button button-plain" id="cover-button" type="button" popovertarget="cover-sources">{{template "icon" "camera"}}<span>{{t "cover_button"}}</span></button>
