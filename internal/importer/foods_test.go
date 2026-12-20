@@ -103,7 +103,7 @@ func TestFoodsWait(t *testing.T) {
 	if w.w.Foods(ctx) || len(w.foods) != 1 {
 		t.Errorf("%d requests after an error", len(w.foods))
 	}
-	w.now = w.now.Add(foodsPause)
+	w.now = w.now.Add(asidePause)
 	w.foodsErr = ai.LimitError{Until: w.now.Add(3 * time.Hour), Daily: true}
 	if w.w.Foods(ctx) || len(w.foods) != 2 || !w.w.paused.Equal(w.now.Add(3*time.Hour)) || w.w.pauseReason != AILimit {
 		t.Errorf("limit: %d requests, paused until %v", len(w.foods), w.w.paused)

@@ -56,6 +56,7 @@ type Store interface {
 	RestoreRecipe(ctx context.Context, id int64) error
 	ListTrash(ctx context.Context) ([]store.Trashed, error)
 	Foods(ctx context.Context) (map[store.FoodKey]store.Food, error)
+	NameForms(ctx context.Context) (map[store.NameFormKey]store.NameForm, error)
 }
 
 // Pictures is what the server needs from the pictures folder.

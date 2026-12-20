@@ -87,7 +87,7 @@ func TestRecipeShownAndEdited(t *testing.T) {
 	}, "600 g pork", "", "salt to taste", "# Sauce", "2 tablespoons paprika")
 	at := mustSave(t, h, "/recipes", f)
 	page := body(t, h, at, nil)
-	wantText(t, page, "Goulash &lt;script&gt;", "<p>Dinner, soup</p>", "<dd>4</dd>", "<dd>20 min</dd>", "<dd>1 h 30 min</dd>",
+	wantText(t, page, "Goulash &lt;script&gt;", "<p>Dinner, soup</p>", `<output aria-live="polite">4 servings</output>`, "<dd>20 min</dd>", "<dd>1 h 30 min</dd>",
 		"<b>600\u00a0g</b> pork", "salt <b>to taste</b>", "<h3>Sauce</h3>", "<b>2\u00a0tbsp</b> paprika",
 		"<li>Brown the meat.</li><li>Simmer.</li>", "example.com</a>", "tone-dinner")
 
@@ -450,7 +450,19 @@ func TestCleanUp(t *testing.T) {
 	_, kept := add("kept", 0)
 	id29, day29 := add("29 days", 29)
 	id31, day31 := add("31 days", 31)
+	unknown := func(phrase string) store.NameForm {
+		return store.NameForm{NameFormKey: store.NameFormKey{Language: "pl", Phrase: phrase, After: "one"}}
+	}
+	if err := st.SaveNameForms(ctx, []store.NameForm{unknown("cebula")}, now.Add(-25*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveNameForms(ctx, []store.NameForm{unknown("jajko")}, now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 	CleanUp(ctx, st, pics, now, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if forms, err := st.NameForms(ctx); err != nil || len(forms) != 1 || forms[store.NameFormKey{Language: "pl", Phrase: "jajko", After: "one"}].Phrase != "jajko" {
+		t.Errorf("after a day, a name without an answer is asked again: %+v %v", forms, err)
+	}
 	if !pics.Exists(kept) || !pics.Exists(day29) || pics.Exists(day31) {
 		t.Error("the wrong pictures were deleted")
 	}

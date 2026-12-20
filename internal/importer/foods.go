@@ -12,31 +12,37 @@ import (
 const (
 	// maxFoods is how many foods go into one request.
 	maxFoods = 30
-	// foodsPause is the wait after a request about foods that failed. Nobody
-	// waits for them as for an import.
-	foodsPause = time.Hour
+	// asidePause is the wait after a request that nobody waits for, about
+	// foods or names, failed.
+	asidePause = time.Hour
 )
 
 // Foods asks the AI about foods in the recipes that Dogear doesn't know, in
 // one request. It comes after all imports that are due. asked is true if
 // there may be more to ask.
 func (w *Worker) Foods(ctx context.Context) (asked bool) {
+	return w.aside(ctx, &w.foodsDue, &w.foodsNext, "foods", w.askFoods)
+}
+
+// aside makes a request that nobody waits for as for an import. due says
+// whether there may be something to ask, and next is the earliest time.
+func (w *Worker) aside(ctx context.Context, due *bool, next *time.Time, what string, ask func(context.Context) (bool, error)) (asked bool) {
 	now := w.Now()
-	if !w.foodsDue || now.Before(w.paused) || now.Before(w.foodsNext) {
+	if !*due || now.Before(w.paused) || now.Before(*next) {
 		return false
 	}
-	asked, err := w.askFoods(ctx)
+	asked, err := ask(ctx)
 	var limit ai.LimitError
 	switch {
 	case err == nil:
-		w.foodsDue = asked
+		*due = asked
 		return asked
 	case ctx.Err() != nil: // the app stops, and asks at the next start
 	case errors.As(err, &limit):
 		w.limited(w.Logger, limit)
 	default:
-		w.foodsNext = now.Add(foodsPause)
-		w.Logger.Warn("asking about foods failed, trying again later", "err", err, "next", w.foodsNext)
+		*next = now.Add(asidePause)
+		w.Logger.Warn("asking about "+what+" failed, trying again later", "err", err, "next", *next)
 	}
 	return false
 }

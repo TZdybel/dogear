@@ -34,8 +34,9 @@ serves the small page that leads from Home Assistant to Dogear's address.
    private.
 
    To estimate calories, Dogear also sends the names of ingredients that it
-   doesn't know, from all recipes, also those written by hand. Nothing else of
-   those recipes is sent.
+   doesn't know, from all recipes, also those written by hand. To scale
+   recipes, it sends the names of ingredients that are counted, such as eggs.
+   Nothing else of those recipes is sent.
 
 ## Configuration
 
@@ -92,6 +93,12 @@ network, allow it. Dogear then appears in the share menu of other apps.
   recipe. It says what is not counted and whether amounts are guessed. *How this
   was calculated* shows every ingredient. Foods that Dogear doesn't know are
   looked up by the AI, usually within a minute. It is no dietary advice.
+- Next to *Ingredients* on a recipe page, **−** and **+** change the number of
+  servings, and the amounts change with it. A recipe without a number of
+  servings offers ×½ to ×3 there. Nothing is saved, and amounts inside the steps
+  stay as written.
+  Names that change with the number, such as "3 jajka" and "6 jajek", are looked
+  up by the AI, usually within a minute; until then the line reads "jajko: 6".
 - The folded corner shows the rating. Tap it on a recipe page to rate.
 - Deleted recipes stay in the trash for 30 days.
 - The same link can't be imported twice. If its recipe is in the trash, Dogear

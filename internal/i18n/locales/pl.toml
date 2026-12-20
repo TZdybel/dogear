@@ -49,6 +49,10 @@ rating_give = "Oceń"
 rating_change = "Zmień"
 rating_question = "Jak smakowało?"
 servings = "Porcje"
+servings_less = "Mniej porcji"
+servings_more = "Więcej porcji"
+times_label = "Ilości"
+steps_not_scaled_times = "Ilości w krokach są takie jak w przepisie."
 prep_time = "Praca"
 cook_time = "Gotowanie"
 minutes = "{{.Minutes}} min"
@@ -310,6 +314,26 @@ one = "Został {{.Count}} dzień"
 few = "Zostały {{.Count}} dni"
 many = "Zostało {{.Count}} dni"
 other = "Zostało {{.Count}} dnia"
+
+[servings_count]
+one = "{{.Count}} porcja"
+few = "{{.Count}} porcje"
+many = "{{.Count}} porcji"
+other = "{{.Count}} porcji"
+
+[steps_not_scaled]
+one = "Ilości w krokach są podane dla {{.Count}} porcji."
+few = "Ilości w krokach są podane dla {{.Count}} porcji."
+many = "Ilości w krokach są podane dla {{.Count}} porcji."
+other = "Ilości w krokach są podane dla {{.Count}} porcji."
+
+# The plural category of a number, which picks the form of a name after it
+# when amounts are scaled. Not shown.
+[count_form]
+one = "one"
+few = "few"
+many = "many"
+other = "other"
 
 [unit_g]
 one = "g"

@@ -48,6 +48,12 @@ protect against is in [SECURITY.md](SECURITY.md).
   [USDA FoodData Central](https://fdc.nal.usda.gov/). Gemini is asked once about
   each food that the table lacks, and its answer is checked and remembered. The
   page says what is not counted and whether amounts are guessed.
+- The recipe page scales the amounts to another number of servings, or ×½ to ×3
+  when the recipe doesn't give one. Amounts are rounded to what can be measured.
+  Amounts inside the steps stay as written. Polish names change with the number
+  ("3 jajka", "6 jajek"): Gemini is asked once for the forms of each counted
+  name, and its answer is checked and remembered. Until then such a line reads
+  "jajko: 6".
 - Uploaded pictures are shrunk and saved without location data.
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
@@ -82,8 +88,9 @@ pasted to Google, and the **whole video** if it has to be watched or if you
 upload one. On the free tier Google may use all of it to improve its products.
 Dogear deletes Google's copy of a video after the import; if that fails, Google
 does after two days. For the calories, it also sends the **names of ingredients**
-that its own table lacks, from all recipes, also those written by hand. Nothing
-else of those recipes is sent. Don't paste or upload anything private.
+that its own table lacks, from all recipes, also those written by hand. For
+scaling, it sends the names of ingredients that are counted without a unit, such
+as eggs. Nothing else of those recipes is sent. Don't paste or upload anything private.
 
 Phones install Dogear for one exact address (host name and port). Choose it
 before installing; changing it later means reinstalling on every phone.

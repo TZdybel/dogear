@@ -100,8 +100,10 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	if u, err := url.Parse(recipe.SourceURL); err == nil {
 		p.SourceHost = strings.TrimPrefix(u.Hostname(), "www.")
 	}
-	if recipe.Servings != nil {
-		p.Facts = append(p.Facts, factView{t.T("servings"), strconv.Itoa(*recipe.Servings)})
+	sc := readScale(r.URL.Query(), recipe.Servings)
+	p.Servings = s.servingsView(recipe.ID, sc, recipe.Sections)
+	if sc.stated > 0 && !p.Servings.Scalable {
+		p.Facts = append(p.Facts, factView{t.T("servings"), strconv.Itoa(sc.stated)})
 	}
 	if recipe.PrepMinutes != nil {
 		p.Facts = append(p.Facts, factView{t.T("prep_time"), s.duration(*recipe.PrepMinutes)})
@@ -109,10 +111,20 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	if recipe.CookMinutes != nil {
 		p.Facts = append(p.Facts, factView{t.T("cook_time"), s.duration(*recipe.CookMinutes)})
 	}
+	var forms ingredient.FormLookup
+	if sc.factor() != 1 {
+		// Without them, names that would change move before their amounts.
+		if all, err := s.Store.NameForms(r.Context()); err != nil {
+			s.Logger.Error("loading name forms", "err", err)
+		} else {
+			forms = formLookup(all, recipe.Language)
+		}
+	}
+	lines := s.lines(recipe.Language)
 	for _, sec := range recipe.Sections {
 		v := sectionView{Name: sec.Name}
 		for _, i := range sec.Ingredients {
-			v.Items = append(v.Items, ingredientView{Line: s.lines(recipe.Language).Format(i.Parts), Mark: amountMark(i.Source), Quote: i.Quote})
+			v.Items = append(v.Items, ingredientView{Line: lines.Format(lines.Scale(i.Parts, sc.factor(), forms)), Mark: amountMark(i.Source), Quote: i.Quote})
 		}
 		p.Sections = append(p.Sections, v)
 	}
@@ -123,7 +135,14 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	if foods, err := s.Store.Foods(r.Context()); err != nil {
 		s.Logger.Error("loading foods", "err", err)
 	} else {
-		p.Nutrition.fill(nutrition.Of(recipe, foods), s.Wake != nil)
+		p.Nutrition.fill(nutrition.Of(recipe, foods), s.Wake != nil, sc.times)
+	}
+	if fromHTMX(r) {
+		// Only what the scale changes.
+		w.Header().Set("HX-Replace-Url", p.Servings.Address)
+		p.Nutrition.Swap = true
+		s.render(w, http.StatusOK, "recipe-scaled", p)
+		return
 	}
 	s.render(w, http.StatusOK, "recipe", p)
 }

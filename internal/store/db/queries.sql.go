@@ -657,6 +657,53 @@ func (q *Queries) ListCategories(ctx context.Context, recipeID int64) ([]string,
 	return items, nil
 }
 
+const listCountedIngredients = `-- name: ListCountedIngredients :many
+SELECT DISTINCT r.language, i.name, i.name_after_amount, CAST(i.amount AS REAL) AS amount, i.amount_max
+FROM ingredients i
+JOIN ingredient_sections s ON s.id = i.section_id
+JOIN recipes r ON r.id = s.recipe_id
+WHERE r.deleted_at IS NULL AND i.unit = '' AND i.amount IS NOT NULL AND i.name_after_amount <> ''
+`
+
+type ListCountedIngredientsRow struct {
+	Language        string
+	Name            string
+	NameAfterAmount string
+	Amount          float64
+	AmountMax       sql.NullFloat64
+}
+
+// Ingredients outside the trash whose name follows a number without a unit,
+// as in "3 jajka". Only their names change when amounts are scaled.
+func (q *Queries) ListCountedIngredients(ctx context.Context) ([]ListCountedIngredientsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCountedIngredients)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCountedIngredientsRow
+	for rows.Next() {
+		var i ListCountedIngredientsRow
+		if err := rows.Scan(
+			&i.Language,
+			&i.Name,
+			&i.NameAfterAmount,
+			&i.Amount,
+			&i.AmountMax,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCovers = `-- name: ListCovers :many
 SELECT cover FROM recipes WHERE cover <> ''
 UNION
@@ -823,6 +870,44 @@ func (q *Queries) ListIngredients(ctx context.Context, recipeID int64) ([]Ingred
 			&i.OriginalText,
 			&i.AmountSource,
 			&i.AmountQuote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNameForms = `-- name: ListNameForms :many
+SELECT language, phrase, "after", known, one, few, many, other, ai_model, created_at FROM name_forms
+`
+
+func (q *Queries) ListNameForms(ctx context.Context) ([]NameForm, error) {
+	rows, err := q.db.QueryContext(ctx, listNameForms)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NameForm
+	for rows.Next() {
+		var i NameForm
+		if err := rows.Scan(
+			&i.Language,
+			&i.Phrase,
+			&i.After,
+			&i.Known,
+			&i.One,
+			&i.Few,
+			&i.Many,
+			&i.Other,
+			&i.AiModel,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1151,6 +1236,19 @@ func (q *Queries) PurgeImports(ctx context.Context, removedAt sql.NullInt64) (in
 	return result.RowsAffected()
 }
 
+const purgeNameForms = `-- name: PurgeNameForms :execrows
+DELETE FROM name_forms WHERE known = 0 AND created_at < ?
+`
+
+// Those without an answer are asked again some day.
+func (q *Queries) PurgeNameForms(ctx context.Context, createdAt int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, purgeNameForms, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const purgeTrash = `-- name: PurgeTrash :execrows
 DELETE FROM recipes WHERE deleted_at < ?
 `
@@ -1385,6 +1483,43 @@ func (q *Queries) SaveImportVideo(ctx context.Context, arg SaveImportVideoParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const saveNameForm = `-- name: SaveNameForm :exec
+INSERT INTO name_forms (language, phrase, after, known, one, few, many, other, ai_model, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (language, phrase, after) DO UPDATE
+SET known = excluded.known, one = excluded.one, few = excluded.few, many = excluded.many, other = excluded.other,
+    ai_model = excluded.ai_model, created_at = excluded.created_at
+`
+
+type SaveNameFormParams struct {
+	Language  string
+	Phrase    string
+	After     string
+	Known     int64
+	One       string
+	Few       string
+	Many      string
+	Other     string
+	AiModel   string
+	CreatedAt int64
+}
+
+func (q *Queries) SaveNameForm(ctx context.Context, arg SaveNameFormParams) error {
+	_, err := q.db.ExecContext(ctx, saveNameForm,
+		arg.Language,
+		arg.Phrase,
+		arg.After,
+		arg.Known,
+		arg.One,
+		arg.Few,
+		arg.Many,
+		arg.Other,
+		arg.AiModel,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const saveTextDraft = `-- name: SaveTextDraft :execrows

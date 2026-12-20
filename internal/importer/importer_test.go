@@ -48,6 +48,9 @@ type world struct {
 	foods    [][]ai.FoodQuestion // one list per request
 	foodsErr error
 	onFoods  func()
+
+	forms    [][]ai.FormQuestion // one list per request
+	formsErr error
 }
 
 func (w *world) Get(_ context.Context, link string, _ int64) (*fetch.File, error) {

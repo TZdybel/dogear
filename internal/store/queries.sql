@@ -305,3 +305,26 @@ FROM ingredients i
 JOIN ingredient_sections s ON s.id = i.section_id
 JOIN recipes r ON r.id = s.recipe_id
 WHERE r.deleted_at IS NULL;
+
+-- name: ListNameForms :many
+SELECT * FROM name_forms;
+
+-- name: SaveNameForm :exec
+INSERT INTO name_forms (language, phrase, after, known, one, few, many, other, ai_model, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (language, phrase, after) DO UPDATE
+SET known = excluded.known, one = excluded.one, few = excluded.few, many = excluded.many, other = excluded.other,
+    ai_model = excluded.ai_model, created_at = excluded.created_at;
+
+-- name: PurgeNameForms :execrows
+-- Those without an answer are asked again some day.
+DELETE FROM name_forms WHERE known = 0 AND created_at < ?;
+
+-- name: ListCountedIngredients :many
+-- Ingredients outside the trash whose name follows a number without a unit,
+-- as in "3 jajka". Only their names change when amounts are scaled.
+SELECT DISTINCT r.language, i.name, i.name_after_amount, CAST(i.amount AS REAL) AS amount, i.amount_max
+FROM ingredients i
+JOIN ingredient_sections s ON s.id = i.section_id
+JOIN recipes r ON r.id = s.recipe_id
+WHERE r.deleted_at IS NULL AND i.unit = '' AND i.amount IS NOT NULL AND i.name_after_amount <> '';

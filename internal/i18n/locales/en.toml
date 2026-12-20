@@ -49,6 +49,10 @@ rating_give = "Rate"
 rating_change = "Change"
 rating_question = "How was it?"
 servings = "Servings"
+servings_less = "Fewer servings"
+servings_more = "More servings"
+times_label = "Amounts"
+steps_not_scaled_times = "Amounts in the steps are as written."
 prep_time = "Work"
 cook_time = "Cooking"
 minutes = "{{.Minutes}} min"
@@ -305,6 +309,20 @@ other = "Recipes are deleted for good after {{.Count}} days."
 [trash_days_left]
 one = "{{.Count}} day left"
 other = "{{.Count}} days left"
+
+[servings_count]
+one = "{{.Count}} serving"
+other = "{{.Count}} servings"
+
+[steps_not_scaled]
+one = "Amounts in the steps are for {{.Count}} serving."
+other = "Amounts in the steps are for {{.Count}} servings."
+
+# The plural category of a number, which picks the form of a name after it
+# when amounts are scaled. Not shown.
+[count_form]
+one = "one"
+other = "other"
 
 [unit_g]
 one = "g"

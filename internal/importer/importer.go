@@ -17,6 +17,7 @@ import (
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/draft"
 	"github.com/TZdybel/dogear/internal/fetch"
+	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/share"
 	"github.com/TZdybel/dogear/internal/store"
@@ -91,6 +92,7 @@ type (
 		Extract(ctx context.Context, s ai.Source) (*ai.Answer, ai.Usage, error)
 		Watch(ctx context.Context, s ai.Source, v ai.Video) (*ai.Answer, ai.Usage, error)
 		Foods(ctx context.Context, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error)
+		Forms(ctx context.Context, list []ai.FormQuestion) ([]ai.FormAnswer, ai.Usage, error)
 		// Forget deletes the AI's copy of a video.
 		Forget(ctx context.Context, name string) error
 	}
@@ -134,9 +136,11 @@ type Worker struct {
 	Pictures Pictures
 	Videos   Videos
 	Words    draft.Words // in the language of drafts
-	Logger   *slog.Logger
-	Now      func() time.Time                          // for tests
-	Sleep    func(context.Context, time.Duration) bool // for tests; false if ctx ended
+	// Lines reads ingredients in each language that recipes can have.
+	Lines  map[string]*ingredient.Language
+	Logger *slog.Logger
+	Now    func() time.Time                          // for tests
+	Sleep  func(context.Context, time.Duration) bool // for tests; false if ctx ended
 
 	wake chan struct{}
 	// paused: the AI takes no requests until then, for this reason.
@@ -147,6 +151,8 @@ type Worker struct {
 
 	foodsDue  bool      // there may be foods to ask about
 	foodsNext time.Time // not before
+	formsDue  bool      // there may be names to ask about
+	formsNext time.Time // not before
 }
 
 // New fills in the defaults.
@@ -156,6 +162,14 @@ func New(w Worker) *Worker {
 	}
 	if w.Sleep == nil {
 		w.Sleep = sleep
+	}
+	if w.Lines == nil {
+		w.Lines = map[string]*ingredient.Language{}
+		for _, lang := range i18n.Supported {
+			if tr, err := i18n.New(lang); err == nil {
+				w.Lines[lang] = ingredient.New(tr)
+			}
+		}
 	}
 	w.wake = make(chan struct{}, 1)
 	return &w
@@ -186,19 +200,19 @@ func (w *Worker) Run(ctx context.Context) {
 	} else if n > 0 {
 		w.Logger.Warn("imports were interrupted and start again", "count", n)
 	}
-	w.foodsDue = true
+	w.foodsDue, w.formsDue = true, true
 	for ctx.Err() == nil {
 		worked, err := w.Step(ctx)
 		if err != nil && ctx.Err() == nil {
 			w.Logger.Error("import queue", "err", err)
 		}
-		if err == nil && (worked || w.Foods(ctx)) {
+		if err == nil && (worked || w.Foods(ctx) || w.Forms(ctx)) {
 			continue
 		}
 		select {
 		case <-ctx.Done():
 		case <-w.wake:
-			w.foodsDue = true
+			w.foodsDue, w.formsDue = true, true
 		case <-time.After(w.idle(ctx, err)):
 		}
 	}

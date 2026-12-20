@@ -380,12 +380,7 @@ func (l *Language) amount(p Parts) string {
 	if p.Unit == "" {
 		return text
 	}
-	// A whole number and a fraction take different word forms.
-	var count any = strconv.FormatFloat(counted, 'f', -1, 64)
-	if counted == math.Trunc(counted) {
-		count = int64(counted)
-	}
-	return text + "\u00a0" + l.words.Plural("unit_"+p.Unit, count)
+	return text + "\u00a0" + l.words.Plural("unit_"+p.Unit, pluralCount(counted))
 }
 
 func (l *Language) number(n float64, unit string) string {

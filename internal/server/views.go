@@ -89,6 +89,7 @@ type recipePage struct {
 	Tone        string
 	Rating      ratingView
 	Facts       []factView
+	Servings    servingsView
 	Sections    []sectionView
 	Steps       []stepView
 	Nutrition   nutritionView
@@ -110,6 +111,7 @@ type nutritionView struct {
 	Waiting                   string // names of what the AI will be asked about
 	Lines                     []nutritionLine
 	Author                    string // the calories as the author wrote them
+	Swap                      bool   // sent to replace the one on the page
 }
 
 type nutritionLine struct {
@@ -118,8 +120,9 @@ type nutritionLine struct {
 	AI          bool
 }
 
-// fill rounds an estimate. asks is false if there is no AI to ask.
-func (v *nutritionView) fill(e nutrition.Estimate, asks bool) {
+// fill rounds an estimate. asks is false if there is no AI to ask. An
+// estimate for the whole recipe is multiplied by times, as its amounts are.
+func (v *nutritionView) fill(e nutrition.Estimate, asks bool, times float64) {
 	skipped := e.Skipped
 	if asks {
 		v.Waiting = names(e.Unknown)
@@ -129,7 +132,10 @@ func (v *nutritionView) fill(e nutrition.Estimate, asks bool) {
 	if !e.Enough {
 		return
 	}
-	round := func(n float64) int { return int(math.Round(n)) }
+	if e.PerServing || times <= 0 {
+		times = 1
+	}
+	round := func(n float64) int { return int(math.Round(n * times)) }
 	v.Shown, v.PerServing, v.Unchecked, v.Skipped = true, e.PerServing, e.Unchecked, names(skipped)
 	v.Kcal, v.Protein, v.Fat, v.Carbs = round(e.Total.Kcal/10)*10, round(e.Total.Protein), round(e.Total.Fat), round(e.Total.Carbs)
 	for _, l := range e.Lines {

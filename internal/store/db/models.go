@@ -72,6 +72,19 @@ type IngredientSection struct {
 	Name     string
 }
 
+type NameForm struct {
+	Language  string
+	Phrase    string
+	After     string
+	Known     int64
+	One       string
+	Few       string
+	Many      string
+	Other     string
+	AiModel   string
+	CreatedAt int64
+}
+
 type Recipe struct {
 	ID             int64
 	Title          string

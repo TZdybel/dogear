@@ -29,8 +29,9 @@ Only the latest version gets fixes.
   are never opened by Dogear itself, only stored and passed on. Uploaded pictures
   are always decoded and saved again.
 - **Your own recipes** stay at home, except for names of ingredients: those that
-  Dogear doesn't know go to the AI, to estimate calories. Without a key for the
-  AI, nothing is sent.
+  Dogear doesn't know go to the AI, to estimate calories, and those that are
+  counted, such as eggs, to learn how they change with the number when a recipe
+  is scaled. Without a key for the AI, nothing is sent.
 - **Keys** come from the settings only. They are never in logs, pages or the
   export. They are in backups of the data folder.
 

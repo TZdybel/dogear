@@ -27,6 +27,9 @@ func CleanUp(ctx context.Context, st *store.Store, pictures interface {
 	if _, err := st.PurgeFoods(ctx, now.AddDate(0, 0, -store.TrashDays)); err != nil {
 		logger.Error("cleaning up", "err", err)
 	}
+	if _, err := st.PurgeNameForms(ctx, now.Add(-store.FormsRetry)); err != nil {
+		logger.Error("cleaning up", "err", err)
+	}
 	covers, err := st.Covers(ctx)
 	if err != nil {
 		logger.Error("cleaning up", "err", err)

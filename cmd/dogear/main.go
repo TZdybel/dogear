@@ -171,6 +171,9 @@ func run(logger *slog.Logger) error {
 				continue
 			}
 			server.CleanUp(ctx, st, pictures, time.Now(), logger)
+			if wake != nil {
+				wake() // to ask again about the foods and names that were forgotten
+			}
 			if !cleaned.IsZero() { // at the start, the worker does it
 				// Not those that someone is uploading right now.
 				sweepVideos(ctx, time.Now().Add(-time.Hour))

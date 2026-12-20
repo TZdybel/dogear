@@ -17,25 +17,12 @@
   </div>
   <article class="recipe-body">
     {{template "flash" .}}
-    {{if .Facts}}
-    <dl class="facts">{{range .Facts}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
-    {{end}}
+    {{template "facts" .}}
     <label class="switch" id="wake-row" hidden>
       <span>{{t "keep_screen_on"}}</span>
       <input type="checkbox" id="wake" role="switch">
     </label>
-    {{if .Sections}}
-    <section class="cook" aria-labelledby="ingredients">
-      <h2 id="ingredients">{{t "ingredients"}}</h2>
-      {{range .Sections}}
-      {{with .Name}}<h3>{{.}}</h3>{{end}}
-      <ul class="ingredients">
-        {{range .Items}}<li>{{with .Mark}}<span class="unchecked {{.}}">{{end}}{{with .Before}}{{.}} {{end}}{{if .Amount}}<b>{{if eq .Mark "guessed"}}~{{end}}{{.Amount}}</b>{{end}}{{with .After}} {{.}}{{end}}{{if .Mark}}</span>{{end}}{{with .Remark}} <span class="muted">({{.}})</span>{{end}}{{template "unchecked-word" .Mark}}{{if eq .Mark "video"}}{{with .Quote}} <q class="quote">{{.}}</q>{{end}}{{end}}</li>
-        {{end}}
-      </ul>
-      {{end}}
-    </section>
-    {{end}}
+    {{if .Sections}}{{template "ingredients" .}}{{end}}
     {{if .Steps}}
     <section class="cook" aria-labelledby="steps">
       <h2 id="steps">{{t "steps"}}</h2>
@@ -59,8 +46,41 @@
 </main>
 {{template "foot" .}}{{end}}
 
+{{define "facts"}}{{with .Facts}}
+<dl class="facts">{{range .}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
+{{end}}{{end}}
+
+{{/* The scale sits beside the heading: − 4 porcje + when the recipe states
+     its servings, else ×½ ×1 ×2 ×3. */}}
+{{define "ingredients"}}
+<section class="cook" id="cook-ingredients" aria-labelledby="ingredients">
+  <div class="cook-head">
+    <h2 id="ingredients">{{t "ingredients"}}</h2>
+    {{with .Servings}}{{if .Scalable}}{{if .Stated}}<div class="pill" role="group" aria-label="{{t "servings"}}">
+      {{if .Less}}<a id="servings-less" href="{{.Less}}" hx-get="{{.Less}}" hx-target="#cook-ingredients" hx-swap="outerHTML" aria-label="{{t "servings_less"}}">{{template "icon" "minus"}}</a>{{else}}<span aria-disabled="true">{{template "icon" "minus"}}</span>{{end}}
+      <output aria-live="polite">{{.Label}}</output>
+      {{if .More}}<a id="servings-more" href="{{.More}}" hx-get="{{.More}}" hx-target="#cook-ingredients" hx-swap="outerHTML" aria-label="{{t "servings_more"}}">{{template "icon" "plus"}}</a>{{else}}<span aria-disabled="true">{{template "icon" "plus"}}</span>{{end}}
+    </div>{{else}}<div class="pill" role="group" aria-label="{{t "times_label"}}">
+      {{range .Times}}<a href="{{.Address}}" hx-get="{{.Address}}" hx-target="#cook-ingredients" hx-swap="outerHTML"{{if .On}} aria-current="true"{{end}}>×{{.Label}}</a>{{end}}
+    </div>{{end}}{{end}}{{end}}
+  </div>
+  {{range .Sections}}
+  {{with .Name}}<h3>{{.}}</h3>{{end}}
+  <ul class="ingredients">
+    {{range .Items}}<li>{{with .Mark}}<span class="unchecked {{.}}">{{end}}{{with .Before}}{{.}} {{end}}{{if .Amount}}<b>{{if eq .Mark "guessed"}}~{{end}}{{.Amount}}</b>{{end}}{{with .After}} {{.}}{{end}}{{if .Mark}}</span>{{end}}{{with .Remark}} <span class="muted">({{.}})</span>{{end}}{{template "unchecked-word" .Mark}}{{if eq .Mark "video"}}{{with .Quote}} <q class="quote">{{.}}</q>{{end}}{{end}}</li>
+    {{end}}
+  </ul>
+  {{end}}
+  {{with .Servings.StepsNote}}<p class="scaled muted">{{.}}</p>{{end}}
+</section>
+{{end}}
+
+{{/* Sent when the scale changes: the ingredients, and an estimate for the
+     whole recipe, which changes with them. */}}
+{{define "recipe-scaled"}}{{template "ingredients" .}}{{if not .Servings.Stated}}{{template "nutrition" .Nutrition}}{{end}}{{end}}
+
 {{define "nutrition"}}{{if or .Shown .Waiting .Author}}
-<section class="nutrition" aria-labelledby="nutrition">
+<section class="nutrition" id="nutrition-section" aria-labelledby="nutrition"{{if .Swap}} hx-swap-oob="true"{{end}}>
   <h2 id="nutrition">{{t "nutrition"}}</h2>
   {{if .Shown}}
   <table>
