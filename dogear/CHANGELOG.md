@@ -2,14 +2,21 @@
 
 ## 1.1.0
 
+Make a Home Assistant backup before this update: it changes the database, and an
+older version can't open it afterwards.
+
 - **Nutrition:** a recipe page now estimates calories, protein, fat and
   carbohydrates, for one serving or for the whole recipe. It says if amounts are
   guessed and what is not counted. *How this was calculated* lists every
   ingredient. Calories that the author stated are shown next to it.
-- **Good to know:** Dogear has its own table of about 290 foods. It sends the
-  names of other ingredients to Google's Gemini, once each, also from recipes
+- **What is sent to Google for this:** Dogear knows about 290 foods itself. It
+  sends the names of other ingredients to Gemini, once each, also from recipes
   written by hand and from those you already have. Nothing else of those recipes
-  is sent. Without a Gemini key, nothing is sent and only the table is used.
+  is sent. Without a Gemini key, nothing is sent.
+- **A link is imported only once.** If its recipe is in the cookbook or in the
+  trash, Dogear opens it or offers to restore it. Before, a recipe from the trash
+  could end up in the cookbook twice.
+- **To review** shows only what still waits for something.
 
 ## 1.0.4
 
