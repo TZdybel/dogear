@@ -121,7 +121,7 @@ func TestNoScalingWithoutAmounts(t *testing.T) {
 	at := mustSave(t, h, "/recipes", lines(map[string][]string{"title": {"Salad"}, "servings": {"2"}}, "salt to taste", "lettuce"))
 	page := body(t, h, at, nil)
 	wantText(t, page, "<dt>Servings</dt><dd>2</dd>")
-	if strings.Contains(page, "servings-more") || strings.Contains(page, `class="pill"`) {
+	if strings.Contains(page, "servings-more") || strings.Contains(page, `class="stepper"`) {
 		t.Error("a recipe without amounts offers scaling")
 	}
 }

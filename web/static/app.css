@@ -261,12 +261,12 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 /* Scaling, in the top right corner of the ingredients: − 4 porcje + or ×½ ×1 ×2 ×3. */
 .cook-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .6rem; }
 .cook-head h2 { margin: 0; }
-.pill { display: flex; align-items: center; gap: .1rem; padding: .2rem; border-radius: 1.4rem; background: var(--card); box-shadow: 0 .15rem .6rem var(--shadow); font-size: .92rem; font-weight: 750; white-space: nowrap; }
-.pill a, .pill span { display: grid; place-items: center; min-width: 2.4rem; height: 2.4rem; padding: 0 .45rem; border-radius: 1.2rem; color: var(--ink); text-decoration: none; }
-.pill .i { width: 1.1rem; height: 1.1rem; }
-.pill a[aria-current] { background: var(--green); color: #fff; }
-.pill [aria-disabled] { opacity: .35; }
-.pill output { min-width: 5em; text-align: center; } /* the buttons stay under the finger */
+.stepper { display: flex; align-items: center; gap: .1rem; padding: .2rem; border-radius: 1.4rem; background: var(--card); box-shadow: 0 .15rem .6rem var(--shadow); font-size: .92rem; font-weight: 750; white-space: nowrap; }
+.stepper a, .stepper span { display: grid; place-items: center; min-width: 2.4rem; height: 2.4rem; padding: 0 .45rem; border-radius: 1.2rem; color: var(--ink); text-decoration: none; }
+.stepper .i { width: 1.1rem; height: 1.1rem; }
+.stepper a[aria-current] { background: var(--green); color: #fff; }
+.stepper [aria-disabled] { opacity: .35; }
+.stepper output { min-width: 5em; text-align: center; } /* the buttons stay under the finger */
 .scaled { margin: .7rem 0 0; font-size: .92rem; }
 
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.1rem; padding: 0 1rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); cursor: pointer; }

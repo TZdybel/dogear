@@ -56,11 +56,11 @@
 <section class="cook" id="cook-ingredients" aria-labelledby="ingredients">
   <div class="cook-head">
     <h2 id="ingredients">{{t "ingredients"}}</h2>
-    {{with .Servings}}{{if .Scalable}}{{if .Stated}}<div class="pill" role="group" aria-label="{{t "servings"}}">
+    {{with .Servings}}{{if .Scalable}}{{if .Stated}}<div class="stepper" role="group" aria-label="{{t "servings"}}">
       {{if .Less}}<a id="servings-less" href="{{.Less}}" hx-get="{{.Less}}" hx-target="#cook-ingredients" hx-swap="outerHTML" aria-label="{{t "servings_less"}}">{{template "icon" "minus"}}</a>{{else}}<span aria-disabled="true">{{template "icon" "minus"}}</span>{{end}}
       <output aria-live="polite">{{.Label}}</output>
       {{if .More}}<a id="servings-more" href="{{.More}}" hx-get="{{.More}}" hx-target="#cook-ingredients" hx-swap="outerHTML" aria-label="{{t "servings_more"}}">{{template "icon" "plus"}}</a>{{else}}<span aria-disabled="true">{{template "icon" "plus"}}</span>{{end}}
-    </div>{{else}}<div class="pill" role="group" aria-label="{{t "times_label"}}">
+    </div>{{else}}<div class="stepper" role="group" aria-label="{{t "times_label"}}">
       {{range .Times}}<a href="{{.Address}}" hx-get="{{.Address}}" hx-target="#cook-ingredients" hx-swap="outerHTML"{{if .On}} aria-current="true"{{end}}>×{{.Label}}</a>{{end}}
     </div>{{end}}{{end}}{{end}}
   </div>
