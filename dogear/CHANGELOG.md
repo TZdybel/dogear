@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2
+
+- **Tori**, a new corgi drawn after a real dog, looks over the pages and is the
+  app's icon. Like the first corgi, she has one ear folded over.
+- *Settings* can switch back to **Dango**, the first corgi. Each phone keeps its
+  own choice.
+
 ## 1.2.1
 
 - **Shopping list:** *Share* has a postman corgi and is the only way to pass the

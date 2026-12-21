@@ -178,7 +178,7 @@ Everything is in the data folder (`/data` in the container):
    ```sh
    docker run --rm -p 127.0.0.1:8080:8443 -v "$PWD/restored/data:/data" \
      -e DOGEAR_DOMAIN=127.0.0.1 -e DOGEAR_TLS=false \
-     ghcr.io/tzdybel/dogear:1.2.1
+     ghcr.io/tzdybel/dogear:1.2.2
    ```
 
 4. Open `http://127.0.0.1:8080`. Delete the unpacked files when you are done: they
