@@ -268,6 +268,7 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .stepper [aria-disabled] { opacity: .35; }
 .stepper output { min-width: 5em; text-align: center; } /* the buttons stay under the finger */
 .scaled { margin: .7rem 0 0; font-size: .92rem; }
+.cook-shopping { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; margin: .2rem 0 .4rem; border: 2px solid var(--accent); border-radius: 2rem; color: var(--accent); font-weight: 750; text-decoration: none; }
 
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.1rem; padding: 0 1rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); cursor: pointer; }
 .switch input { appearance: none; position: relative; width: 3.1rem; height: 1.8rem; margin: 0; border-radius: 1rem; background: light-dark(#a9b395, #5a6a4a); cursor: pointer; transition: background .15s; }
@@ -454,3 +455,15 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
   *, ::before, ::after { transition: none !important; }
   .spinner { animation-duration: 4s; }
 }
+
+/* ---------- Shopping list ---------- */
+
+.shopping-recipe { margin: -.4rem 0 1rem; font-size: 1.1rem; }
+.shopping > .muted { margin: 0 0 .6rem; }
+.shopping-items { margin: 0 0 1.2rem; padding: 0; list-style: none; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); }
+.shopping-items li + li { border-top: 1px solid var(--rule); }
+.shopping-items label { display: flex; align-items: center; gap: .85rem; min-height: 3.2rem; padding: .45rem 1.1rem; font-size: 1.1rem; line-height: 1.35; cursor: pointer; }
+.shopping-items input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--green); }
+.shopping-items input:not(:checked) + span { color: var(--muted); text-decoration: line-through; }
+.shopping-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
+.shopping-actions .button-plain { box-shadow: 0 0 0 1px var(--rule); }

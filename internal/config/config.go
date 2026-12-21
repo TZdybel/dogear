@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/TZdybel/dogear/internal/homeassistant"
 )
 
 // Secret holds a value that must never appear in logs or error messages.
@@ -65,6 +67,16 @@ type Config struct {
 	Listen string
 	// DataDir is the one folder where Dogear stores everything.
 	DataDir string
+	// ShoppingListButton shows the shopping list under a recipe's
+	// ingredients. Off, there is neither the button nor the page.
+	ShoppingListButton bool
+	// ShoppingList is the script or to-do list in Home Assistant that
+	// ingredients can be sent to, such as todo.shopping_list, or "".
+	ShoppingList string
+	// HomeAssistantURL and HomeAssistantToken reach Home Assistant's API.
+	// The token is always one that the user made and gave to Dogear.
+	HomeAssistantURL   string
+	HomeAssistantToken Secret
 }
 
 // options mirrors the JSON options file. Pointers tell "unset" from "empty".
@@ -77,6 +89,10 @@ type options struct {
 	GeminiModel        *string `json:"gemini_model"`
 	Language           *string `json:"language"`
 	Timezone           *string `json:"timezone"`
+	ShoppingList       *string `json:"shopping_list"`
+	ShoppingListButton *bool   `json:"shopping_list_button"`
+	HAURL              *string `json:"ha_url"`
+	HAToken            *string `json:"ha_token"`
 }
 
 // Load reads the configuration. getenv and readFile are injected for tests;
@@ -111,6 +127,9 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		Language:    strings.ToLower(strings.TrimSpace(pick("DOGEAR_LANGUAGE", opts.Language, "en"))),
 		Listen:      pick("DOGEAR_LISTEN", nil, ":8443"),
 		DataDir:     pick("DOGEAR_DATA_DIR", nil, "/data"),
+
+		ShoppingList:     strings.TrimSpace(pick("DOGEAR_SHOPPING_LIST", opts.ShoppingList, "")),
+		HomeAssistantURL: strings.TrimSpace(pick("DOGEAR_HA_URL", opts.HAURL, "")),
 	}
 
 	cfg.TLS = true
@@ -125,12 +144,33 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		cfg.TLS = b
 	}
 
+	cfg.ShoppingListButton = true
+	if opts.ShoppingListButton != nil {
+		cfg.ShoppingListButton = *opts.ShoppingListButton
+	}
+	if v, ok := lookup(getenv, "DOGEAR_SHOPPING_LIST_BUTTON"); ok {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("DOGEAR_SHOPPING_LIST_BUTTON must be true or false, got %q", v)
+		}
+		cfg.ShoppingListButton = b
+	}
+
 	var err error
 	if cfg.CloudflareToken, err = loadSecret(getenv, readFile, "DOGEAR_CLOUDFLARE_API_TOKEN", opts.CloudflareAPIToken); err != nil {
 		return Config{}, err
 	}
 	if cfg.GeminiKey, err = loadSecret(getenv, readFile, "DOGEAR_GEMINI_API_KEY", opts.GeminiAPIKey); err != nil {
 		return Config{}, err
+	}
+	if cfg.HomeAssistantToken, err = loadSecret(getenv, readFile, "DOGEAR_HA_TOKEN", opts.HAToken); err != nil {
+		return Config{}, err
+	}
+	// The Supervisor's own token is never used for this: Dogear's app doesn't
+	// ask for Home Assistant's API, so that nothing reaches it unless the
+	// user makes a token. Inside Home Assistant, its address is known.
+	if cfg.HomeAssistantToken != "" && cfg.HomeAssistantURL == "" && getenv("SUPERVISOR_TOKEN") != "" {
+		cfg.HomeAssistantURL = homeassistant.AppURL
 	}
 
 	tz := pick("DOGEAR_TIMEZONE", opts.Timezone, getenv("TZ"))
@@ -199,6 +239,25 @@ func (c Config) validate() error {
 	if c.DataDir == "" {
 		return errors.New("DOGEAR_DATA_DIR must not be empty")
 	}
+	if c.HomeAssistantURL != "" {
+		if err := homeassistant.CheckURL(c.HomeAssistantURL); err != nil {
+			return fmt.Errorf("DOGEAR_HA_URL %w", err)
+		}
+		if c.HomeAssistantToken == "" {
+			return errors.New("DOGEAR_HA_URL needs a token: set DOGEAR_HA_TOKEN or the ha_token option to a long-lived access token from Home Assistant")
+		}
+	}
+	if c.ShoppingList != "" {
+		if !homeassistant.ValidEntity(c.ShoppingList) {
+			return fmt.Errorf("shopping list %q must be script.<name> or todo.<name>, as Home Assistant shows it", c.ShoppingList)
+		}
+		if !c.ShoppingListButton {
+			return errors.New("a shopping list in Home Assistant needs the shopping list button: turn DOGEAR_SHOPPING_LIST_BUTTON or the shopping_list_button option on, or leave the shopping list empty")
+		}
+		if c.HomeAssistantURL == "" {
+			return errors.New("a shopping list needs a token from Home Assistant: set DOGEAR_HA_TOKEN or the ha_token option, and DOGEAR_HA_URL outside Home Assistant")
+		}
+	}
 	return nil
 }
 
@@ -233,5 +292,9 @@ func (c Config) LogAttrs() []any {
 		"timezone", c.Location.String(),
 		"listen", c.Listen,
 		"data_dir", c.DataDir,
+		"shopping_list_button", c.ShoppingListButton,
+		"shopping_list", c.ShoppingList,
+		"home_assistant", c.HomeAssistantURL,
+		"home_assistant_token_set", c.HomeAssistantToken != "",
 	}
 }

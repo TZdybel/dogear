@@ -173,3 +173,82 @@ func TestGeminiSettings(t *testing.T) {
 		t.Error("a model name that changes the address was accepted")
 	}
 }
+
+func TestShoppingList(t *testing.T) {
+	const haToken = "ha-test-token-0987654321"
+	base := func(m map[string]string) map[string]string {
+		m["DOGEAR_DOMAIN"], m["DOGEAR_TLS"] = "dogear.example.com", "false"
+		return m
+	}
+	cfg, err := Load(env(base(map[string]string{
+		"DOGEAR_SHOPPING_LIST": "todo.shopping_list", "DOGEAR_HA_URL": "http://192.168.1.10:8123", "DOGEAR_HA_TOKEN": haToken,
+	})), files(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ShoppingList != "todo.shopping_list" || cfg.HomeAssistantURL != "http://192.168.1.10:8123" || cfg.HomeAssistantToken.Reveal() != haToken {
+		t.Errorf("unexpected config: %+v", cfg)
+	}
+	var log bytes.Buffer
+	slog.New(slog.NewTextHandler(&log, nil)).Info("start", cfg.LogAttrs()...)
+	if strings.Contains(log.String(), haToken) || strings.Contains(fmt.Sprintf("%+v %#v", cfg, cfg), haToken) {
+		t.Error("the Home Assistant token was printed")
+	}
+
+	// Inside Home Assistant, the user's token is enough: the address is known.
+	const supervisorToken = "supervisor-token-never-used"
+	app := func(opts string) (Config, error) {
+		return Load(env(map[string]string{"DOGEAR_OPTIONS_FILE": "/data/options.json", "SUPERVISOR_TOKEN": supervisorToken}),
+			files(map[string]string{"/data/options.json": `{"domain":"dogear.example.com","builtin_https":false` + opts + `}`}))
+	}
+	cfg, err = app(`,"shopping_list":"script.dogear","ha_token":"` + haToken + `"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ShoppingList != "script.dogear" || cfg.HomeAssistantURL != "http://homeassistant:8123" || cfg.HomeAssistantToken.Reveal() != haToken {
+		t.Errorf("inside Home Assistant: %+v", cfg)
+	}
+	cfg, err = app(`,"shopping_list":"todo.list","ha_token":"` + haToken + `","ha_url":"https://ha.example.com"`)
+	if err != nil || cfg.HomeAssistantURL != "https://ha.example.com" {
+		t.Errorf("inside Home Assistant, own address: %+v %v", cfg, err)
+	}
+	// Without the user's token, the Supervisor's is never taken instead.
+	cfg, err = app(``)
+	if err != nil || cfg.HomeAssistantURL != "" || cfg.HomeAssistantToken != "" {
+		t.Errorf("no token: %+v %v", cfg, err)
+	}
+	if _, err := app(`,"shopping_list":"todo.list"`); err == nil {
+		t.Error("a shopping list without a token was accepted")
+	}
+
+	if !cfg.ShoppingListButton {
+		t.Error("the button should be on by default")
+	}
+	cfg, err = Load(env(base(map[string]string{"DOGEAR_SHOPPING_LIST_BUTTON": "false"})), files(nil))
+	if err != nil || cfg.ShoppingListButton {
+		t.Errorf("button off: %+v %v", cfg, err)
+	}
+	cfg, err = app(`,"shopping_list_button":false`)
+	if err != nil || cfg.ShoppingListButton {
+		t.Errorf("button off in Home Assistant: %+v %v", cfg, err)
+	}
+
+	for name, e := range map[string]map[string]string{
+		"button off":        {"DOGEAR_SHOPPING_LIST_BUTTON": "false", "DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_URL": "http://ha.local:8123", "DOGEAR_HA_TOKEN": haToken},
+		"bad button":        {"DOGEAR_SHOPPING_LIST_BUTTON": "maybe"},
+		"not an entity":     {"DOGEAR_SHOPPING_LIST": "light.kitchen", "DOGEAR_HA_URL": "http://ha.local:8123", "DOGEAR_HA_TOKEN": haToken},
+		"no Home Assistant": {"DOGEAR_SHOPPING_LIST": "todo.list"},
+		"no token":          {"DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_URL": "http://ha.local:8123"},
+		"bad address":       {"DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_URL": "ha.local:8123", "DOGEAR_HA_TOKEN": haToken},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(env(base(e)), files(nil))
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if strings.Contains(err.Error(), haToken) {
+				t.Error("the error shows the token")
+			}
+		})
+	}
+}

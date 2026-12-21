@@ -27,6 +27,7 @@ import (
 	"github.com/TZdybel/dogear/internal/draft"
 	"github.com/TZdybel/dogear/internal/fetch"
 	"github.com/TZdybel/dogear/internal/hapanel"
+	"github.com/TZdybel/dogear/internal/homeassistant"
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/importer"
 	"github.com/TZdybel/dogear/internal/picture"
@@ -112,6 +113,16 @@ func run(logger *slog.Logger) error {
 		defer stop()
 	}
 
+	// A typed nil would look like a Home Assistant that is set up.
+	var shopping server.HomeAssistant
+	if cfg.ShoppingList != "" {
+		ha, err := homeassistant.New(cfg.HomeAssistantURL, cfg.HomeAssistantToken.Reveal(), cfg.ShoppingList)
+		if err != nil {
+			return fmt.Errorf("configuration: %w", err)
+		}
+		shopping = ha
+	}
+
 	handler, err := server.New(server.Options{
 		Domain:     cfg.Domain,
 		HTTPS:      cfg.TLS,
@@ -125,6 +136,9 @@ func run(logger *slog.Logger) error {
 		Logger:     logger,
 		Version:    version,
 		Wake:       wake,
+
+		ShoppingLists: cfg.ShoppingListButton,
+		HomeAssistant: shopping,
 	})
 	if err != nil {
 		return err

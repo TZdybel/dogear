@@ -35,5 +35,27 @@ configuration:
     name: Time zone
     description: >-
       Optional, such as Europe/Warsaw. Defaults to Home Assistant's time zone.
+  shopping_list_button:
+    name: Shopping list button
+    description: >-
+      Show "Add to shopping list" on recipe pages. Turn off if you don't use
+      shopping lists.
+  shopping_list:
+    name: Shopping list
+    description: >-
+      Optional. A script or to-do list that a recipe's shopping list can be
+      sent to, such as todo.shopping_list or script.dogear_shopping. Needs a
+      Home Assistant token.
+  ha_token:
+    name: Home Assistant token
+    description: >-
+      A long-lived access token that you made in Home Assistant, for the
+      shopping list. Dogear has no access to Home Assistant without it. Never
+      logged.
+  ha_url:
+    name: Home Assistant address
+    description: >-
+      Optional. Leave empty for http://homeassistant:8123. Change it if Home
+      Assistant uses HTTPS or another port.
 network:
   8443/tcp: Port Dogear is reached on. Phones install the app for this port too.

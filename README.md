@@ -54,6 +54,10 @@ protect against is in [SECURITY.md](SECURITY.md).
   ("3 jajka", "6 jajek"): Gemini is asked once for the forms of each counted
   name, and its answer is checked and remembered. Until then such a line reads
   "jajko: 6".
+- *Add to shopping list* on a recipe page lists its ingredients at the same
+  scale, with water, salt, pepper and what is "to taste" unticked. Share or copy
+  the ticked lines to any app, or send them to a Home Assistant script or to-do
+  list.
 - Uploaded pictures are shrunk and saved without location data.
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
@@ -200,6 +204,58 @@ environment variables win over the file.
 | `DOGEAR_TIMEZONE` | `timezone` | `$TZ`, else UTC | Time zone for displayed times, such as `Europe/Warsaw`. |
 | `DOGEAR_LISTEN` | | `:8443` | Listen address inside the container. |
 | `DOGEAR_DATA_DIR` | | `/data` | The one folder where Dogear stores everything. |
+| `DOGEAR_SHOPPING_LIST_BUTTON` | `shopping_list_button` | `true` | *Add to shopping list* on recipe pages. Set `false` to hide it. |
+| `DOGEAR_SHOPPING_LIST` | `shopping_list` | | A Home Assistant script or to-do list for shopping lists, such as `todo.shopping_list`. See below. |
+| `DOGEAR_HA_URL` | `ha_url` | `http://homeassistant:8123` in the Home Assistant app | Home Assistant's address, such as `http://192.168.1.10:8123`. |
+| `DOGEAR_HA_TOKEN` | `ha_token` | | A long-lived access token that you made in Home Assistant. Without it, Dogear has no access to Home Assistant. Never logged. |
+| `DOGEAR_HA_TOKEN_FILE` | | | Read the token from this file instead. |
+
+### Shopping lists in Home Assistant
+
+*Add to shopping list* on every recipe page opens its shopping list. Share or
+copy it to any app, no setup needed. To send it to Home Assistant as well, name one entity in
+`DOGEAR_SHOPPING_LIST`:
+
+- **A to-do list** (`todo.…`), such as Home Assistant's own list, Bring!,
+  Todoist or Google Tasks. Each ticked line becomes an item: the name, with the
+  quantity as its description.
+- **A script** (`script.…`), for any other list. It gets the variables `items`,
+  `recipe` and `url`. Each item has a `name` ("mąka pszenna"), a `quantity`
+  ("500 g") and the whole line as `text`. A line typed by hand, such as
+  "2 łyżki masła", comes whole as the `name`, with an empty `quantity`. Dogear
+  waits until the script has finished and shows if it failed.
+
+An example script that does what a to-do list gets directly. Change the action
+for your own list:
+
+```yaml
+alias: Dogear shopping list
+mode: queued
+fields:
+  items:
+    description: Each item has a name, a quantity and the whole line as text.
+  recipe:
+    description: The recipe's title.
+  url:
+    description: The recipe's address in Dogear.
+sequence:
+  - repeat:
+      for_each: "{{ items }}"
+      sequence:
+        - action: todo.add_item
+          target:
+            entity_id: todo.shopping_list
+          data:
+            item: "{{ repeat.item.name }}"
+            description: "{{ repeat.item.quantity }}"
+```
+
+Dogear also needs a token, which you make in Home Assistant under your
+profile, *Security*, *Long-lived access tokens*. Set it as `DOGEAR_HA_TOKEN`,
+and Home Assistant's address as `DOGEAR_HA_URL`. Dogear has no access to Home
+Assistant until you do. A token can do everything its user can, so keep it as
+safe as the other keys. Dogear uses it only to run that one script or to add
+to that one list.
 
 ## Development
 

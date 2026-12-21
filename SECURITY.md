@@ -32,12 +32,19 @@ Only the latest version gets fixes.
   Dogear doesn't know go to the AI, to estimate calories, and those that are
   counted, such as eggs, to learn how they change with the number when a recipe
   is scaled. Without a key for the AI, nothing is sent.
+- **Home Assistant**, if you set up a shopping list, is reached through a
+  connection of its own. It reaches only the address in the settings and follows
+  no redirects. Dogear runs only the one script or adds to the one to-do list from
+  the settings, and sends only lines it builds from the recipe itself: nothing in
+  a request can choose another action. Dogear has no access to Home Assistant
+  until you make a token for it; the Home Assistant app doesn't ask for any.
 - **Keys** come from the settings only. They are never in logs, pages or the
   export. They are in backups of the data folder.
 
 ## What it does not protect against
 
-- Anyone on your home network can read, change and delete everything. The trash
+- Anyone on your home network can read, change and delete everything, and send
+  shopping lists to Home Assistant. The trash
   and the daily copies help after that.
 - Backups of the data folder hold both keys and the private key of the
   certificate. Treat them as secrets.

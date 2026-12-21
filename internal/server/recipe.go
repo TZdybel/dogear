@@ -111,15 +111,10 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	if recipe.CookMinutes != nil {
 		p.Facts = append(p.Facts, factView{t.T("cook_time"), s.duration(*recipe.CookMinutes)})
 	}
-	var forms ingredient.FormLookup
-	if sc.factor() != 1 {
-		// Without them, names that would change move before their amounts.
-		if all, err := s.Store.NameForms(r.Context()); err != nil {
-			s.Logger.Error("loading name forms", "err", err)
-		} else {
-			forms = formLookup(all, recipe.Language)
-		}
+	if s.ShoppingLists {
+		p.Shopping = shoppingAddress(recipe.ID, sc)
 	}
+	forms := s.nameForms(r.Context(), recipe, sc)
 	lines := s.lines(recipe.Language)
 	for _, sec := range recipe.Sections {
 		v := sectionView{Name: sec.Name}

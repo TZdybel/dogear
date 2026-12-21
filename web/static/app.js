@@ -528,6 +528,41 @@ function setUpUpload() {
   stop.addEventListener("click", () => request?.abort());
 }
 
+// The shopping list goes out as text: one ticked line under another, below
+// the recipe's title. Android's share menu reaches any app; copying works
+// everywhere else. Both need HTTPS, so without it the buttons stay hidden.
+function setUpShopping() {
+  const form = $("#shopping");
+  if (!form) return;
+  const share = $("[data-share]", form);
+  const copy = $("[data-copy]", form);
+  const text = () => {
+    const lines = [...form.querySelectorAll("input[name=item]:checked")].map((box) => "- " + box.dataset.text);
+    return lines.length ? form.dataset.title + "\n" + lines.join("\n") : "";
+  };
+  if (navigator.share) {
+    share.hidden = false;
+    share.addEventListener("click", async () => {
+      const list = text();
+      if (!list) { toast(form.dataset.nothing); return; }
+      try { await navigator.share({ title: form.dataset.title, text: list }); } catch { /* closed without sharing */ }
+    });
+  }
+  if (navigator.clipboard) {
+    copy.hidden = false;
+    copy.addEventListener("click", async () => {
+      const list = text();
+      if (!list) { toast(form.dataset.nothing); return; }
+      try {
+        await navigator.clipboard.writeText(list);
+        toast(form.dataset.copied);
+      } catch {
+        toast(document.body.dataset.error);
+      }
+    });
+  }
+}
+
 // Messages such as "saved" come with the address. Take them out of it, so
 // that reloading or coming back doesn't repeat them.
 function tidyAddress() {
@@ -544,3 +579,4 @@ setUpWakeLock();
 setUpBackLink();
 setUpForm();
 setUpUpload();
+setUpShopping();

@@ -92,6 +92,7 @@ type recipePage struct {
 	Facts       []factView
 	Servings    servingsView
 	Sections    []sectionView
+	Shopping    string // the shopping list at the same scale, or "" if it is off
 	Steps       []stepView
 	Nutrition   nutritionView
 	Original    string // the text the recipe was read from

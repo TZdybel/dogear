@@ -32,6 +32,7 @@ options:
   cloudflare_api_token: ""
   gemini_api_key: ""
   language: en
+  shopping_list_button: true
 schema:
   domain: str
   builtin_https: bool
@@ -41,3 +42,7 @@ schema:
   acme_email: email?
   language: list(en|pl)
   timezone: str?
+  shopping_list_button: bool
+  shopping_list: str?
+  ha_token: password?
+  ha_url: str?

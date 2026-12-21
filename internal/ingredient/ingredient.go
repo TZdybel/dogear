@@ -69,6 +69,8 @@ type Language struct {
 	some    string
 	about   map[string]bool
 	ranges  map[string]bool // "lub" in "1 lub 2"
+	staples []string        // "sól": most kitchens have it
+	joiners []string        // "i" in "sól i pieprz"
 
 	leading, trailing *regexp.Regexp
 }
@@ -84,6 +86,8 @@ func New(w Words) *Language {
 		decimal: w.T("decimal_separator"),
 		toTaste: w.T("unit_to_taste"),
 		some:    w.T("unit_some"),
+		staples: list(w.T("staple_words")),
+		joiners: list(w.T("staple_joiners")),
 	}
 	for _, code := range units {
 		for _, count := range []any{1, 2, 5, "1.5"} {

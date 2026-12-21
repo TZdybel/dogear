@@ -84,7 +84,12 @@ type Options struct {
 	// if imports are off because there is no key for the AI. Links are then
 	// only saved. The worker also asks about foods in new recipes.
 	Wake func()
-	Now  func() time.Time // for tests; defaults to time.Now
+	// ShoppingLists shows the shopping list of each recipe. Off, there is
+	// neither the button nor the page.
+	ShoppingLists bool
+	// HomeAssistant is where shopping lists can be sent, or nil.
+	HomeAssistant HomeAssistant
+	Now           func() time.Time // for tests; defaults to time.Now
 }
 
 type server struct {
@@ -147,6 +152,8 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /recipes/{id}", s.handleRecipe)
 	mux.HandleFunc("POST /recipes/{id}", s.handleUpdate)
 	mux.HandleFunc("GET /recipes/{id}/edit", s.handleEdit)
+	mux.HandleFunc("GET /recipes/{id}/shopping", s.handleShopping)
+	mux.HandleFunc("POST /recipes/{id}/shopping", s.handleSendShopping)
 	mux.HandleFunc("POST /recipes/{id}/rating", s.handleRating)
 	mux.HandleFunc("POST /recipes/{id}/notes", s.handleNotes)
 	mux.HandleFunc("POST /recipes/{id}/trash", s.handleTrash)

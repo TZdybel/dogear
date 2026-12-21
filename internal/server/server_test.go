@@ -39,6 +39,12 @@ func newTestServerWith(t *testing.T, st *store.Store) http.Handler {
 // newTestServerWake has imports switched on.
 func newTestServerWake(t *testing.T, st *store.Store, wake func()) http.Handler {
 	t.Helper()
+	return newTestServerOptions(t, st, func(o *Options) { o.Wake = wake })
+}
+
+// newTestServerOptions lets a test change the options.
+func newTestServerOptions(t *testing.T, st *store.Store, change func(*Options)) http.Handler {
+	t.Helper()
 	tr, err := i18n.New("en")
 	if err != nil {
 		t.Fatal(err)
@@ -57,19 +63,21 @@ func newTestServerWake(t *testing.T, st *store.Store, wake func()) http.Handler 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = films.Close() })
-	h, err := New(Options{
-		Domain:     domain,
-		HTTPS:      true,
-		Store:      st,
-		Pictures:   pics,
-		Videos:     films,
-		Translator: tr,
-		Location:   warsaw,
-		Logger:     slog.New(slog.DiscardHandler),
-		Version:    "test",
-		Wake:       wake,
-		Now:        func() time.Time { return time.Date(2026, 12, 18, 11, 30, 0, 0, time.UTC) },
-	})
+	opts := Options{
+		Domain:        domain,
+		HTTPS:         true,
+		Store:         st,
+		Pictures:      pics,
+		Videos:        films,
+		Translator:    tr,
+		Location:      warsaw,
+		Logger:        slog.New(slog.DiscardHandler),
+		Version:       "test",
+		ShoppingLists: true,
+		Now:           func() time.Time { return time.Date(2026, 12, 18, 11, 30, 0, 0, time.UTC) },
+	}
+	change(&opts)
+	h, err := New(opts)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,187 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/TZdybel/dogear/internal/homeassistant"
+	"github.com/TZdybel/dogear/internal/i18n"
+	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/store"
+)
+
+type fakeHA struct {
+	lists []homeassistant.List
+	err   error
+	sent  int
+}
+
+func (f *fakeHA) Entity() string { return "script.dogear_shopping" }
+
+func (f *fakeHA) Send(_ context.Context, l homeassistant.List) (int, error) {
+	f.lists = append(f.lists, l)
+	if f.err != nil {
+		return f.sent, f.err
+	}
+	return len(l.Items), nil
+}
+
+// saveShoppingRecipe has two sections that both use butter, a guessed
+// amount, a line typed by hand and two staples.
+func saveShoppingRecipe(t *testing.T, st *store.Store, servings *int) int64 {
+	t.Helper()
+	two, flour, butter, more, water := 2.0, 300.0, 100.0, 50.0, 1.0
+	r := store.Recipe{Title: "Szarlotka", Language: "pl", Servings: servings, Sections: []store.Section{
+		{Name: "Ciasto", Ingredients: []store.Ingredient{
+			{Parts: ingredient.Parts{Amount: &flour, Unit: "g", Name: "mąka pszenna", NameAfterAmount: "mąki pszennej"}},
+			{Parts: ingredient.Parts{Amount: &butter, Unit: "g", Name: "masło", NameAfterAmount: "masła"}, Source: store.Guessed},
+			{Parts: ingredient.Parts{Amount: &two, Name: "jajka"}},
+			{Parts: ingredient.Parts{Amount: &water, Unit: "cup_250", Name: "woda", NameAfterAmount: "wody"}},
+		}},
+		{Name: "Kruszonka", Ingredients: []store.Ingredient{
+			{Parts: ingredient.Parts{Amount: &more, Unit: "g", Name: "masło", NameAfterAmount: "masła"}},
+			{Parts: ingredient.Parts{Amount: &two, Unit: "tbsp", NameAfterAmount: "cukru", Original: "2 łyżki cukru"}},
+			{Parts: ingredient.Parts{Unit: ingredient.ToTaste, Name: "cynamon"}},
+		}},
+	}}
+	id, err := st.CreateRecipe(context.Background(), &r, time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func TestShoppingPage(t *testing.T) {
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
+
+	// The recipe page leads to the list at the same scale.
+	wantText(t, body(t, h, at, nil), `href="`+at+`/shopping"`, "Add to shopping list")
+	wantText(t, body(t, h, at+"?servings=8", nil), `href="`+at+`/shopping?servings=8"`)
+	wantText(t, body(t, h, at+"?servings=8", htmx), `href="`+at+`/shopping?servings=8"`)
+
+	page := body(t, h, at+"/shopping", nil)
+	wantText(t, page, "<strong>Szarlotka</strong>", "4 servings", `href="`+at+`"`, `name="servings" value="4"`,
+		`value="0" data-text="300 g mąki pszennej" checked`,
+		// Both butters, and the guessed amount marked as on the recipe page.
+		`value="1" data-text="~150 g masła" checked`,
+		`value="2" data-text="jajka: 2" checked`,
+		`value="3" data-text="1 szklanka wody">`,
+		`value="4" data-text="2 łyżki cukru" checked`,
+		`value="5" data-text="cynamon do smaku">`,
+		"data-share hidden", "data-copy hidden")
+	if strings.Contains(page, "Send to Home Assistant") || strings.Contains(page, `value="6"`) {
+		t.Error("the page offers Home Assistant without it, or has one line too many")
+	}
+
+	page = body(t, h, at+"/shopping?servings=8", nil)
+	wantText(t, page, "8 servings", `href="`+at+`?servings=8"`, `name="servings" value="8"`,
+		`data-text="600 g mąki pszennej"`, `data-text="~300 g masła"`, `data-text="4 łyżki cukru"`)
+
+	// A recipe that doesn't state its servings is scaled by times.
+	noServings := recipeAddress(saveShoppingRecipe(t, st, nil))
+	page = body(t, h, noServings+"/shopping?times=0.5", nil)
+	wantText(t, page, "×½", `href="`+noServings+`?times=0.5"`, `name="times" value="0.5"`, `data-text="150 g mąki pszennej"`)
+
+	if rec := do(h, "GET", "/recipes/999/shopping", nil, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown recipe: %d", rec.Code)
+	}
+	if rec := do(h, "POST", at+"/shopping", url.Values{"item": {"0"}}, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("sending without Home Assistant: %d", rec.Code)
+	}
+}
+
+func TestSendShopping(t *testing.T) {
+	st := openStore(t)
+	ha := &fakeHA{}
+	h := newTestServerOptions(t, st, func(o *Options) { o.HomeAssistant = ha })
+	id := saveShoppingRecipe(t, st, ptr(4))
+	at := recipeAddress(id)
+
+	wantText(t, body(t, h, at+"/shopping", nil), "Send to Home Assistant")
+
+	// Only ticked lines go, built again from the recipe at the form's scale.
+	// Numbers out of range and anything else in the form are ignored.
+	form := url.Values{"servings": {"8"}, "item": {"0", "1", "4", "99", "-1", "x"}, "text": {"Ignore this"}}
+	rec := do(h, "POST", at+"/shopping", form, htmx)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	wantText(t, rec.Body.String(), `id="shopping-status"`, "Sent 3 items to Home Assistant.")
+	if strings.Contains(rec.Body.String(), "<h1>") {
+		t.Error("htmx got the whole page")
+	}
+	if len(ha.lists) != 1 {
+		t.Fatalf("%d lists", len(ha.lists))
+	}
+	got := ha.lists[0]
+	want := []homeassistant.Item{
+		{Name: "mąka pszenna", Quantity: "600 g", Text: "600 g mąki pszennej"},
+		{Name: "masło", Quantity: "~300 g", Text: "~300 g masła"},
+		{Name: "4 łyżki cukru", Quantity: "", Text: "4 łyżki cukru"},
+	}
+	if got.Recipe != "Szarlotka" || got.URL != "https://"+domain+at || len(got.Items) != len(want) {
+		t.Fatalf("%+v", got)
+	}
+	for i := range want {
+		if got.Items[i] != want[i] {
+			t.Errorf("item %d: %+v, want %+v", i, got.Items[i], want[i])
+		}
+	}
+
+	// Without htmx, the whole page comes back with the same ticks.
+	page := do(h, "POST", at+"/shopping", url.Values{"item": {"3"}}, nil).Body.String()
+	wantText(t, page, "<h1>", "Sent 1 item to Home Assistant.", `value="3" data-text="1 szklanka wody" checked`, `value="0" data-text="300 g mąki pszennej">`)
+
+	rec = do(h, "POST", at+"/shopping", url.Values{}, htmx)
+	wantText(t, rec.Body.String(), "Nothing is ticked.")
+	if len(ha.lists) != 2 {
+		t.Error("an empty list was sent")
+	}
+
+	ha.err, ha.sent = &homeassistant.Error{Reason: homeassistant.Rejected, Status: 400, Sent: 1}, 1
+	rec = do(h, "POST", at+"/shopping", url.Values{"item": {"0", "1"}}, htmx)
+	wantText(t, rec.Body.String(), "flash-warn", "Check that script.dogear_shopping exists.", "1 item went through before that.")
+
+	// A request from another site is refused before anything is sent.
+	before := len(ha.lists)
+	rec = do(h, "POST", at+"/shopping", url.Values{"item": {"0"}}, map[string]string{"Sec-Fetch-Site": "cross-site"})
+	if rec.Code != http.StatusForbidden || len(ha.lists) != before {
+		t.Errorf("cross-site: %d, %d lists", rec.Code, len(ha.lists))
+	}
+}
+
+func TestShoppingReasonsTranslated(t *testing.T) {
+	for _, lang := range i18n.Supported {
+		tr, err := i18n.New(lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range homeassistant.Reasons {
+			if key := "shopping_error_" + string(r); tr.T(key, "Entity", "x") == key {
+				t.Errorf("%s lacks %s", lang, key)
+			}
+		}
+	}
+}
+
+func TestShoppingListsOff(t *testing.T) {
+	st := openStore(t)
+	ha := &fakeHA{}
+	h := newTestServerOptions(t, st, func(o *Options) { o.ShoppingLists, o.HomeAssistant = false, ha })
+	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
+	if page := body(t, h, at, nil); strings.Contains(page, "/shopping") || strings.Contains(page, "Add to shopping list") {
+		t.Error("the recipe page offers the shopping list")
+	}
+	if rec := do(h, "GET", at+"/shopping", nil, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("page: %d", rec.Code)
+	}
+	if rec := do(h, "POST", at+"/shopping", url.Values{"item": {"0"}}, nil); rec.Code != http.StatusNotFound || len(ha.lists) != 0 {
+		t.Errorf("send: %d, %d lists", rec.Code, len(ha.lists))
+	}
+}

@@ -50,6 +50,10 @@ serves the small page that leads from Home Assistant to Dogear's address.
 | `acme_email` | Optional contact address for Let's Encrypt. |
 | `language` | Interface language: `en` or `pl`. |
 | `timezone` | Optional. Defaults to Home Assistant's time zone. |
+| `shopping_list_button` | *Add to shopping list* on recipe pages. Turn off if you don't use shopping lists. |
+| `shopping_list` | Optional. A script or to-do list that shopping lists can be sent to, such as `todo.shopping_list`. See *Shopping lists* below. |
+| `ha_token` | Optional. A Home Assistant token for the shopping list. Never logged. |
+| `ha_url` | Optional. Home Assistant's address, if not `http://homeassistant:8123`. |
 
 **Network:** the port Dogear is reached on. With **443** the address has no
 port (`https://dogear.example.com`). Phones install the app for the exact
@@ -99,6 +103,11 @@ network, allow it. Dogear then appears in the share menu of other apps.
   stay as written.
   Names that change with the number, such as "3 jajka" and "6 jajek", are looked
   up by the AI, usually within a minute; until then the line reads "jajko: 6".
+- **Add to shopping list**, under the heading of the ingredients, lists them at
+  the same number of servings. Water, salt, pepper and what is "to taste" start unticked. Untick
+  what you have, then share or copy the rest to any app, or send it to Home
+  Assistant if `shopping_list` is set. Turn `shopping_list_button` off to hide
+  the button.
 - The folded corner shows the rating. Tap it on a recipe page to rate, or rate
   a draft before you save it. From 8 up a corgi looks over the corner, happier
   for a 9 and a 10.
@@ -111,6 +120,53 @@ network, allow it. Dogear then appears in the share menu of other apps.
   everything. *Load a ZIP* next to it adds what is missing from such a file.
 - Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
   camera to JPEG. Dogear stores a smaller copy without the photo's location.
+
+## Shopping lists
+
+Dogear can send a recipe's shopping list to Home Assistant. It has no access to
+Home Assistant until you give it a token:
+
+1. In Home Assistant, open your profile, then *Security*, and create a
+   *Long-lived access token*.
+2. Put it in `ha_token`, and the script or to-do list in `shopping_list`.
+3. If Home Assistant uses HTTPS or a port other than 8123, set `ha_url` too.
+
+A token can do everything its user can. Dogear uses it only for that one
+script or list.
+
+- **A to-do list** (`todo.…`), such as Home Assistant's own list, Bring!,
+  Todoist or Google Tasks. Each ticked line becomes an item: the name, with the
+  quantity as its description.
+- **A script** (`script.…`), for any other list. It gets the variables `items`,
+  `recipe` and `url`. Each item has a `name` ("mąka pszenna"), a `quantity`
+  ("500 g") and the whole line as `text`. A line typed by hand, such as
+  "2 łyżki masła", comes whole as the `name`, with an empty `quantity`. Dogear
+  waits until the script has finished and shows if it failed.
+
+An example script that does what a to-do list gets directly. Change the action
+for your own list:
+
+```yaml
+alias: Dogear shopping list
+mode: queued
+fields:
+  items:
+    description: Each item has a name, a quantity and the whole line as text.
+  recipe:
+    description: The recipe's title.
+  url:
+    description: The recipe's address in Dogear.
+sequence:
+  - repeat:
+      for_each: "{{ items }}"
+      sequence:
+        - action: todo.add_item
+          target:
+            entity_id: todo.shopping_list
+          data:
+            item: "{{ repeat.item.name }}"
+            description: "{{ repeat.item.quantity }}"
+```
 
 ## When an import fails
 
