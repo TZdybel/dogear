@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+
+- **Shopping list:** *Share* has a postman corgi and is the only way to pass the
+  list on: Android's share menu can also copy it. A browser without a share menu
+  copies the list.
+- *Send to Home Assistant* looks like Home Assistant: its blue and its logo.
+
 ## 1.2.0
 
 Make a Home Assistant backup before this update: it changes the database, and an
