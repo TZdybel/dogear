@@ -21,6 +21,7 @@ type page struct {
 	Lang        string
 	Version     string
 	Theme       string // "light", "dark" or "" to follow the device
+	Look        string // the corgi drawn on pages: "tori" or "dango"
 	PageTitle   string
 	Tab         string // the current tab of the bottom bar: "home" or "review"
 	ReviewCount int
@@ -51,6 +52,7 @@ type homePage struct {
 type resultsView struct {
 	Cards    []cardView
 	Filtered bool
+	Corgis   string // the corgi for an empty result: "tori" or "dango". Not Look, which the page has too.
 }
 
 type categoryView struct {
@@ -74,7 +76,7 @@ type cardView struct {
 	Cover      string
 	Rating     string // "" when not rated, which is not the same as "0"
 	Top        bool
-	Corgi      string // the picture beside a top rating, happier for a 9 and a 10
+	Corgi      string // the picture beside a top rating, happier for a 9 and a 10: a file such as "tori-happy.svg"
 	Tone       string // colour of the card: its first category, or "none"
 	Categories string
 }

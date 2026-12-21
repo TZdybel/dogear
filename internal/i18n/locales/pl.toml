@@ -247,6 +247,10 @@ nutrition_how_text = "Składniki całego przepisu, przed gotowaniem. Przyprawy �
 
 # Settings: export and what runs by itself
 settings_title = "Ustawienia"
+corgi_title = "Corgi"
+corgi_text = "Wybierz corgi, który zagląda na strony. Wybór jest zapamiętany tylko na tym telefonie."
+corgi_tori = "Tori"
+corgi_dango = "Dango"
 export_title = "Kopia wszystkich danych"
 export_text = "Jeden plik ZIP ze wszystkim: przepisy, kosz, szkice i linki do przejrzenia oraz zdjęcia. Przepisy są w formacie JSON, który odczyta też inny program. Nie ma w nim ustawień Dogear ani kluczy."
 export_button = "Pobierz ZIP"

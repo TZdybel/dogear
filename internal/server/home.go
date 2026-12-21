@@ -75,10 +75,11 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := readFilter(r.URL.Query())
-	results := resultsView{Filtered: f != filter{}}
+	look := corgiLook(r)
+	results := resultsView{Filtered: f != filter{}, Corgis: look}
 	for _, c := range cards {
 		if f.matches(c) {
-			results.Cards = append(results.Cards, s.cardView(c))
+			results.Cards = append(results.Cards, s.cardView(c, look))
 		}
 	}
 	if fromHTMX(r) {
@@ -118,17 +119,17 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "home", p)
 }
 
-func (s *server) cardView(c store.Card) cardView {
+func (s *server) cardView(c store.Card, look string) cardView {
 	v := cardView{ID: c.ID, Title: c.Title, Cover: smallCover(c.Cover), Tone: tone(c.Categories), Categories: s.categoryNames(c.Categories)}
 	if c.Rating != nil {
 		v.Rating, v.Top = strconv.Itoa(*c.Rating), *c.Rating >= topRating
 		switch {
 		case *c.Rating >= 10:
-			v.Corgi = "corgi-starry.svg"
+			v.Corgi = look + "-starry.svg"
 		case *c.Rating == 9:
-			v.Corgi = "corgi-happy.svg"
+			v.Corgi = look + "-happy.svg"
 		case v.Top:
-			v.Corgi = "corgi.svg"
+			v.Corgi = look + ".svg"
 		}
 	}
 	return v

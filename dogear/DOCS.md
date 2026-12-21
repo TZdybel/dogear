@@ -118,6 +118,8 @@ network, allow it. Dogear then appears in the share menu of other apps.
   that part.
 - *Settings* (the gear on the first page) has the export: one ZIP with
   everything. *Load a ZIP* next to it adds what is missing from such a file.
+- *Settings* also picks the corgi that looks over the pages: *Tori*, the newer
+  drawing, or *Dango*, the first one. The choice is kept on each phone.
 - Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
   camera to JPEG. Dogear stores a smaller copy without the photo's location.
 

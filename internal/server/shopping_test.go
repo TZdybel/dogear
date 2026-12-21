@@ -74,7 +74,7 @@ func TestShoppingPage(t *testing.T) {
 		`value="3" data-text="1 szklanka wody">`,
 		`value="4" data-text="2 łyżki cukru" checked`,
 		`value="5" data-text="cynamon do smaku">`,
-		"data-share hidden", "corgi-postman.svg")
+		"data-share hidden", "tori-postman.svg")
 	if strings.Contains(page, "Send to Home Assistant") || strings.Contains(page, `value="6"`) {
 		t.Error("the page offers Home Assistant without it, or has one line too many")
 	}

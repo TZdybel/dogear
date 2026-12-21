@@ -70,6 +70,14 @@ function setUpWakeLock() {
   }
 }
 
+// Picking a corgi submits the form at once, so the next page shows it.
+function setUpCorgi() {
+  const form = $("[data-corgi]");
+  if (!form) return;
+  form.querySelector("[data-corgi-save]").hidden = true;
+  form.addEventListener("change", () => form.requestSubmit());
+}
+
 // The theme follows the phone until someone picks the other one. The choice
 // is a cookie, so the server sends the right colours from the start.
 // Picking what the phone uses anyway goes back to following it.
@@ -569,6 +577,7 @@ function tidyAddress() {
 if ($("[data-recipe]")) finishSave();
 tidyAddress();
 setUpTheme();
+setUpCorgi();
 setUpWakeLock();
 setUpBackLink();
 setUpForm();

@@ -162,6 +162,7 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /settings", s.handleSettings)
 	mux.HandleFunc("GET /export", s.handleExport)
 	mux.HandleFunc("POST /settings/copy", s.handleCopy)
+	mux.HandleFunc("POST /settings/corgi", s.handleCorgi)
 	mux.HandleFunc("POST /pictures", s.handleUpload)
 	mux.Handle("GET /pictures/{name}", opts.Pictures)
 	mux.HandleFunc("POST /share", s.handleShare)
@@ -189,6 +190,7 @@ func New(opts Options) (http.Handler, error) {
 func parseTemplates(tr *i18n.Translator, version string) (*template.Template, error) {
 	return template.New("").Funcs(template.FuncMap{
 		"t":     tr.T,
+		"dict":  dict,
 		"asset": func(name string) string { return "/static/" + name + "?v=" + url.QueryEscape(version) },
 	}).ParseFS(web.Templates, "templates/*.html")
 }
@@ -256,6 +258,7 @@ func (s *server) page(r *http.Request, tab, title string) page {
 	if c, err := r.Cookie("theme"); err == nil && (c.Value == "light" || c.Value == "dark") {
 		p.Theme = c.Value
 	}
+	p.Look = corgiLook(r)
 	n, err := s.Store.CountOpenImports(r.Context())
 	if err != nil {
 		s.Logger.Error("counting links", "err", err)
@@ -348,10 +351,10 @@ func (s *server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 		BackgroundColor: "#e6efce",
 		ThemeColor:      "#e6efce",
 		Icons: []manifestIcon{
-			icon("corgi", "192", "any"),
-			icon("corgi", "512", "any"),
-			icon("corgi-maskable", "192", "maskable"),
-			icon("corgi-maskable", "512", "maskable"),
+			icon("corgi-v2", "192", "any"),
+			icon("corgi-v2", "512", "any"),
+			icon("corgi-v2-maskable", "192", "maskable"),
+			icon("corgi-v2-maskable", "512", "maskable"),
 		},
 		ShareTarget: shareTarget{
 			Action:  "/share",
@@ -365,4 +368,21 @@ func (s *server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	if err := json.NewEncoder(w).Encode(m); err != nil {
 		s.Logger.Error("writing manifest", "err", err)
 	}
+}
+
+// dict makes a map from name and value pairs, so that a template can pass
+// several values to another template.
+func dict(pairs ...any) (map[string]any, error) {
+	if len(pairs)%2 != 0 {
+		return nil, errors.New("dict needs name and value pairs")
+	}
+	m := make(map[string]any, len(pairs)/2)
+	for i := 0; i < len(pairs); i += 2 {
+		name, ok := pairs[i].(string)
+		if !ok {
+			return nil, errors.New("dict names must be text")
+		}
+		m[name] = pairs[i+1]
+	}
+	return m, nil
 }

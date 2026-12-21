@@ -36,7 +36,7 @@
   </li>
   {{end}}
 </ol>
-{{else}}{{template "empty" (t "links_empty")}}{{end}}
+{{else}}{{template "empty" (dict "Look" .Look "Text" (t "links_empty"))}}{{end}}
 {{end}}
 
 {{define "link-head"}}<div class="link-head">

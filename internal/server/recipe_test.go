@@ -206,7 +206,7 @@ func TestRatingAndNotes(t *testing.T) {
 		value, flap string
 		top         bool
 		corgi       string
-	}{{"0", "0", false, ""}, {"7", "7", false, ""}, {"8", "8", true, "corgi.svg"}, {"9", "9", true, "corgi-happy.svg"}, {"10", "10", true, "corgi-starry.svg"}, {"", "–", false, ""}} {
+	}{{"0", "0", false, ""}, {"7", "7", false, ""}, {"8", "8", true, "tori.svg"}, {"9", "9", true, "tori-happy.svg"}, {"10", "10", true, "tori-starry.svg"}, {"", "–", false, ""}} {
 		rec := do(h, "POST", at+"/rating", url.Values{"rating": {c.value}}, htmx)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "hx-swap-oob") {
 			t.Fatalf("rating %q: %d", c.value, rec.Code)

@@ -10,7 +10,7 @@
   <form class="find" action="/" method="get" role="search"
         hx-get="/" hx-target="#results" hx-trigger="input delay:250ms from:#q, change, submit">
     <div class="search-row">
-      <img class="peek" src="{{asset "corgi.svg"}}" alt="" width="70" height="79">
+      <img class="peek" src="{{asset (print .Look ".svg")}}" alt="" width="70" height="79">
       <label class="search">
         {{template "icon" "search"}}
         <span class="sr-only">{{t "search_label"}}</span>
@@ -63,6 +63,6 @@
   </li>
   {{end}}
 </ul>
-{{else if .Filtered}}{{template "empty-sad" (t "results_none")}}
-{{else}}{{template "empty" (t "cookbook_empty")}}{{end}}
+{{else if .Filtered}}{{template "empty-sad" (dict "Look" .Corgis "Text" (t "results_none"))}}
+{{else}}{{template "empty" (dict "Look" .Look "Text" (t "cookbook_empty"))}}{{end}}
 {{end}}

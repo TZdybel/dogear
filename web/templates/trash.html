@@ -8,7 +8,7 @@
     <li class="box"><span><strong>{{.Title}}</strong><small class="muted">{{.Left}}</small></span>
       <form method="post" action="/recipes/{{.ID}}/restore"><button class="button button-small" type="submit">{{t "restore"}}</button></form></li>{{end}}
   </ul>
-  {{else}}{{template "empty" (t "trash_empty")}}{{end}}
+  {{else}}{{template "empty" (dict "Look" .Look "Text" (t "trash_empty"))}}{{end}}
   <p class="muted center">Dogear {{.Version}}</p>
 </main>
 {{template "foot" .}}{{end}}
@@ -18,6 +18,15 @@
   <header class="page-head"><h1>{{t "settings_title"}}</h1><a class="round" href="/" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
   {{template "flash" .}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
+  <section class="card-box">
+    <h2>{{t "corgi_title"}}</h2>
+    <p>{{t "corgi_text"}}</p>
+    <form class="corgi-switch" method="post" action="/settings/corgi" data-corgi>
+      <label><input type="radio" name="corgi" value="tori"{{if eq .Look "tori"}} checked{{end}}><img src="{{asset "tori.svg"}}" alt="" width="72" height="80"><span>{{t "corgi_tori"}}</span></label>
+      <label><input type="radio" name="corgi" value="dango"{{if eq .Look "dango"}} checked{{end}}><img src="{{asset "dango.svg"}}" alt="" width="72" height="80"><span>{{t "corgi_dango"}}</span></label>
+      <button class="button button-small" type="submit" data-corgi-save>{{t "save"}}</button>
+    </form>
+  </section>
   <section class="card-box">
     <h2>{{t "export_title"}}</h2>
     <p>{{t "export_text"}}</p>
@@ -45,7 +54,7 @@
 
 {{define "message"}}{{template "head" .}}
 <main class="wrap">
-  {{template "empty-sad" .Text}}
+  {{template "empty-sad" (dict "Look" .Look "Text" .Text)}}
   <p class="center"><a class="button" href="/">{{t "nav_recipes"}}</a></p>
 </main>
 {{template "foot" .}}{{end}}

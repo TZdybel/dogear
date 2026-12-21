@@ -471,3 +471,12 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 /* Home Assistant's own darker blue, which keeps white text readable. */
 .button-ha { background: #0288d1; color: #fff; }
 .button-ha .i { width: 1.5em; height: 1.5em; }
+
+/* The corgi choice: two pictures side by side, the chosen one outlined. */
+.corgi-switch { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.corgi-switch label { position: relative; display: grid; justify-items: center; gap: .3rem; padding: .8rem .6rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); font-weight: 750; cursor: pointer; }
+.corgi-switch label:has(:checked), .corgi-switch label:has(:focus-visible) { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.corgi-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.corgi-switch img { width: 4.5rem; height: auto; }
+.corgi-switch button { grid-column: 1 / -1; }
+.corgi-switch [hidden] { display: none; }

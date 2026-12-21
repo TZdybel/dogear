@@ -247,6 +247,10 @@ nutrition_how_text = "Ingredients of the whole recipe, before cooking. Seasoning
 
 # Settings: export and what runs by itself
 settings_title = "Settings"
+corgi_title = "Corgi"
+corgi_text = "Pick the corgi that looks over the pages. The choice is kept on this phone only."
+corgi_tori = "Tori"
+corgi_dango = "Dango"
 export_title = "A copy of everything"
 export_text = "One ZIP file with everything: recipes, trash, drafts and links to review, and the pictures. Recipes are in JSON, which other programs can read too. Dogear's settings and keys are not in it."
 export_button = "Download ZIP"

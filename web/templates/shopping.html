@@ -12,7 +12,7 @@
       <li><label><input type="checkbox" name="item" value="{{.Index}}" data-text="{{.Text}}"{{if .Checked}} checked{{end}}><span>{{.Text}}</span></label></li>{{end}}
     </ul>
     <div class="shopping-actions">
-      <button class="button button-share" type="button" data-share hidden><img src="{{asset "corgi-postman.svg"}}" alt="" width="152" height="182">{{t "shopping_share"}}</button>
+      <button class="button button-share" type="button" data-share hidden><img src="{{asset (print .Look "-postman.svg")}}" alt="" width="152" height="182">{{t "shopping_share"}}</button>
       {{if .HomeAssistant}}<button class="button button-ha" type="submit">{{template "icon" "home-assistant"}}{{t "shopping_send"}}</button>{{end}}
     </div>
     {{template "shopping-status" .Status}}

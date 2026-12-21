@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#233012" media="(prefers-color-scheme: dark)">
 {{end}}<meta name="htmx-config" content='{"noSwap":[204,304,"4xx","5xx"]}'>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/corgi-192.png">
-<link rel="apple-touch-icon" href="/static/icons/corgi-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/corgi-v2-192.png">
+<link rel="apple-touch-icon" href="/static/icons/corgi-v2-192.png">
 <link rel="preload" href="/static/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{asset "app.css"}}">
@@ -47,15 +47,15 @@
 
 {{define "empty-sad"}}
 <div class="empty">
-  <img src="{{asset "corgi-sad.svg"}}" alt="" width="136" height="136">
-  <p>{{.}}</p>
+  <img src="{{asset (print .Look "-sad.svg")}}" alt="" width="136" height="136">
+  <p>{{.Text}}</p>
 </div>
 {{end}}
 
 {{define "empty"}}
 <div class="empty">
-  <img src="{{asset "corgi.svg"}}" alt="" width="120" height="136">
-  <p>{{.}}</p>
+  <img src="{{asset (print .Look ".svg")}}" alt="" width="120" height="136">
+  <p>{{.Text}}</p>
 </div>
 {{end}}
 

@@ -32,3 +32,25 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 	}
 	return p
 }
+
+// corgiLook returns the corgi drawn on pages: Tori, unless the person picked
+// Dango in the settings.
+func corgiLook(r *http.Request) string {
+	if c, err := r.Cookie("corgi"); err == nil && c.Value == "dango" {
+		return "dango"
+	}
+	return "tori"
+}
+
+// handleCorgi keeps the corgi picked in the settings in a cookie, as the
+// theme is kept. A cookie, not a database setting, because each phone can
+// pick its own.
+func (s *server) handleCorgi(w http.ResponseWriter, r *http.Request) {
+	look := r.FormValue("corgi")
+	if look != "tori" && look != "dango" {
+		http.Error(w, "unknown corgi", http.StatusBadRequest)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "corgi", Value: look, Path: "/", MaxAge: 34560000, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil, HttpOnly: true}) //nolint:gosec // Dogear also runs over plain HTTP, and this is only a picture to show
+	http.Redirect(w, r, "/settings", http.StatusSeeOther)
+}
