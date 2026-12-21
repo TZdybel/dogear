@@ -5,8 +5,8 @@
 //
 // It writes the app icons to web/static/icons, the Home Assistant icon to
 // dogear/icon.png, the same drawing as web/static/corgi.svg for the pages,
-// a sad corgi for searches that find nothing, and happier ones for recipes
-// rated 9 and 10. The output is committed, so this only needs to run again
+// a sad corgi for searches that find nothing, happier ones for recipes
+// rated 9 and 10, and a postman for sharing a shopping list. The output is committed, so this only needs to run again
 // when the design changes.
 //
 // Installed phones fetch a new icon only when its file name changes: after
@@ -104,6 +104,34 @@ var starryCorgi = withEyes(
 	shape{"#ffc531", star(127, 108.7, 11.8)},
 )
 
+// postmanCorgi, for sharing a shopping list, wears a postman's cap and
+// carries a letter in its mouth instead of showing its tongue.
+var postmanCorgi = func() []shape {
+	tongue := len(corgi) - 3               // then the mouth and the nose
+	out := append([]shape{}, corgi[:7]...) // ears, head, blaze and fold
+	out = append(out,
+		// Cap: the crown, wider at the top, its band and the black visor.
+		shape{"#2d4f9e", "M52 52 C66 33 134 33 148 52 L138 74 L62 74 Z"},
+		shape{"#1d3570", "M61 66 L139 66 L137 79 L63 79 Z"},
+		shape{"#ffc531", "M91 45 L109 45 L109 58 L91 58 Z"},
+		shape{"#c98f00", "M91 45 L100 53 L109 45 L109 47.500 L100 55.500 L91 47.500 Z"},
+		shape{"#1b1b24", "M60 77 C82 71 118 71 140 77 C135 89 65 89 60 77 Z"},
+	)
+	out = append(out, corgi[7:tongue]...) // eyes
+	out = append(out,
+		// The mouth is busy: only the line under the nose shows.
+		shape{"#2a1a10", "M98.200 139 L101.800 139 L101.800 152 L98.200 152 Z"},
+		corgi[len(corgi)-1], // nose
+	)
+	return append(out,
+		// The letter, a little tilted, with its flap and a stamp.
+		shape{"#8a6a44", "M71 151 L127 146 L130 179 L74 184 Z"},
+		shape{"#fffaf0", "M73.500 153.200 L125.200 148.600 L127.700 176.800 L76 181.400 Z"},
+		shape{"#d8cbb2", "M73.500 153.200 L125.200 148.600 L101.500 167 Z"},
+		shape{"#d2431c", "M112 152 L121.500 151.200 L122.300 160.200 L112.800 161 Z"},
+	)
+}()
+
 // withEyes is the corgi with other eyes, drawn where its own were.
 func withEyes(eyes ...shape) []shape {
 	const first, count = 7, 4 // the eyes and their shine in corgi
@@ -169,6 +197,7 @@ func main() {
 	writeSVG(filepath.Join(static, "corgi-sad.svg"), "18 18 164 164", sadCorgi)
 	writeSVG(filepath.Join(static, "corgi-happy.svg"), "26 6 152 172", happyCorgi)
 	writeSVG(filepath.Join(static, "corgi-starry.svg"), "26 6 152 172", starryCorgi)
+	writeSVG(filepath.Join(static, "corgi-postman.svg"), "26 6 152 182", postmanCorgi)
 }
 
 func writeSVG(path, viewBox string, shapes []shape) {

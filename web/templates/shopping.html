@@ -1,5 +1,5 @@
 {{/* A recipe's ingredients as a shopping list. Untick what you have, then
-     share, copy or send the rest. app.js builds the text from data-text. */}}
+     share or send the rest. app.js builds the text from data-text. */}}
 {{define "shopping"}}{{template "head" .}}
 <main class="wrap narrow">
   <header class="page-head"><h1>{{t "shopping_title"}}</h1><a class="round" href="{{.Back}}" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
@@ -12,9 +12,8 @@
       <li><label><input type="checkbox" name="item" value="{{.Index}}" data-text="{{.Text}}"{{if .Checked}} checked{{end}}><span>{{.Text}}</span></label></li>{{end}}
     </ul>
     <div class="shopping-actions">
-      <button class="button" type="button" data-share hidden>{{template "icon" "share"}}{{t "shopping_share"}}</button>
-      <button class="button button-plain" type="button" data-copy hidden>{{template "icon" "copy"}}{{t "shopping_copy"}}</button>
-      {{if .HomeAssistant}}<button class="button button-plain" type="submit">{{template "icon" "home"}}{{t "shopping_send"}}</button>{{end}}
+      <button class="button button-share" type="button" data-share hidden><img src="{{asset "corgi-postman.svg"}}" alt="" width="152" height="182">{{t "shopping_share"}}</button>
+      {{if .HomeAssistant}}<button class="button button-ha" type="submit">{{template "icon" "home-assistant"}}{{t "shopping_send"}}</button>{{end}}
     </div>
     {{template "shopping-status" .Status}}
   </form>

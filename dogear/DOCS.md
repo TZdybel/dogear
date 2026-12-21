@@ -104,10 +104,10 @@ network, allow it. Dogear then appears in the share menu of other apps.
   Names that change with the number, such as "3 jajka" and "6 jajek", are looked
   up by the AI, usually within a minute; until then the line reads "jajko: 6".
 - **Add to shopping list**, under the heading of the ingredients, lists them at
-  the same number of servings. Water, salt, pepper and what is "to taste" start unticked. Untick
-  what you have, then share or copy the rest to any app, or send it to Home
-  Assistant if `shopping_list` is set. Turn `shopping_list_button` off to hide
-  the button.
+  the same number of servings. Water, salt, pepper and what is "to taste" start
+  unticked. Untick what you have, then share the rest to any app (the share menu
+  can also copy it), or send it to Home Assistant if `shopping_list` is set.
+  Turn `shopping_list_button` off to hide the button.
 - The folded corner shows the rating. Tap it on a recipe page to rate, or rate
   a draft before you save it. From 8 up a corgi looks over the corner, happier
   for a 9 and a 10.

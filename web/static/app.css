@@ -466,4 +466,8 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .shopping-items input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--green); }
 .shopping-items input:not(:checked) + span { color: var(--muted); text-decoration: line-through; }
 .shopping-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
-.shopping-actions .button-plain { box-shadow: 0 0 0 1px var(--rule); }
+.button-share { padding-left: .7rem; }
+.button-share img { width: auto; height: 2.3rem; margin: -.3rem 0; }
+/* Home Assistant's own darker blue, which keeps white text readable. */
+.button-ha { background: #0288d1; color: #fff; }
+.button-ha .i { width: 1.5em; height: 1.5em; }

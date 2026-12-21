@@ -55,8 +55,8 @@ protect against is in [SECURITY.md](SECURITY.md).
   name, and its answer is checked and remembered. Until then such a line reads
   "jajko: 6".
 - *Add to shopping list* on a recipe page lists its ingredients at the same
-  scale, with water, salt, pepper and what is "to taste" unticked. Share or copy
-  the ticked lines to any app, or send them to a Home Assistant script or to-do
+  scale, with water, salt, pepper and what is "to taste" unticked. Share the
+  ticked lines to any app, or send them to a Home Assistant script or to-do
   list.
 - Uploaded pictures are shrunk and saved without location data.
 - It is an installable web app with a
@@ -212,9 +212,10 @@ environment variables win over the file.
 
 ### Shopping lists in Home Assistant
 
-*Add to shopping list* on every recipe page opens its shopping list. Share or
-copy it to any app, no setup needed. To send it to Home Assistant as well, name one entity in
-`DOGEAR_SHOPPING_LIST`:
+*Add to shopping list* on every recipe page opens its shopping list. *Share*
+sends it to any app through the phone's share menu, which can also copy it; a
+browser without a share menu copies it. No setup is needed. To send it to Home
+Assistant as well, name one entity in `DOGEAR_SHOPPING_LIST`:
 
 - **A to-do list** (`todo.…`), such as Home Assistant's own list, Bring!,
   Todoist or Google Tasks. Each ticked line becomes an item: the name, with the

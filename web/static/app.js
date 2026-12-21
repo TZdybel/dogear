@@ -529,38 +529,32 @@ function setUpUpload() {
 }
 
 // The shopping list goes out as text: one ticked line under another, below
-// the recipe's title. Android's share menu reaches any app; copying works
-// everywhere else. Both need HTTPS, so without it the buttons stay hidden.
+// the recipe's title. Android's share menu reaches any app and can copy too.
+// A browser without one copies the text instead. Both need HTTPS, so without
+// it the button stays hidden.
 function setUpShopping() {
   const form = $("#shopping");
-  if (!form) return;
-  const share = $("[data-share]", form);
-  const copy = $("[data-copy]", form);
+  const share = form && $("[data-share]", form);
+  if (!share || !(navigator.share || navigator.clipboard)) return;
   const text = () => {
     const lines = [...form.querySelectorAll("input[name=item]:checked")].map((box) => "- " + box.dataset.text);
     return lines.length ? form.dataset.title + "\n" + lines.join("\n") : "";
   };
-  if (navigator.share) {
-    share.hidden = false;
-    share.addEventListener("click", async () => {
-      const list = text();
-      if (!list) { toast(form.dataset.nothing); return; }
+  share.hidden = false;
+  share.addEventListener("click", async () => {
+    const list = text();
+    if (!list) { toast(form.dataset.nothing); return; }
+    if (navigator.share) {
       try { await navigator.share({ title: form.dataset.title, text: list }); } catch { /* closed without sharing */ }
-    });
-  }
-  if (navigator.clipboard) {
-    copy.hidden = false;
-    copy.addEventListener("click", async () => {
-      const list = text();
-      if (!list) { toast(form.dataset.nothing); return; }
-      try {
-        await navigator.clipboard.writeText(list);
-        toast(form.dataset.copied);
-      } catch {
-        toast(document.body.dataset.error);
-      }
-    });
-  }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(list);
+      toast(form.dataset.copied);
+    } catch {
+      toast(document.body.dataset.error);
+    }
+  });
 }
 
 // Messages such as "saved" come with the address. Take them out of it, so
