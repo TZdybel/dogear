@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0
+
+Make a Home Assistant backup before this update: it changes the database, and an
+older version can't open it afterwards.
+
+- **Servings:** − and + next to *Ingredients* scale a recipe to another number of
+  servings, or ×½ to ×3 when it doesn't give one. Amounts are rounded to what can
+  be measured. Amounts inside the steps stay as written, and the page says so.
+  Nothing is saved.
+- **What is sent to Google for this:** names that change with the number, such
+  as "3 jajka" and "6 jajek", are looked up by Gemini once each. Until then such
+  a line reads "jajko: 6". Without a Gemini key, nothing is sent.
+- **Shopping list:** *Add to shopping list* on a recipe page lists its
+  ingredients at the same scale. Water, salt, pepper and what is "to taste"
+  start unticked. Share or copy the rest to any app.
+- **Shopping list in Home Assistant:** with the new `shopping_list` and
+  `ha_token` options, the list can go to a Home Assistant to-do list or script.
+  Dogear has no access to Home Assistant until you make a token for it. See
+  *Shopping lists* in the documentation.
+- `shopping_list_button` hides the button if you don't use shopping lists.
+- **Rating a draft:** a draft can be rated before it is saved.
+- Recipes rated 9 and 10 get a corgi of their own.
+
 ## 1.1.0
 
 Make a Home Assistant backup before this update: it changes the database, and an
