@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/TZdybel/dogear/internal/homeassistant"
@@ -196,6 +198,37 @@ func TestSave(t *testing.T) {
 	_ = st.Close()
 	if err := s.Save(ctx, map[Key]string{Language: "pl"}); err == nil || s.Current().Language != "en" {
 		t.Errorf("%v, language %s", err, s.Current().Language)
+	}
+}
+
+// TestSaveTogether: when several people save at the same moment, no change is
+// lost, and what counts is what the database has.
+func TestSaveTogether(t *testing.T) {
+	st := openStore(t)
+	s, _ := open(t, st, Options{})
+	for n := range 100 {
+		values := map[Key]string{
+			Language:         i18n.Supported[(n+1)%2],
+			GeminiModel:      fmt.Sprint("model-", n),
+			ShoppingList:     fmt.Sprint("todo.list", n),
+			HomeAssistantURL: fmt.Sprint("http://home:", 8000+n),
+		}
+		var people sync.WaitGroup
+		for key, value := range values {
+			people.Go(func() {
+				if err := s.Save(ctx, map[Key]string{key: value}); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		people.Wait()
+		v, db := s.Current(), stored(t, st)
+		counts := map[Key]string{Language: v.Language, GeminiModel: v.GeminiModel, ShoppingList: v.ShoppingList, HomeAssistantURL: v.HomeAssistantURL}
+		for key, want := range values {
+			if counts[key] != want || db[string(key)] != want {
+				t.Fatalf("round %d, %s: %q counts and %q is stored, want %q", n, key, counts[key], db[string(key)], want)
+			}
+		}
 	}
 }
 

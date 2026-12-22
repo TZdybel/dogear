@@ -268,8 +268,8 @@ func TestSettingsFromOtherWebsites(t *testing.T) {
 	}
 }
 
-// restless is a database that changes the settings each time a page asks it for
-// something, so that every page is put together during a change.
+// restless is a database that calls flip each time a page asks it for
+// something, so that the settings can change while the page is put together.
 type restless struct {
 	*store.Store
 	flip func()
@@ -314,17 +314,18 @@ func TestOnePageOneLanguage(t *testing.T) {
 		{settings.Language: "en", settings.TimeZone: "Europe/Warsaw", settings.ShoppingListButton: "true"},
 		{settings.Language: "pl", settings.TimeZone: "Asia/Tokyo", settings.ShoppingListButton: "false"},
 	}
-	state, flips, moving := 0, 0, false
 	to := func(n int) {
-		state = n
 		if err := set.Save(ctx, states[n]); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// The settings change once, at the first question to the database, and stay
+	// changed. Changing them back would hide what a page reads late.
+	next := -1
 	db := &restless{Store: st, flip: func() {
-		if moving {
-			flips++
-			to(1 - state)
+		if next >= 0 {
+			to(next)
+			next = -1
 		}
 	}}
 	h := newTestServerOptions(t, st, func(o *Options) { o.Store, o.Settings = db, set })
@@ -353,14 +354,13 @@ func TestOnePageOneLanguage(t *testing.T) {
 		{"POST", "/settings", url.Values{"timezone": {"Mars/Base"}}},
 	} {
 		for n := range states {
-			moving = false
 			to(n)
 			want := do(h, c.method, c.path, c.form, nil)
-			moving, flips = true, 0
+			next = 1 - n
 			got := do(h, c.method, c.path, c.form, nil)
-			moving = false
-			if flips == 0 {
+			if next >= 0 {
 				t.Errorf("%s %s: nothing changed meanwhile", c.method, c.path)
+				next = -1
 			}
 			if got.Code != want.Code || got.Body.String() != want.Body.String() {
 				t.Errorf("%s %s in %s: the page is mixed", c.method, c.path, states[n][settings.Language])
