@@ -11,8 +11,10 @@ import (
 	"log/slog"
 	"net"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/TZdybel/dogear/internal/homeassistant"
 	"github.com/TZdybel/dogear/internal/settings"
@@ -80,9 +82,9 @@ type Config struct {
 	// UsualHomeAssistant is Home Assistant's address while none is set, or ""
 	// outside Home Assistant.
 	UsualHomeAssistant string
-	// TimeZone is the default time zone. Nobody has checked it: $TZ can hold
-	// more than names, which matters only if no other time zone is set.
-	TimeZone string
+	// KeyFiles are the files that keys were read from, apart from KeyFile.
+	// yt-dlp must not be able to read them.
+	KeyFiles []string
 	// Start has the settings that the environment gives. They count only
 	// until Dogear has stored them; see package settings.
 	Start map[settings.Key]string
@@ -133,7 +135,6 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		ACMEEmail: strings.TrimSpace(pick("DOGEAR_ACME_EMAIL", opts.ACMEEmail, "")),
 		Listen:    pick("DOGEAR_LISTEN", nil, ":8443"),
 		DataDir:   pick("DOGEAR_DATA_DIR", nil, "/data"),
-		TimeZone:  pick("TZ", nil, "UTC"),
 		Start:     map[settings.Key]string{},
 	}
 
@@ -195,10 +196,39 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		}
 	}
 
+	// Go would quietly take UTC instead.
+	if tz := strings.TrimPrefix(getenv("TZ"), ":"); !filepath.IsAbs(tz) {
+		if _, err := time.LoadLocation(tz); err != nil {
+			return Config{}, fmt.Errorf("unknown time zone %q in TZ: use a name such as Europe/Warsaw", tz)
+		}
+	}
+
 	if err := cfg.validate(); err != nil {
 		return Config{}, err
 	}
+	cfg.KeyFiles = keyFiles(getenv, opts)
 	return cfg, nil
+}
+
+// keyFiles lists the files that keys were read from.
+func keyFiles(getenv func(string) string, opts options) (files []string) {
+	inOptions := false
+	for env, opt := range map[string]*string{
+		"DOGEAR_CLOUDFLARE_API_TOKEN": opts.CloudflareAPIToken,
+		"DOGEAR_DUCKDNS_TOKEN":        opts.DuckDNSToken,
+		"DOGEAR_GEMINI_API_KEY":       opts.GeminiAPIKey,
+		"DOGEAR_HA_TOKEN":             opts.HAToken,
+	} {
+		if path := getenv(env + "_FILE"); path != "" && getenv(env) == "" {
+			files = append(files, path)
+		}
+		inOptions = inOptions || opt != nil && strings.TrimSpace(*opt) != ""
+	}
+	if inOptions {
+		files = append(files, getenv("DOGEAR_OPTIONS_FILE"))
+	}
+	slices.Sort(files)
+	return slices.Compact(files)
 }
 
 func lookup(getenv func(string) string, key string) (string, bool) {

@@ -40,8 +40,8 @@ const (
 	nobody = 65534
 )
 
-// CheckKey returns an error if yt-dlp could read a private key. Only root can
-// ask.
+// CheckKey returns an error if yt-dlp could read a file with a key in it. Only
+// root can ask.
 func CheckKey(ctx context.Context, path string) error {
 	return checkKey(path, func(file string) bool { return canRead(ctx, file) })
 }
@@ -51,7 +51,7 @@ func CheckKey(ctx context.Context, path string) error {
 func checkKey(path string, canRead func(file string) bool) error {
 	file, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return fmt.Errorf("finding the private key %s: %w", path, err)
+		return fmt.Errorf("finding the file with a key %s: %w", path, err)
 	}
 	if !canRead(file) {
 		return nil
@@ -59,7 +59,7 @@ func checkKey(path string, canRead func(file string) bool) error {
 	if file != filepath.Clean(path) {
 		path += " (a link to " + file + ")"
 	}
-	return fmt.Errorf("yt-dlp could read the private key %s. Mount the folder that holds the key inside /private, which is closed to yt-dlp, such as /private/tls", path)
+	return fmt.Errorf("yt-dlp could read the key in %s. Mount the folder that holds this file inside /private, which is closed to yt-dlp, such as /private/keys", path)
 }
 
 // canRead tries a file as the user that yt-dlp runs as. The image can't rely

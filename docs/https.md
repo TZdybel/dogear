@@ -371,7 +371,7 @@ read it again.
 |---|---|
 | `getting the certificate failed; retrying later` | Check the token and the name. Dogear tries again by itself. |
 | `could not find the start of authority` | The container's DNS server doesn't answer the question that Dogear has to ask. Give the container another one: add `dns: 1.1.1.1` to the service in `compose.yaml`. |
-| `yt-dlp could read the private key` | Mount the folder with the key inside `/private`. |
+| `yt-dlp could read the key in …` | Mount the folder with that file inside `/private`. |
 | `sent a browser on to the domain`, again and again, and pages never open | The reverse proxy must pass on the host name. See [Reverse proxy](#reverse-proxy). |
 | "Wrong address. Open Dogear at its own address." | Open Dogear at the name in `DOGEAR_DOMAIN`. Behind a reverse proxy, see the line above. |
 | "Dogear has no domain yet, …" | Dogear is in browser-only mode, but you opened it at a name. Use the computer's address, or set the domain. |

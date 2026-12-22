@@ -51,8 +51,8 @@ func TestChangeLanguage(t *testing.T) {
 	wantText(t, body(t, h, "/settings", nil), `<html lang="en"`, `value="en" checked><span lang="en">English</span>`, `value="pl"><span lang="pl">Polski</span>`,
 		"For everyone at home. Saved recipes keep their language. New drafts are in Polish for now")
 
-	change(t, h, url.Values{"language": {"pl"}}, "region")
-	wantText(t, body(t, h, "/settings?saved=region", nil), `<html lang="pl"`, `value="pl" checked>`, `value="en"><span lang="en">English</span>`, "Zapisano")
+	change(t, h, url.Values{"language": {"pl"}}, "language")
+	wantText(t, body(t, h, "/settings?saved=language", nil), `<html lang="pl"`, `value="pl" checked>`, `value="en"><span lang="en">English</span>`, "Zapisano")
 	wantText(t, body(t, h, "/", nil), `<html lang="pl"`, "Przepisy")
 	wantText(t, body(t, h, at, nil), "Nasza ocena")
 	wantText(t, do(h, "GET", "/nope", nil, nil).Body.String(), "Nie ma takiej strony")
@@ -63,20 +63,43 @@ func TestChangeLanguage(t *testing.T) {
 	if m.ID != "/" || m.Scope != "/" || m.StartURL != "/" {
 		t.Errorf("installed apps would lose their identity: %+v", m)
 	}
-	change(t, h, url.Values{"language": {"en"}}, "region")
+	change(t, h, url.Values{"language": {"en"}}, "language")
 	wantText(t, body(t, h, "/", nil), `<html lang="en"`, "Recipes")
 }
 
-func TestChangeTimeZone(t *testing.T) {
-	h := newTestServer(t)
-	if rec := do(h, "POST", "/share", url.Values{"text": {"https://example.com/a"}}, nil); rec.Code != http.StatusSeeOther {
-		t.Fatal(rec.Code)
+// TestCheckModel: a name that Google doesn't know is refused at once. If Google
+// can't be asked, the name is saved.
+func TestCheckModel(t *testing.T) {
+	st := openStore(t)
+	var asked []string
+	var answer error
+	h := newTestServerOptions(t, st, func(o *Options) {
+		o.CheckModel = func(_ context.Context, name string) error {
+			asked = append(asked, name)
+			return answer
+		}
+	})
+	answer = fmt.Errorf("%w: gemini-x", ai.ErrModel)
+	rec := do(h, "POST", "/settings", url.Values{"gemini_model": {" gemini-x "}}, nil)
+	if rec.Code != http.StatusUnprocessableEntity || len(storedSettings(t, st)) != 0 {
+		t.Errorf("%d, stored %v", rec.Code, storedSettings(t, st))
 	}
-	wantText(t, body(t, h, "/review", nil), "2026-12-18 12:30")
-	wantText(t, body(t, h, "/settings", nil), `name="timezone" type="text" value="Europe/Warsaw"`, `list="zones"`)
-	change(t, h, url.Values{"timezone": {"Asia/Tokyo"}}, "region")
-	wantText(t, body(t, h, "/review", nil), "2026-12-18 20:30")
-	wantText(t, body(t, h, "/settings", nil), `value="Asia/Tokyo"`)
+	wantText(t, rec.Body.String(), "Google has no Gemini model with this name", `value=" gemini-x "`, `aria-invalid="true"`)
+
+	answer = ai.ErrBusy
+	change(t, h, url.Values{"gemini_model": {"gemini-y"}}, "imports")
+	answer = nil
+	change(t, h, url.Values{"gemini_model": {"gemini-z"}}, "imports")
+	if got := storedSettings(t, st)["gemini_model"]; got != "gemini-z" {
+		t.Errorf("stored %q", got)
+	}
+	// Nothing to ask about.
+	change(t, h, url.Values{"gemini_model": {""}}, "imports")
+	change(t, h, url.Values{"language": {"pl"}}, "language")
+	do(h, "POST", "/settings", url.Values{"gemini_model": {"../x"}}, nil)
+	if want := "gemini-x gemini-y gemini-z"; strings.Join(asked, " ") != want {
+		t.Errorf("asked about %q, want %q", asked, want)
+	}
 }
 
 func TestChangeShoppingButton(t *testing.T) {
@@ -180,9 +203,7 @@ func TestRefusedSettings(t *testing.T) {
 		form url.Values
 		want []string
 	}{
-		{url.Values{"timezone": {"Mars/<Base>"}}, []string{`value="Mars/&lt;Base&gt;"`, "know this time zone"}},
-		{url.Values{"timezone": {""}}, []string{"know this time zone"}},
-		{url.Values{"gemini_model": {"../x?key="}}, []string{`value="../x?key="`, "be the name of a model"}},
+		{url.Values{"gemini_model": {"../<x>?key="}}, []string{`value="../&lt;x&gt;?key="`, "be the name of a model"}},
 		// The other field of the form keeps what was typed too.
 		{url.Values{"shopping_list": {"Todo.List"}, "ha_url": {"http://ha.local:8123"}}, []string{`value="Todo.List"`, `value="http://ha.local:8123"`, "Write the name as Home Assistant shows it"}},
 		{url.Values{"shopping_list": {"todo.list"}, "ha_url": {"ha.local"}}, []string{`value="todo.list"`, `value="ha.local"`, "Write only the address"}},
@@ -200,7 +221,7 @@ func TestRefusedSettings(t *testing.T) {
 	// The page limits the length, and so does Dogear itself.
 	long := "http://" + strings.Repeat("a", settings.MaxLength)
 	wantText(t, body(t, h, "/settings", nil), fmt.Sprintf(`name="ha_url" type="text" value="" placeholder="http://192.168.1.10:8123" maxlength="%d"`, settings.MaxLength))
-	for _, key := range []string{"timezone", "gemini_model", "shopping_list", "ha_url"} {
+	for _, key := range []string{"gemini_model", "shopping_list", "ha_url"} {
 		rec := do(h, "POST", "/settings", url.Values{key: {long}}, nil)
 		if rec.Code != http.StatusUnprocessableEntity {
 			t.Errorf("a long %s: %d", key, rec.Code)
@@ -246,7 +267,7 @@ func TestSettingsFromOtherWebsites(t *testing.T) {
 	h := newTestServerWith(t, st)
 	for _, headers := range []map[string]string{{"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "https://evil.example"}, {"Origin": "null"}} {
 		for key, value := range map[string]string{
-			"language": "pl", "timezone": "Asia/Tokyo", "gemini_model": "x", "shopping_list_button": "false", "shopping_list": "script.unlock", "ha_url": "http://evil.example",
+			"language": "pl", "gemini_model": "x", "shopping_list_button": "false", "shopping_list": "script.unlock", "ha_url": "http://evil.example",
 		} {
 			if rec := do(h, "POST", "/settings", url.Values{key: {value}}, headers); rec.Code != http.StatusForbidden {
 				t.Errorf("%s with %v: %d", key, headers, rec.Code)
@@ -311,8 +332,8 @@ func TestOnePageOneLanguage(t *testing.T) {
 	ctx, st := context.Background(), openStore(t)
 	set := openSettings(t, st, settings.Options{})
 	states := []map[settings.Key]string{
-		{settings.Language: "en", settings.TimeZone: "Europe/Warsaw", settings.ShoppingListButton: "true"},
-		{settings.Language: "pl", settings.TimeZone: "Asia/Tokyo", settings.ShoppingListButton: "false"},
+		{settings.Language: "en", settings.ShoppingListButton: "true"},
+		{settings.Language: "pl", settings.ShoppingListButton: "false"},
 	}
 	to := func(n int) {
 		if err := set.Save(ctx, states[n]); err != nil {
@@ -339,7 +360,7 @@ func TestOnePageOneLanguage(t *testing.T) {
 		form         url.Values
 	}{
 		{"GET", "/", nil},
-		{"GET", "/settings?saved=region", nil},
+		{"GET", "/settings?saved=language", nil},
 		{"GET", "/review?added=1", nil},
 		{"GET", "/review/1/text", nil},
 		{"GET", "/add", nil},
@@ -351,7 +372,7 @@ func TestOnePageOneLanguage(t *testing.T) {
 		{"GET", recipe + "/shopping", nil},
 		{"POST", "/recipes", url.Values{"title": {""}}},
 		{"POST", "/links", url.Values{"link": {"nothing"}}},
-		{"POST", "/settings", url.Values{"timezone": {"Mars/Base"}}},
+		{"POST", "/settings", url.Values{"gemini_model": {"a/b"}}},
 	} {
 		for n := range states {
 			to(n)
@@ -440,7 +461,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 		people.Go(func() {
 			for n := range rounds {
 				form := url.Values{
-					"language": {i18n.Supported[n%2]}, "timezone": {[]string{"Europe/Warsaw", "Asia/Tokyo"}[n%2]}, "gemini_model": {fmt.Sprint("model-", n%3)},
+					"language": {i18n.Supported[n%2]}, "gemini_model": {fmt.Sprint("model-", n%3)},
 					"shopping_list_button": {fmt.Sprint(n%4 != 0)}, "shopping_list": {fmt.Sprintf("todo.list%d_%d", person, n%3)}, "ha_url": {ha.URL},
 				}
 				if rec := do(h, "POST", "/settings", form, nil); rec.Code != http.StatusSeeOther {

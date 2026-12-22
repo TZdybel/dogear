@@ -18,7 +18,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 	"unicode/utf8"
 
 	"github.com/TZdybel/dogear/internal/homeassistant"
@@ -32,7 +31,6 @@ type Key string
 // The settings.
 const (
 	Language           Key = "language"
-	TimeZone           Key = "timezone"
 	GeminiModel        Key = "gemini_model"
 	ShoppingListButton Key = "shopping_list_button"
 	ShoppingList       Key = "shopping_list"
@@ -46,7 +44,6 @@ var All = []struct {
 	Variable string
 }{
 	{Language, "DOGEAR_LANGUAGE"},
-	{TimeZone, "DOGEAR_TIMEZONE"},
 	{GeminiModel, "DOGEAR_GEMINI_MODEL"},
 	{ShoppingListButton, "DOGEAR_SHOPPING_LIST_BUTTON"},
 	{ShoppingList, "DOGEAR_SHOPPING_LIST"},
@@ -76,10 +73,6 @@ func Check(key Key, value string) (string, error) {
 		value = strings.ToLower(value)
 		if !slices.Contains(i18n.Supported, value) {
 			return "", fmt.Errorf("unsupported language %q, choose one of %v", value, i18n.Supported)
-		}
-	case TimeZone:
-		if _, err := time.LoadLocation(value); err != nil || value == "" {
-			return "", fmt.Errorf("unknown time zone %q, use a name such as Europe/Warsaw", value)
 		}
 	case GeminiModel:
 		if value != "" && !modelName.MatchString(value) {
@@ -120,8 +113,6 @@ type Values struct {
 	Language string
 	// Translator writes in the interface language.
 	Translator *i18n.Translator
-	TimeZone   string
-	Location   *time.Location
 	// GeminiModel is the AI model, or "" for the one Dogear was tested with.
 	GeminiModel string
 	// ShoppingListButton shows the shopping list under a recipe's
@@ -146,8 +137,6 @@ type Store interface {
 type Options struct {
 	// Start has the values from the environment, as Check returns them.
 	Start map[Key]string
-	// TimeZone is the default time zone; "" is UTC.
-	TimeZone string
 	// UsualHomeAssistant is the address that is used while none is set. It is
 	// known only inside Home Assistant.
 	UsualHomeAssistant string
@@ -275,8 +264,6 @@ func (s *Settings) initial(key Key) string {
 	switch key {
 	case Language:
 		return "en"
-	case TimeZone:
-		return cmp.Or(s.TimeZone, "UTC")
 	case ShoppingListButton:
 		return "true"
 	}
@@ -294,17 +281,12 @@ func (s *Settings) build(stored map[Key]string) (*Values, error) {
 	}
 	v := &Values{
 		Language:           value(Language),
-		TimeZone:           value(TimeZone),
 		GeminiModel:        value(GeminiModel),
 		ShoppingListButton: value(ShoppingListButton) == "true",
 		ShoppingList:       value(ShoppingList),
 		HomeAssistantURL:   value(HomeAssistantURL),
 	}
 	v.Translator = s.translators[v.Language]
-	var err error
-	if v.Location, err = time.LoadLocation(v.TimeZone); err != nil {
-		return nil, fmt.Errorf("unknown time zone %q in TZ: use a name such as Europe/Warsaw", v.TimeZone)
-	}
 	address := cmp.Or(v.HomeAssistantURL, s.UsualHomeAssistant)
 	if s.Connect == nil || v.ShoppingList == "" || address == "" {
 		return v, nil
@@ -326,7 +308,6 @@ func (s *Settings) build(stored map[Key]string) (*Values, error) {
 func (v *Values) LogAttrs() []any {
 	return []any{
 		"language", v.Language,
-		"timezone", v.TimeZone,
 		"gemini_model", v.GeminiModel,
 		"shopping_list_button", v.ShoppingListButton,
 		"shopping_list", v.ShoppingList,

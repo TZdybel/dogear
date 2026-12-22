@@ -29,6 +29,8 @@ var (
 	ErrBusy = errors.New("the AI is busy")
 	// ErrKey means that the key is missing, wrong or not allowed to be used.
 	ErrKey = errors.New("the AI does not accept the key")
+	// ErrModel means that Google has no model with this name for recipes.
+	ErrModel = errors.New("the AI model does not exist")
 	// ErrUnusable means that the answer is not in the agreed format.
 	ErrUnusable = errors.New("unusable answer from the AI")
 	// ErrVideo means that the AI can't open the video.
@@ -80,6 +82,7 @@ const maxSource = 45_000
 const (
 	textTime  = 90 * time.Second
 	videoTime = 3 * time.Minute
+	checkTime = 10 * time.Second // someone is waiting for the page
 	// Google prepares a video for a few seconds before it can be watched.
 	prepareTime, prepareStep = 3 * time.Minute, 2 * time.Second
 )
@@ -203,6 +206,22 @@ func (g *Gemini) ask(ctx context.Context, contents []*genai.Content, rules strin
 	return a, used, err
 }
 
+// CheckModel returns ErrModel if Google has no such model, or one that can't
+// write. Any other error means that it couldn't be asked. It costs nothing.
+func (g *Gemini) CheckModel(ctx context.Context, name string) error {
+	timeout := checkTime
+	model, err := g.client.Models.Get(ctx, name, &genai.GetModelConfig{HTTPOptions: &genai.HTTPOptions{Timeout: &timeout}})
+	switch {
+	case statusOf(err) == 404:
+		return fmt.Errorf("%w: %s", ErrModel, name)
+	case err != nil:
+		return g.explain(ctx, err)
+	case !slices.Contains(model.SupportedActions, "generateContent"):
+		return fmt.Errorf("%w: %s can't write", ErrModel, name)
+	}
+	return nil
+}
+
 // send makes one request and returns the JSON of the answer.
 func (g *Gemini) send(ctx context.Context, contents []*genai.Content, rules string, schema map[string]any, limit time.Duration) (string, Usage, error) {
 	used := Usage{Model: g.model()}
@@ -213,6 +232,9 @@ func (g *Gemini) send(ctx context.Context, contents []*genai.Content, rules stri
 		ResponseJsonSchema: schema,
 		MaxOutputTokens:    16_000,
 	})
+	if statusOf(err) == 404 {
+		return "", used, fmt.Errorf("%w: %s", ErrModel, used.Model)
+	}
 	if err != nil {
 		return "", used, g.explain(ctx, err)
 	}

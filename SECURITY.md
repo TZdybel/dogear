@@ -29,9 +29,9 @@ Only the latest version gets fixes.
   over only if yt-dlp's authors signed it and it is three days old. Files that you
   mount into the container may be readable for it, so mount those with keys inside
   `/private`, a folder that is closed to it. Unless you run the container as another
-  user than root, Dogear refuses to start if yt-dlp could read the private key file
-  of your own certificate. It doesn't check other files, such as those with tokens,
-  and it can't notice a second copy of the key that you mount somewhere else.
+  user than root, Dogear refuses to start if yt-dlp could read a file with a key that
+  the configuration names. It can't notice a second copy of such a file that you
+  mount somewhere else.
 - **Descriptions, web pages, videos and AI answers** are untrusted. Answers must
   fit a fixed format, are checked, and are shown as plain text. Uploaded videos
   are never opened by Dogear itself, only stored and passed on. Uploaded pictures

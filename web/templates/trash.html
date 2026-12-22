@@ -23,23 +23,17 @@
     <p>{{t "browser_only_text"}}</p>
     <a class="button" href="https://github.com/TZdybel/dogear/blob/master/docs/https.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "browser_only_guide"}}</a>
   </section>{{end}}
-  <section class="card-box" id="region">
-    <h2>{{t "region_title"}}</h2>
-    {{if eq .Saved "region"}}{{template "setting-saved"}}{{end}}
-    <form method="post" action="/settings#region" autocomplete="off" data-choice>
-      <fieldset class="field"><legend>{{t "language_label"}}</legend>
+  <section class="card-box" id="language">
+    <h2>{{t "language_label"}}</h2>
+    {{if eq .Saved "language"}}{{template "setting-saved"}}{{end}}
+    <form method="post" action="/settings#language" autocomplete="off" data-choice>
+      <fieldset class="field"><legend class="sr-only">{{t "language_label"}}</legend>
         <p class="hint">{{t "language_text"}}</p>
         <div class="pills">{{range .Languages}}
           <label class="pill"><input class="sr-only" type="radio" name="language" value="{{.Value}}"{{if .On}} checked{{end}}><span lang="{{.Value}}">{{.Text}}</span></label>{{end}}
         </div>
       </fieldset>
       <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
-    </form>
-    <form method="post" action="/settings#region" autocomplete="off" data-zone>
-      {{template "setting" (dict "Label" (t "timezone_label") "Field" .TimeZone "List" "zones")}}
-      <datalist id="zones"></datalist>
-      <button class="text-button" type="button" data-zone-device="{{t "timezone_device"}}" hidden></button>
-      <button class="button button-small" type="submit">{{t "save"}}</button>
     </form>
   </section>
   <section class="card-box" id="shopping-list">
@@ -104,8 +98,8 @@
 {{define "setting-saved"}}<p class="setting-saved" role="status">{{template "icon" "check"}}{{t "setting_saved"}}</p>{{end}}
 
 {{/* One setting that is typed: a label, a field and what to know about it. */}}
-{{define "setting"}}{{$list := .List}}<div class="field"><label for="set-{{.Field.Name}}">{{.Label}}</label>{{with .Field}}
-  <input id="set-{{.Name}}" name="{{.Name}}" type="text" value="{{.Value}}" placeholder="{{.Placeholder}}" maxlength="300" autocapitalize="none" autocorrect="off" spellcheck="false"{{with $list}} list="{{.}}"{{end}} aria-describedby="about-{{.Name}}"{{if .Error}} aria-invalid="true"{{end}}>
+{{define "setting"}}<div class="field"><label for="set-{{.Field.Name}}">{{.Label}}</label>{{with .Field}}
+  <input id="set-{{.Name}}" name="{{.Name}}" type="text" value="{{.Value}}" placeholder="{{.Placeholder}}" maxlength="300" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="about-{{.Name}}"{{if .Error}} aria-invalid="true"{{end}}>
   <p class="hint{{if .Error}} danger{{end}}" id="about-{{.Name}}"{{if .Error}} role="alert"{{end}}>{{if .Error}}{{.Error}}{{else}}{{.Hint}}{{end}}</p>{{end}}</div>{{end}}
 
 {{define "message"}}{{template "head" .}}

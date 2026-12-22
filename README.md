@@ -46,6 +46,7 @@ You need a computer that is always on, with [Docker](https://docs.docker.com/get
        volumes:
          - dogear-data:/data
        environment:
+         TZ: Europe/Warsaw # your time zone
          DOGEAR_GEMINI_API_KEY: ""
 
    volumes:
@@ -61,7 +62,7 @@ You need a computer that is always on, with [Docker](https://docs.docker.com/get
 3. On the same computer, open `http://localhost:8080`. On other devices, use the
    computer's address in your network, such as `http://192.168.1.10:8080`. You find
    it in the computer's network settings or in your router's list of devices.
-4. Open *Settings* (the gear) and choose the language and your time zone.
+4. Open *Settings* (the gear) and choose the language.
 
 To turn links into recipes, Dogear needs a **Gemini API key**. The free tier is
 enough: [make a key](docs/gemini.md#get-a-key) in a Google project without billing,
@@ -247,8 +248,8 @@ below. The older Windows PowerShell doesn't know `&&`.
 
 ## Settings
 
-Most things are set in the app, under *Settings* (the gear): language, time zone,
-shopping list and Gemini model. A change there counts at once for everyone at home.
+Most things are set in the app, under *Settings* (the gear): language, shopping list
+and Gemini model. A change there counts at once for everyone at home.
 Outside the app is only what Dogear needs to start, and the keys.
 
 ### Set outside the app
@@ -268,6 +269,7 @@ variables win over the file.
 | `DOGEAR_ACME_EMAIL` | `acme_email` | | Optional Let's Encrypt contact address. |
 | `DOGEAR_GEMINI_API_KEY` | `gemini_api_key` | | Key for the AI that reads recipes. Without it, links are only saved. |
 | `DOGEAR_HA_TOKEN` | `ha_token` | | A long-lived access token that you made in Home Assistant, for [shopping lists](docs/manual.md#shopping-lists). Without it, Dogear has no access to Home Assistant. |
+| `TZ` | | UTC | Time zone, such as `Europe/Warsaw`. A container doesn't know the one of the computer. Home Assistant sets it by itself. |
 | `DOGEAR_LISTEN` | | `:8443` | Listen address inside the container. |
 | `DOGEAR_DATA_DIR` | | `/data` | The one folder where Dogear stores everything. |
 
@@ -278,7 +280,7 @@ variables win over the file.
 - **Keys from files:** for the two DNS tokens, `DOGEAR_GEMINI_API_KEY` and
   `DOGEAR_HA_TOKEN`, add `_FILE` to the name of the variable and name a file that
   holds the key. Mount the folder with such files inside `/private`, which yt-dlp
-  can't read:
+  can't read. Dogear refuses to start if yt-dlp could read one of them:
 
   ```yaml
       volumes:
@@ -302,7 +304,6 @@ ignored. You don't need them.
 | Variable | Default | Meaning |
 |---|---|---|
 | `DOGEAR_LANGUAGE` | `en` | Interface language: `en` or `pl`. |
-| `DOGEAR_TIMEZONE` | `$TZ`, else UTC | Time zone for displayed times, such as `Europe/Warsaw`. |
 | `DOGEAR_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model. Only the default is tested. |
 | `DOGEAR_SHOPPING_LIST_BUTTON` | `true` | *Add to shopping list* on recipe pages. |
 | `DOGEAR_SHOPPING_LIST` | | A Home Assistant script or to-do list, such as `todo.shopping_list`. |

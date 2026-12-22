@@ -2,6 +2,7 @@ package server
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -12,14 +13,14 @@ import (
 
 // The parts of the settings page that a saved form leads back to.
 const (
-	regionPart   = "region"
+	languagePart = "language"
 	shoppingPart = "shopping-list"
 	importsPart  = "imports"
 )
 
 // partOf tells which part of the page holds a setting.
 var partOf = map[settings.Key]string{
-	settings.Language: regionPart, settings.TimeZone: regionPart,
+	settings.Language:           languagePart,
 	settings.ShoppingListButton: shoppingPart, settings.ShoppingList: shoppingPart, settings.HomeAssistantURL: shoppingPart,
 	settings.GeminiModel: importsPart,
 }
@@ -36,7 +37,6 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 	p := settingsPage{
 		page: s.page(r, "", t.T("settings_title")), uploadView: uploadView{Action: "/settings/copy", Limit: maxCopy}, YTDLP: s.YTDLP,
 		Saved:          r.URL.Query().Get("saved"),
-		TimeZone:       fieldView{Name: string(settings.TimeZone), Value: set.TimeZone, Hint: t.T("timezone_hint")},
 		ShoppingButton: set.ShoppingListButton,
 		ShoppingList:   fieldView{Name: string(settings.ShoppingList), Value: set.ShoppingList, Hint: t.T("ha_entity_hint"), Placeholder: "todo.shopping_list"},
 		HomeAssistant:  fieldView{Name: string(settings.HomeAssistantURL), Value: set.HomeAssistantURL, Hint: t.T("ha_url_hint"), Placeholder: cmp.Or(usual, "http://192.168.1.10:8123")},
@@ -93,7 +93,10 @@ func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, s.tr().T("error_generic"), http.StatusBadRequest)
 		return
 	}
-	err := s.Settings.Save(r.Context(), values)
+	err := s.checkModel(r.Context(), values[settings.GeminiModel])
+	if err == nil {
+		err = s.Settings.Save(r.Context(), values)
+	}
 	var refused settings.Refused
 	switch {
 	case errors.As(err, &refused) && (refused[settings.Language] != nil || refused[settings.ShoppingListButton] != nil):
@@ -101,7 +104,7 @@ func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, s.tr().T("error_generic"), http.StatusBadRequest)
 	case refused != nil:
 		p := s.settingsPage(r)
-		for _, f := range []*fieldView{&p.TimeZone, &p.ShoppingList, &p.HomeAssistant, &p.Model} {
+		for _, f := range []*fieldView{&p.ShoppingList, &p.HomeAssistant, &p.Model} {
 			key := settings.Key(f.Name)
 			if v, ok := values[key]; ok {
 				f.Value = v // what was typed, also next to the one that is refused
@@ -109,6 +112,8 @@ func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 			switch why := refused[key]; {
 			case errors.Is(why, settings.ErrLong):
 				f.Error = s.tr().T("refused_long", "Limit", settings.MaxLength)
+			case errors.Is(why, ai.ErrModel):
+				f.Error = s.tr().T("refused_unknown_model")
 			case why != nil:
 				f.Error = s.tr().T("refused_" + f.Name)
 			}
@@ -119,6 +124,23 @@ func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Redirect(w, r, "/settings?saved="+part+"#"+part, http.StatusSeeOther)
 	}
+}
+
+// checkModel refuses an AI model that Google doesn't have, before imports fail
+// because of it. If Google can't be asked right now, the name is taken as it is.
+func (s *server) checkModel(ctx context.Context, name string) error {
+	name, err := settings.Check(settings.GeminiModel, name)
+	if err != nil || name == "" || s.CheckModel == nil {
+		return nil // Save says what is wrong
+	}
+	err = s.CheckModel(ctx, name)
+	if errors.Is(err, ai.ErrModel) {
+		return settings.Refused{settings.GeminiModel: err}
+	}
+	if err != nil {
+		s.Logger.Warn("the AI model could not be checked", "model", name, "err", err)
+	}
+	return nil
 }
 
 // corgiLook returns the corgi drawn on pages: Tori, unless the person picked

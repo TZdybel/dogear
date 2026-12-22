@@ -40,6 +40,7 @@ const (
 	AIBusy      = "ai_busy"
 	AILimit     = "ai_limit"
 	AIKey       = "ai_key"
+	AIModel     = "ai_model"
 	AIFailed    = "ai_failed"
 	AIUnusable  = "ai_unusable"
 	Internal    = "internal"
@@ -691,6 +692,8 @@ func (w *Worker) ask(ctx context.Context, i *store.Import, r *store.Result, send
 			return false, &Problem{Reason: VideoUnreadable, Err: err}
 		case errors.Is(err, ai.ErrKey):
 			return false, &Problem{Reason: AIKey, Err: err}
+		case errors.Is(err, ai.ErrModel):
+			return false, &Problem{Reason: AIModel, Err: err}
 		case errors.As(err, new(ai.LimitError)):
 			return false, &Problem{Reason: AILimit, Err: err}
 		default:

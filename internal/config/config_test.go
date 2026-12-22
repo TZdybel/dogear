@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,13 +34,12 @@ func TestLoadFromEnv(t *testing.T) {
 		"DOGEAR_DOMAIN":               "Dogear.Example.com",
 		"DOGEAR_CLOUDFLARE_API_TOKEN": fakeToken,
 		"DOGEAR_LANGUAGE":             "pl",
-		"DOGEAR_TIMEZONE":             "Europe/Warsaw",
 	}), files(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Domain != "dogear.example.com" || !cfg.TLS || cfg.Start[settings.Language] != "pl" ||
-		cfg.Start[settings.TimeZone] != "Europe/Warsaw" || cfg.Listen != ":8443" || cfg.DataDir != "/data" {
+		cfg.Listen != ":8443" || cfg.DataDir != "/data" {
 		t.Errorf("unexpected config: %+v", cfg)
 	}
 	if cfg.CloudflareToken.Reveal() != fakeToken {
@@ -78,7 +78,7 @@ func TestOldOptionsFile(t *testing.T) {
 			t.Errorf("%s: %v", moved, err)
 			continue
 		}
-		if cfg.Domain != "dogear.example.com" || cfg.HomeAssistantToken.Reveal() != "ha-token" || len(cfg.Start) != 0 || cfg.TimeZone != "Europe/Berlin" {
+		if cfg.Domain != "dogear.example.com" || cfg.HomeAssistantToken.Reveal() != "ha-token" || len(cfg.Start) != 0 {
 			t.Errorf("%s: %+v", moved, cfg)
 		}
 	}
@@ -88,25 +88,25 @@ func TestOldOptionsFile(t *testing.T) {
 // values, checked and in the form in which they are stored.
 func TestStartValues(t *testing.T) {
 	cfg, err := Load(env(map[string]string{
-		"DOGEAR_LANGUAGE": " PL ", "DOGEAR_TIMEZONE": "Europe/Warsaw", "DOGEAR_GEMINI_MODEL": "gemini-x", "TZ": "Asia/Tokyo",
+		"DOGEAR_LANGUAGE": " PL ", "DOGEAR_GEMINI_MODEL": "gemini-x",
 		"DOGEAR_SHOPPING_LIST_BUTTON": "0", "DOGEAR_SHOPPING_LIST": "script.list", "DOGEAR_HA_URL": "http://ha.local:8123",
 	}), files(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[settings.Key]string{
-		settings.Language: "pl", settings.TimeZone: "Europe/Warsaw", settings.GeminiModel: "gemini-x",
+		settings.Language: "pl", settings.GeminiModel: "gemini-x",
 		settings.ShoppingListButton: "false", settings.ShoppingList: "script.list", settings.HomeAssistantURL: "http://ha.local:8123",
 	}
-	if !maps.Equal(cfg.Start, want) || cfg.TimeZone != "Asia/Tokyo" {
+	if !maps.Equal(cfg.Start, want) {
 		t.Errorf("%+v", cfg)
 	}
 	cfg, err = Load(env(map[string]string{"DOGEAR_LANGUAGE": "", "DOGEAR_GEMINI_MODEL": " "}), files(nil))
-	if err != nil || len(cfg.Start) != 0 || cfg.TimeZone != "UTC" {
+	if err != nil || len(cfg.Start) != 0 {
 		t.Errorf("without variables: %+v %v", cfg, err)
 	}
 	for variable, value := range map[string]string{
-		"DOGEAR_LANGUAGE": "xx", "DOGEAR_TIMEZONE": "Mars/Base", "DOGEAR_GEMINI_MODEL": "../other?x",
+		"DOGEAR_LANGUAGE": "xx", "DOGEAR_GEMINI_MODEL": "../other?x",
 		"DOGEAR_SHOPPING_LIST_BUTTON": "maybe", "DOGEAR_SHOPPING_LIST": "light.kitchen", "DOGEAR_HA_URL": "http://me:pass-word@ha.local",
 	} {
 		if _, err := Load(env(map[string]string{variable: strings.Repeat("a", 60_000)}), files(nil)); err == nil || !strings.HasPrefix(err.Error(), variable+": longer than 300") {
@@ -132,6 +132,34 @@ func TestTokenFile(t *testing.T) {
 	}
 }
 
+// TestKeyFiles: Dogear checks that yt-dlp can't read any of these.
+func TestKeyFiles(t *testing.T) {
+	read := files(map[string]string{"/k/cf": fakeToken, "/k/both": "key", "/keys.json": `{"ha_token":"x"}`, "/none.json": `{"domain":"","ha_token":" "}`})
+	for name, c := range map[string]struct {
+		env  map[string]string
+		want []string
+	}{
+		"none":              {map[string]string{"DOGEAR_GEMINI_API_KEY": "key", "DOGEAR_OPTIONS_FILE": "/none.json"}, nil},
+		"files":             {map[string]string{"DOGEAR_DOMAIN": "a.example", "DOGEAR_CLOUDFLARE_API_TOKEN_FILE": "/k/cf", "DOGEAR_GEMINI_API_KEY_FILE": "/k/both", "DOGEAR_HA_TOKEN_FILE": "/k/both"}, []string{"/k/both", "/k/cf"}},
+		"DuckDNS":           {map[string]string{"DOGEAR_DOMAIN": "a.duckdns.org", "DOGEAR_DUCKDNS_TOKEN_FILE": "/k/cf"}, []string{"/k/cf"}},
+		"options file":      {map[string]string{"DOGEAR_OPTIONS_FILE": "/keys.json"}, []string{"/keys.json"}},
+		"the variable wins": {map[string]string{"DOGEAR_GEMINI_API_KEY": "key", "DOGEAR_GEMINI_API_KEY_FILE": "/gone"}, nil},
+	} {
+		cfg, err := Load(env(c.env), read)
+		if err != nil || !slices.Equal(cfg.KeyFiles, c.want) {
+			t.Errorf("%s: %q %v, want %q", name, cfg.KeyFiles, err, c.want)
+		}
+	}
+}
+
+func TestTimeZone(t *testing.T) {
+	for tz, ok := range map[string]bool{"": true, "UTC": true, "Europe/Warsaw": true, ":Europe/Warsaw": true, "/etc/localtime": true, "Mars/Base": false} {
+		if _, err := Load(env(map[string]string{"TZ": tz}), files(nil)); (err == nil) != ok {
+			t.Errorf("TZ=%s: %v", tz, err)
+		}
+	}
+}
+
 func TestTLSOffNeedsNoToken(t *testing.T) {
 	cfg, err := Load(env(map[string]string{"DOGEAR_DOMAIN": "dogear.example.com", "DOGEAR_TLS": "false"}), files(nil))
 	if err != nil {
@@ -139,9 +167,6 @@ func TestTLSOffNeedsNoToken(t *testing.T) {
 	}
 	if cfg.TLS {
 		t.Error("TLS should be off")
-	}
-	if cfg.TimeZone != "UTC" {
-		t.Errorf("default time zone = %q", cfg.TimeZone)
 	}
 }
 
@@ -153,7 +178,7 @@ func TestLoadErrors(t *testing.T) {
 		"single label":     {"DOGEAR_DOMAIN": "localhost", "DOGEAR_TLS": "false"},
 		"tls without key":  {"DOGEAR_DOMAIN": "dogear.example.com"},
 		"bad tls value":    {"DOGEAR_DOMAIN": "dogear.example.com", "DOGEAR_TLS": "maybe"},
-		"bad time zone":    {"DOGEAR_DOMAIN": "dogear.example.com", "DOGEAR_TLS": "false", "DOGEAR_TIMEZONE": "Mars/Base"},
+		"bad time zone":    {"DOGEAR_DOMAIN": "dogear.example.com", "DOGEAR_TLS": "false", "TZ": "Mars/Base"},
 		"bad listen":       {"DOGEAR_DOMAIN": "dogear.example.com", "DOGEAR_TLS": "false", "DOGEAR_LISTEN": "8443"},
 		"options missing":  {"DOGEAR_OPTIONS_FILE": "/nope"},
 	}

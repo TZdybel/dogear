@@ -79,24 +79,6 @@ function setUpChoices() {
   }
 }
 
-// The browser knows the names of all time zones and its own one. A list shows
-// only what fits the text in the field, so its own one gets a button.
-function setUpZones() {
-  const form = $("[data-zone]");
-  if (!form) return;
-  const field = $("input", form), own = $("[data-zone-device]", form);
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const all = Intl.supportedValuesOf?.("timeZone") ?? [];
-  $("datalist", form).replaceChildren(...all.map((name) => new Option(name, name)));
-  if (!zone || zone === field.value) return;
-  own.textContent = own.dataset.zoneDevice + " " + zone;
-  own.hidden = false;
-  own.addEventListener("click", () => {
-    field.value = zone;
-    form.requestSubmit();
-  });
-}
-
 // The theme follows the phone until someone picks the other one. The choice
 // is a cookie, so the server sends the right colours from the start.
 // Picking what the phone uses anyway goes back to following it.
@@ -597,7 +579,6 @@ if ($("[data-recipe]")) finishSave();
 tidyAddress();
 setUpTheme();
 setUpChoices();
-setUpZones();
 setUpWakeLock();
 setUpBackLink();
 setUpForm();

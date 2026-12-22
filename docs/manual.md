@@ -74,17 +74,16 @@ counts at once and **for everyone at home**.
 
 - **Language** of the interface: English or Polish. Saved recipes keep their
   language, and new drafts are in Polish for now, whatever you choose.
-- **Time zone** for the times that Dogear shows.
 - **Shopping list**: whether recipe pages have *Add to shopping list*, and where in
   Home Assistant a list can be sent. See [Shopping lists](#shopping-lists).
 - **Imports**: another Gemini model. Leave it empty for the one that Dogear was
-  tested with.
+  tested with. Dogear asks Google whether the model exists before it saves the name.
 - **Corgi**: *Tori*, the newer drawing, or *Dango*, the first one, looks over the
   pages. Each phone keeps its own choice.
 - **A copy of everything**: *Download ZIP* gives one file with all recipes, links
   and pictures. *Load a ZIP* adds what is missing from such a file.
 
-Keys, the domain and HTTPS are not on this page. They are set where Dogear is
+Keys, the domain, HTTPS and the time zone are not on this page. They are set where Dogear is
 started: see [Settings](../README.md#settings) in the README or, in Home
 Assistant, the app's *Configuration* tab.
 
@@ -163,5 +162,6 @@ ways out.
 | The platform shows this post only after logging in | Save the video in the TikTok or Instagram app, or record the screen, and upload it. Or copy the description and paste it. |
 | The video was not checked | The draft comes from the description alone. Tap *Try the video again*, upload the video, or check the draft as it is. |
 | There is not enough free disk space for the video | Free some space. Dogear leaves at least 500 MB free for everything else. |
+| Google doesn't have the Gemini model, or no longer offers it | Check the name under *Settings* → *Imports*, or empty the field. If it is empty already, update Dogear. Then try the import again. |
 | The AI is busy, or the limit is used up | Nothing. Dogear goes on by itself at the time shown. |
 | Google does not accept the Gemini API key | Check the key: `DOGEAR_GEMINI_API_KEY`, or `gemini_api_key` in Home Assistant. A new key can take a minute to work. |

@@ -817,10 +817,11 @@ func TestFailures(t *testing.T) {
 			t.Error("the rest of the draft is gone")
 		}
 	})
-	t.Run("key refused", func(t *testing.T) {
+	t.Run("key or model refused", func(t *testing.T) {
 		w := newWorld(t)
-		w.answers = []any{ai.ErrKey, errors.New("other")}
+		w.answers = []any{ai.ErrKey, ai.ErrModel, errors.New("other")}
 		w.want(w.step(w.add(store.NewImport{Text: recipeText})), store.Failed, AIKey)
+		w.want(w.step(w.add(store.NewImport{Text: recipeText})), store.Failed, AIModel)
 		w.want(w.step(w.add(store.NewImport{Text: recipeText})), store.Failed, AIFailed)
 	})
 }
@@ -896,7 +897,7 @@ func TestEveryReasonHasWords(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, r := range []string{Blocked, Unreachable, Refused, Private, Gone, Login, NotPage, Forbidden, NoText, NotInText,
-			AIBusy, AILimit, AIKey, AIFailed, AIUnusable, Internal, "interrupted",
+			AIBusy, AILimit, AIKey, AIModel, AIFailed, AIUnusable, Internal, "interrupted",
 			NoVideo, NotInVideo, VideoLong, VideoLarge, VideoUnreadable, VideoLost, NoSpace} {
 			if id := "reason_" + r; tr.T(id) == id {
 				t.Errorf("%s has no text for %s", lang, id)

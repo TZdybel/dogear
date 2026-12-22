@@ -80,6 +80,24 @@ func TestModelChanges(t *testing.T) {
 	}
 }
 
+func TestCheckModel(t *testing.T) {
+	for name, c := range map[string]struct {
+		code int
+		body string
+		want error
+	}{
+		"good":        {200, `{"name":"models/x","supportedGenerationMethods":["generateContent","countTokens"]}`, nil},
+		"can't write": {200, `{"name":"models/x","supportedGenerationMethods":["embedContent"]}`, ErrModel},
+		"unknown":     {404, `{"error":{"code":404,"status":"NOT_FOUND","message":"Model is not found: models/x"}}`, ErrModel},
+		"busy":        {503, `{"error":{"code":503,"status":"UNAVAILABLE","message":"high demand"}}`, ErrBusy},
+	} {
+		var seen string
+		if err := gemini(t, c.code, c.body, &seen).CheckModel(context.Background(), "x"); !errors.Is(err, c.want) || !strings.Contains(seen, "/models/x\n") {
+			t.Errorf("%s: %v, asked %q", name, err, seen)
+		}
+	}
+}
+
 // TestPromptMarker: text in a source can't close the source, because it
 // can't know the marker.
 func TestPromptMarker(t *testing.T) {
@@ -125,7 +143,8 @@ func TestErrors(t *testing.T) {
 		"broken":      {500, "oops", ErrBusy},
 		"wrong key":   {400, body(400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.", ""), ErrKey},
 		"blocked key": {403, body(403, "PERMISSION_DENIED", "Consumer 'api_key:"+key+"' has been suspended.", ""), ErrKey},
-		"no model":    {404, body(404, "NOT_FOUND", "model "+key, ""), nil},
+		"no model":    {404, body(404, "NOT_FOUND", "models/x "+key+" is not found", ""), ErrModel},
+		"other":       {400, body(400, "FAILED_PRECONDITION", key, ""), nil},
 	} {
 		_, _, err := gemini(t, c.code, c.body, nil).Extract(context.Background(), Source{Text: "x"})
 		if err == nil || c.want != nil && !errors.Is(err, c.want) || c.want == nil && (errors.Is(err, ErrBusy) || errors.Is(err, ErrKey)) {

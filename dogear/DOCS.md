@@ -85,8 +85,8 @@ options*.
 Use only one of DuckDNS, Cloudflare and your own files. Two of them together are an
 error, and Dogear doesn't start.
 
-**In the app, not here:** language, time zone, shopping list and the Gemini model are
-on Dogear's own *Settings* page.
+**In the app, not here:** language, shopping list and the Gemini model are on Dogear's
+own *Settings* page. The time zone is Home Assistant's.
 
 **Network:** the port Dogear is reached on. With **443** the address has no
 port (`https://dogear.example.com`). Phones install the app for the exact

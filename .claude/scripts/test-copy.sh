@@ -33,7 +33,7 @@ start)
   DOGEAR_GEMINI_API_KEY="$key" docker run -d --name "$name" -p "$port:8443" -v "$name:/data" \
     -e DOGEAR_GEMINI_API_KEY -e DOGEAR_GEMINI_MODEL="${GEMINI_MODEL:-}" \
     -e DOGEAR_DOMAIN="$ip" -e DOGEAR_TLS=false -e DOGEAR_LANGUAGE=pl \
-    -e DOGEAR_TIMEZONE="$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')" dogear:test >/dev/null
+    -e TZ="$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')" dogear:test >/dev/null
   url="http://$ip:$port"
   if ! curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null "$url/" 2>/dev/null; then
     docker logs --tail 20 "$name" >&2

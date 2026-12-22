@@ -260,9 +260,9 @@ func TestCheckKey(t *testing.T) {
 		"private/archive/dogear/privkey1.pem": "",
 		"private/live/dogear/privkey.pem":     "",
 		"private/tls/tls.key":                 "",
-		"open/key.pem":                        "yt-dlp could read the private key " + at("open/key.pem") + ". ",
+		"open/key.pem":                        "yt-dlp could read the key in " + at("open/key.pem") + ". ",
 		"private/leads-out/key.pem":           "(a link to " + at("open/key.pem") + ")",
-		"private/missing.pem":                 "finding the private key",
+		"private/missing.pem":                 "finding the file with a key",
 	} {
 		err := checkKey(at(name), canRead)
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {

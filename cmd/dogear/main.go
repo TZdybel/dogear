@@ -58,7 +58,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("configuration: %w", err)
 	}
-	logger.Info("dogear starting", append([]any{"version", version}, cfg.LogAttrs()...)...)
+	logger.Info("dogear starting", append([]any{"version", version, "time", time.Now().Format("15:04 MST")}, cfg.LogAttrs()...)...)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -71,6 +71,12 @@ func run(logger *slog.Logger) error {
 	if os.Geteuid() == 0 {
 		if err := os.Chmod(cfg.DataDir, 0o700); err != nil { //nolint:gosec // a folder needs the x
 			return fmt.Errorf("closing the data folder to other users: %w", err)
+		}
+	}
+	// After the data folder is closed: Home Assistant keeps the options there.
+	for _, file := range cfg.KeyFiles {
+		if err := checkKey(ctx, file); err != nil {
+			return err
 		}
 	}
 	st, err := store.Open(ctx, filepath.Join(cfg.DataDir, "dogear.db"))
@@ -101,13 +107,19 @@ func run(logger *slog.Logger) error {
 
 	// Links are imported only with a key for the AI.
 	var wake func()
+	var checkModel func(context.Context, string) error
 	sweepVideos := func(context.Context, time.Time) {}
 	if cfg.GeminiKey != "" {
-		worker, err := newWorker(ctx, cfg, set, st, pictures, videos, logger)
+		model := func() string { return cmp.Or(set.Current().GeminiModel, ai.DefaultModel) }
+		gemini, err := ai.NewGemini(ctx, cfg.GeminiKey.Reveal(), model, "")
 		if err != nil {
 			return err
 		}
-		wake, sweepVideos = worker.Wake, worker.SweepVideos
+		worker, err := newWorker(gemini, st, pictures, videos, logger)
+		if err != nil {
+			return err
+		}
+		wake, sweepVideos, checkModel = worker.Wake, worker.SweepVideos, gemini.CheckModel
 		var running sync.WaitGroup
 		running.Go(func() { worker.Run(ctx) })
 		// Before the database closes, an import that was cut off goes back
@@ -117,17 +129,18 @@ func run(logger *slog.Logger) error {
 	}
 
 	handler, err := server.New(server.Options{
-		Domain:    cfg.Domain,
-		HTTPS:     cfg.TLS,
-		Store:     st,
-		Settings:  set,
-		Pictures:  pictures,
-		Videos:    videos,
-		Snapshots: snapshots,
-		YTDLP:     ytdlpVersion(),
-		Logger:    logger,
-		Version:   version,
-		Wake:      wake,
+		Domain:     cfg.Domain,
+		HTTPS:      cfg.TLS,
+		Store:      st,
+		Settings:   set,
+		Pictures:   pictures,
+		Videos:     videos,
+		Snapshots:  snapshots,
+		YTDLP:      ytdlpVersion(),
+		Logger:     logger,
+		Version:    version,
+		Wake:       wake,
+		CheckModel: checkModel,
 	})
 	if err != nil {
 		return err
@@ -159,7 +172,7 @@ func run(logger *slog.Logger) error {
 				return
 			}
 			// The copy comes before anything is deleted for good.
-			if made, err := snapshots.Daily(ctx, time.Now().In(set.Current().Location)); err != nil {
+			if made, err := snapshots.Daily(ctx, time.Now()); err != nil {
 				logger.Error("daily copy of the database", "err", err)
 			} else if made {
 				logger.Info("daily copy of the database made")
@@ -231,7 +244,7 @@ func run(logger *slog.Logger) error {
 // openSettings loads what is set in the app. The token stays here: package
 // settings only gets a way to use it.
 func openSettings(ctx context.Context, cfg config.Config, st *store.Store, logger *slog.Logger) (*settings.Settings, error) {
-	o := settings.Options{Start: cfg.Start, TimeZone: cfg.TimeZone, UsualHomeAssistant: cfg.UsualHomeAssistant, Logger: logger}
+	o := settings.Options{Start: cfg.Start, UsualHomeAssistant: cfg.UsualHomeAssistant, Logger: logger}
 	if cfg.HomeAssistantToken != "" {
 		o.Connect = func(address, entity string) (settings.HomeAssistant, error) {
 			return homeassistant.New(address, cfg.HomeAssistantToken.Reveal(), entity)
@@ -240,19 +253,22 @@ func openSettings(ctx context.Context, cfg config.Config, st *store.Store, logge
 	return settings.Open(ctx, st, o)
 }
 
+// checkKey returns an error if yt-dlp could read this file with a key in it.
+func checkKey(ctx context.Context, file string) error {
+	// Outside the image, yt-dlp runs as the same user anyway.
+	if os.Geteuid() != 0 {
+		return nil
+	}
+	return social.CheckKey(ctx, file)
+}
+
 // newTLS returns the built-in HTTPS with the certificate that the settings
 // choose: the user's own files, or one through the domain's DNS service.
 func newTLS(ctx context.Context, cfg config.Config, logger *slog.Logger) (*tls.Config, error) {
 	if cfg.OwnCert() {
 		return tlsserve.Files(tlsserve.FileOptions{
 			Domain: cfg.Domain, CertFile: cfg.CertFile, KeyFile: cfg.KeyFile, Logger: logger,
-			Check: func(keyFile string) error {
-				// Outside the image, yt-dlp runs as the same user anyway.
-				if os.Geteuid() != 0 {
-					return nil
-				}
-				return social.CheckKey(ctx, keyFile)
-			},
+			Check: func(keyFile string) error { return checkKey(ctx, keyFile) },
 		})
 	}
 	dns := tlsserve.Cloudflare(cfg.CloudflareToken.Reveal())
@@ -310,12 +326,7 @@ func ytdlpVersion() string {
 	return strings.TrimSpace(string(version))
 }
 
-func newWorker(ctx context.Context, cfg config.Config, set *settings.Settings, st *store.Store, pictures *picture.Folder, videos *video.Folder, logger *slog.Logger) (*importer.Worker, error) {
-	model := func() string { return cmp.Or(set.Current().GeminiModel, ai.DefaultModel) }
-	gemini, err := ai.NewGemini(ctx, cfg.GeminiKey.Reveal(), model, "")
-	if err != nil {
-		return nil, err
-	}
+func newWorker(gemini *ai.Gemini, st *store.Store, pictures *picture.Folder, videos *video.Folder, logger *slog.Logger) (*importer.Worker, error) {
 	words, err := i18n.New(draft.Language)
 	if err != nil {
 		return nil, err

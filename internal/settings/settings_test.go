@@ -61,9 +61,9 @@ func save(t *testing.T, s *Settings, values map[Key]string) {
 // so that a variable that is added later still counts.
 func TestFirstStart(t *testing.T) {
 	st := openStore(t)
-	s, log := open(t, st, Options{TimeZone: "Europe/Warsaw"})
+	s, log := open(t, st, Options{})
 	v := s.Current()
-	if v.Language != "en" || v.Translator.Lang() != "en" || v.Location.String() != "Europe/Warsaw" || v.GeminiModel != "" ||
+	if v.Language != "en" || v.Translator.Lang() != "en" || v.GeminiModel != "" ||
 		!v.ShoppingListButton || v.ShoppingList != "" || v.HomeAssistantURL != "" || v.HomeAssistant != nil {
 		t.Errorf("defaults: %+v", v)
 	}
@@ -71,21 +71,17 @@ func TestFirstStart(t *testing.T) {
 		t.Errorf("stored %v, logged %s", got, log)
 	}
 	// Saving the form as it is changes nothing either.
-	save(t, s, map[Key]string{Language: "en", TimeZone: "Europe/Warsaw", ShoppingListButton: "true", ShoppingList: "", HomeAssistantURL: " ", GeminiModel: ""})
+	save(t, s, map[Key]string{Language: "en", ShoppingListButton: "true", ShoppingList: "", HomeAssistantURL: " ", GeminiModel: ""})
 	if got := stored(t, st); len(got) != 0 {
 		t.Errorf("defaults were stored: %v", got)
 	}
-	// The default time zone follows $TZ.
-	if s, _ = open(t, st, Options{}); s.Current().Location.String() != "UTC" {
-		t.Errorf("without TZ: %s", s.Current().Location)
-	}
 
 	start := map[Key]string{
-		Language: "pl", TimeZone: "Asia/Tokyo", GeminiModel: "gemini-x", ShoppingListButton: "false", ShoppingList: "todo.list", HomeAssistantURL: "http://ha.local:8123",
+		Language: "pl", GeminiModel: "gemini-x", ShoppingListButton: "false", ShoppingList: "todo.list", HomeAssistantURL: "http://ha.local:8123",
 	}
 	s, log = open(t, st, Options{Start: start})
 	v = s.Current()
-	if v.Language != "pl" || v.Translator.Lang() != "pl" || v.Location.String() != "Asia/Tokyo" || v.GeminiModel != "gemini-x" ||
+	if v.Language != "pl" || v.Translator.Lang() != "pl" || v.GeminiModel != "gemini-x" ||
 		v.ShoppingListButton || v.ShoppingList != "todo.list" || v.HomeAssistantURL != "http://ha.local:8123" {
 		t.Errorf("from the environment: %+v", v)
 	}
@@ -121,19 +117,18 @@ func TestStoredValueWins(t *testing.T) {
 	}
 }
 
-// TestBadStoredValue: a value that can't be used, such as a time zone that was
-// renamed, never stops Dogear.
+// TestBadStoredValue: a value that can't be used never stops Dogear.
 func TestBadStoredValue(t *testing.T) {
 	st := openStore(t)
 	bad := map[string]string{
-		"language": "xx", "timezone": "Mars/Base", "gemini_model": "../x", "shopping_list_button": "", "shopping_list": "light.kitchen", "ha_url": "http://a:pass-word@b",
+		"language": "xx", "gemini_model": "../x", "shopping_list_button": "", "shopping_list": "light.kitchen", "ha_url": "http://a:pass-word@b",
 		"from_a_newer_version": "?",
 	}
 	if err := st.SaveSettings(ctx, bad); err != nil {
 		t.Fatal(err)
 	}
-	s, log := open(t, st, Options{TimeZone: "Europe/Warsaw"})
-	if v := s.Current(); v.Language != "en" || v.TimeZone != "Europe/Warsaw" || v.GeminiModel != "" || !v.ShoppingListButton || v.ShoppingList != "" || v.HomeAssistantURL != "" {
+	s, log := open(t, st, Options{})
+	if v := s.Current(); v.Language != "en" || v.GeminiModel != "" || !v.ShoppingListButton || v.ShoppingList != "" || v.HomeAssistantURL != "" {
 		t.Errorf("%+v", v)
 	}
 	if n := strings.Count(log.String(), "level=WARN"); n != len(All) || strings.Contains(log.String(), "pass-word") {
@@ -149,35 +144,24 @@ func TestBadStoredValue(t *testing.T) {
 	}
 }
 
-// TestTZ: $TZ can hold more than names. That matters only if it is needed.
-func TestTZ(t *testing.T) {
-	st := openStore(t)
-	if _, err := Open(ctx, st, Options{TimeZone: "CET-1CEST"}); err == nil || !strings.Contains(err.Error(), "TZ") {
-		t.Errorf("got %v", err)
-	}
-	if s, _ := open(t, st, Options{TimeZone: "CET-1CEST", Start: map[Key]string{TimeZone: "Europe/Warsaw"}}); s.Current().TimeZone != "Europe/Warsaw" {
-		t.Errorf("%+v", s.Current())
-	}
-}
-
 func TestSave(t *testing.T) {
 	st := openStore(t)
 	s, log := open(t, st, Options{})
 	before := s.Current()
-	save(t, s, map[Key]string{TimeZone: " Europe/Warsaw ", GeminiModel: "gemini-x"})
-	if v := s.Current(); v.Location.String() != "Europe/Warsaw" || v.GeminiModel != "gemini-x" || v.Language != "en" {
+	save(t, s, map[Key]string{ShoppingList: " todo.list ", GeminiModel: "gemini-x"})
+	if v := s.Current(); v.ShoppingList != "todo.list" || v.GeminiModel != "gemini-x" || v.Language != "en" {
 		t.Errorf("%+v", v)
 	}
-	if before.TimeZone != "UTC" {
+	if before.ShoppingList != "" {
 		t.Error("values that someone holds have changed")
 	}
-	if !strings.Contains(log.String(), "setting=timezone value=Europe/Warsaw") {
+	if !strings.Contains(log.String(), "setting=shopping_list value=todo.list") {
 		t.Errorf("log: %s", log)
 	}
 
 	// One bad value, and none of them is saved.
 	for key, value := range map[Key]string{
-		Language: "xx", TimeZone: "", GeminiModel: "a/b", ShoppingListButton: "", ShoppingList: "Todo.List", HomeAssistantURL: "ha.local:8123", "no_such": "x",
+		Language: "xx", GeminiModel: "a/b", ShoppingListButton: "", ShoppingList: "Todo.List", HomeAssistantURL: "ha.local:8123", "no_such": "x",
 	} {
 		values := map[Key]string{Language: "pl", ShoppingListButton: "false"}
 		values[key] = value
@@ -190,7 +174,7 @@ func TestSave(t *testing.T) {
 			t.Errorf("%s=%q: something has changed", key, value)
 		}
 	}
-	if got := stored(t, st); !maps.Equal(got, map[string]string{"timezone": "Europe/Warsaw", "gemini_model": "gemini-x"}) {
+	if got := stored(t, st); !maps.Equal(got, map[string]string{"shopping_list": "todo.list", "gemini_model": "gemini-x"}) {
 		t.Errorf("stored %v", got)
 	}
 

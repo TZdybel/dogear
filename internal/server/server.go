@@ -86,7 +86,10 @@ type Options struct {
 	// if imports are off because there is no key for the AI. Links are then
 	// only saved. The worker also asks about foods in new recipes.
 	Wake func()
-	Now  func() time.Time // for tests; defaults to time.Now
+	// CheckModel asks Google whether an AI model exists. It is nil like Wake.
+	CheckModel func(ctx context.Context, name string) error
+	Zone       *time.Location   // for displayed times; defaults to the system's
+	Now        func() time.Time // for tests; defaults to time.Now
 }
 
 // server answers requests. Each request gets a copy of its own from now, with
@@ -106,6 +109,9 @@ type server struct {
 func New(opts Options) (http.Handler, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
+	}
+	if opts.Zone == nil {
+		opts.Zone = time.Local
 	}
 	s := &server{Options: opts, tmpl: map[string]*template.Template{}, ingredients: map[string]*ingredient.Language{}, uploads: make(chan struct{}, maxUploads), exporting: &sync.Mutex{}, loading: &sync.Mutex{}}
 	// The language can change while Dogear runs, and recipes may be written in
@@ -198,7 +204,7 @@ func (s *server) now() *server {
 func (s *server) tr() *i18n.Translator { return s.set.Translator }
 
 // zone is the time zone for the times that people see.
-func (s *server) zone() *time.Location { return s.set.Location }
+func (s *server) zone() *time.Location { return s.Zone }
 
 // parseTemplates loads all templates. "t" translates, "asset" gives the
 // address of a static file, which changes with every version.

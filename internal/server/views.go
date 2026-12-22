@@ -364,7 +364,6 @@ type settingsPage struct {
 
 	Saved          string // the part of the page whose form was just saved
 	Languages      []option
-	TimeZone       fieldView
 	ShoppingButton bool
 	ShoppingList   fieldView
 	HomeAssistant  fieldView // its address

@@ -45,10 +45,8 @@ func newTestServerWake(t *testing.T, st *store.Store, wake func()) http.Handler 
 	return newTestServerOptions(t, st, func(o *Options) { o.Wake = wake })
 }
 
-// openSettings starts in Warsaw, and otherwise with what o says.
 func openSettings(t *testing.T, st *store.Store, o settings.Options) *settings.Settings {
 	t.Helper()
-	o.TimeZone = "Europe/Warsaw"
 	set, err := settings.Open(context.Background(), st, o)
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +67,12 @@ func newTestServerOptions(t *testing.T, st *store.Store, change func(*Options)) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = films.Close() })
+	warsaw, err := time.LoadLocation("Europe/Warsaw")
+	if err != nil {
+		t.Fatal(err)
+	}
 	opts := Options{
+		Zone:     warsaw,
 		Domain:   domain,
 		HTTPS:    true,
 		Store:    st,
