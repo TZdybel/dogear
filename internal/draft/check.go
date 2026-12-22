@@ -107,7 +107,9 @@ func check(p ingredient.Parts, unit, source string) (string, bool) {
 	other := ""
 	var lowThere, highThere bool
 	for _, m := range amountInText.FindAllStringSubmatch(where, -1) {
-		low, high := number(m[2]), number(m[3])
+		// "1 czubata łyżeczka", "6 large cloves"
+		found := first(unitOf(m[4]), unitOf(m[5]))
+		low, high := number(ungroup(m[2], found)), number(ungroup(m[3], found))
 		if times := number(m[1]); times > 0 && !same(low, *p.Amount) {
 			low *= times
 		}
@@ -120,11 +122,6 @@ func check(p ingredient.Parts, unit, source string) (string, bool) {
 			}
 		} else if !same(low, *p.Amount) && !same(high, *p.Amount) {
 			continue
-		}
-		// "1 czubata łyżeczka", "6 large cloves"
-		found := unitOf(m[4])
-		if found == "" {
-			found = unitOf(m[5])
 		}
 		switch {
 		case found == unit:
@@ -212,6 +209,18 @@ func replaceWord(s, word, by string) string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+var grouped = regexp.MustCompile(`^([1-9]\d{0,2})[.,](\d{3})$`)
+
+// ungroup reads "1,000 g" and "1.000 g" as a thousand, as package ingredient
+// does. The sign doesn't matter here, because a source can be in any language.
+// "1.250 kg" is a decimal in all of them.
+func ungroup(n, unit string) string {
+	if unit == "g" || unit == "ml" {
+		return grouped.ReplaceAllString(n, "$1$2")
+	}
+	return n
 }
 
 // number reads what the pattern digits matches. 0 means none.

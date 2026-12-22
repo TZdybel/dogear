@@ -1,8 +1,13 @@
 package lang
 
 import (
+	"errors"
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/feature/plural"
 	"golang.org/x/text/language"
@@ -17,6 +22,9 @@ type Grammar interface {
 	Category(n float64) string
 	// SameWord reports whether b can be a form of a: "jajko" and "jajek".
 	SameWord(a, b string) bool
+	// Written reports whether texts, such as the steps of a recipe, are in
+	// this language. Short ones can't be judged and pass.
+	Written(texts ...string) bool
 }
 
 // own has the languages for which the standard grammar is wrong.
@@ -24,20 +32,26 @@ var own = map[string]func(standard) Grammar{
 	"pl": func(s standard) Grammar { return polish{s} },
 }
 
-func grammar(code string) (Grammar, error) {
+func grammar(code string, common List) (Grammar, error) {
 	tag, err := language.Parse(code)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("the folder's name is not a language: %w", err)
 	}
-	s := standard{tag}
+	s := standard{tag, common}
 	if special := own[code]; special != nil {
 		return special(s), nil
+	}
+	if len(common) == 0 {
+		return nil, errors.New("common_words is empty, so no text would be in this language")
 	}
 	return s, nil
 }
 
 // standard fits most languages.
-type standard struct{ tag language.Tag }
+type standard struct {
+	tag    language.Tag
+	common List
+}
 
 // Category follows the rules of Unicode's CLDR, with one exception: less than
 // one counts as one. It is "½ cup", though CLDR has "0.5 cups".
@@ -58,10 +72,46 @@ func (s standard) SameWord(a, b string) bool {
 	return x[0] == y[0] && x[1] == y[1]
 }
 
+// judged is how many characters a text needs, so that Written can tell its
+// language.
+const judged = 120
+
+// Written counts common words. In a recipe, about a third of all words are such
+// ones, in short notes a fifth, and in other languages hardly any.
+func (s standard) Written(texts ...string) bool {
+	characters, words, common := 0, 0, 0
+	for _, text := range texts {
+		characters += utf8.RuneCountInString(text)
+		for word := range strings.FieldsFuncSeq(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) }) {
+			words++
+			if slices.Contains(s.common, word) {
+				common++
+			}
+		}
+	}
+	return characters < judged || common*10 >= words
+}
+
 // polish has a form of its own for all fractions: "½ łyżki", not "½ łyżka".
 type polish struct{ standard }
 
 func (p polish) Category(n float64) string { return p.cldr(n) }
+
+// Written counts the letters that only Polish has.
+func (p polish) Written(texts ...string) bool {
+	all, own := 0, 0
+	for _, text := range texts {
+		for _, r := range strings.ToLower(text) {
+			all++
+			// Not "ó", which other languages have too.
+			if strings.ContainsRune("ąćęłńśźż", r) {
+				own++
+			}
+		}
+	}
+	// In Polish, about six of a hundred characters are such letters.
+	return all < judged || own*100 >= all
+}
 
 var categories = map[plural.Form]string{
 	plural.Zero: "zero", plural.One: "one", plural.Two: "two", plural.Few: "few", plural.Many: "many", plural.Other: "other",

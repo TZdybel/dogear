@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Dogear is a self-hosted cookbook for one household: share a TikTok, Instagram or web link from an Android phone and get a recipe draft in Polish to check and save. It is one Go binary with an embedded web interface and SQLite, shipped as a Docker image and a Home Assistant app. It has no login and is for home networks only.
+Dogear is a self-hosted cookbook for one household: share a TikTok, Instagram or web link from an Android phone and get a recipe draft in Polish or English to check and save. It is one Go binary with an embedded web interface and SQLite, shipped as a Docker image and a Home Assistant app. It has no login and is for home networks only.
 
 ## Commands
 
@@ -47,7 +47,7 @@ Failures are an `importer.Problem` with a reason code. Every code needs a transl
 
 ### AI answers are not trusted
 
-The prompts (`internal/ai/rules.txt`, `rules_video.txt`) and the checks in `internal/draft` belong together. Our code, not the model, looks amounts up in the source text and converts units. If the source gives an amount twice, as in "2 cups (250 g)", `ingredient.Same` decides whether both can be the same amount; if not, the second one stays in the remark. What can't be confirmed is marked (`amount_source`: `stated`, `video`, `guessed`, `confirmed`, or empty if typed by a person). Amounts from the text always win over those from the video. Servings and times can't be marked in the form, so they are kept only if the text names them.
+The prompts and the checks in `internal/draft` belong together. `internal/ai/rules.txt` and `rules_video.txt` are the same for all languages and have places that the `rules.toml` of the recipe's language fills. A test compares the Polish result with version 1.3.0, letter by letter: whoever changes it on purpose tests real imports first. Our code, not the model, looks amounts up in the source text and converts units. If the source gives an amount twice, as in "2 cups (250 g)", `ingredient.Same` decides whether both can be the same amount; if not, the second one stays in the remark. What can't be confirmed is marked (`amount_source`: `stated`, `video`, `guessed`, `confirmed`, or empty if typed by a person). Amounts from the text always win over those from the video. Servings and times can't be marked in the form, so they are kept only if the text names them.
 
 ### Calories and nutrients
 
@@ -56,8 +56,8 @@ The prompts (`internal/ai/rules.txt`, `rules_video.txt`) and the checks in `inte
 ### Languages
 
 - Interface text is in `internal/i18n/locales/*.toml`, never in Go code or templates. `en.toml` and `pl.toml` must have the same keys; a test checks this. Another language may lack some: people then see the English text.
-- The words of recipes are apart from it, in `internal/lang`: a folder for each recipe language, found by its `words.toml`. It needs a `cups.txt` too. Grammar that a list of words can't express is in `grammar.go`. If the interface language has no folder there, a recipe written by hand counts as English, unless its units tell another language. A saved recipe or draft keeps its language until one of its lines is changed or added.
-- The interface language is a setting, but drafts are always Polish (`draft.Language`), and each recipe stores its own language.
+- The words of recipes are apart from it, in `internal/lang`: a folder for each recipe language, found by its `words.toml`. It needs a `rules.toml` for the prompts and a `cups.txt` too, and for the tests `lines.txt` and `texts.txt`. Grammar that a list of words can't express is in `grammar.go`. If the interface language has no folder there, new recipes are in English. A recipe written by hand gets another language if its units tell one. A saved recipe or draft keeps its language until one of its lines is changed or added.
+- One setting is the language of the interface and of new recipes, and each recipe stores its own. An import keeps the language in which its text was read, also when its video is watched after the setting was changed (`language` in `internal/importer`). The source can be in any language, so the words for reading it are in `internal/draft`, all in one list.
 - `internal/ingredient` splits a line such as "2 łyżki masła" into amount, unit and name and builds it again. Its words come from `internal/lang` (`[unit.<code>]` in `words.toml`), and each folder's `lines.txt` has lines that a test runs. Units such as `cup_us` and `oz` are never stored: a typed "2 cups flour" becomes 240 g with "2 cups" in the remark (`convert.go`), as in an import. "cup" is a US cup in new English lines, but `cup_250` where an older version stored it. A measure in a remark ("240 g mąki (2 szklanki amerykańskie)") follows the servings (`measure.go`), but only on screen: stored remarks are never rewritten. Polish needs two forms of a name: `Name` (masło) and `NameAfterAmount` (masła).
 
 ### Stored formats that must stay readable

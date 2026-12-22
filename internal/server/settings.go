@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/TZdybel/dogear/internal/ai"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/settings"
 )
 
@@ -48,6 +49,10 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 	for _, l := range s.languages {
 		l.On = l.Value == set.Language
 		p.Languages = append(p.Languages, l)
+	}
+	p.LanguageText = t.T("language_text")
+	if lang.Get(set.Language) == nil {
+		p.LanguageText = t.T("language_text_interface")
 	}
 	if usual != "" {
 		p.HomeAssistant.Hint = t.T("ha_url_usual", "Address", usual)

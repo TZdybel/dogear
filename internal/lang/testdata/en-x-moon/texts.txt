@@ -1,0 +1,4 @@
+# Texts that are in this language, and others that aren't: yes or no | text
+yes | Miksu.
+yes | Miksu la farun kaj la lakt en granda taso. Aldonu la butro kaj miksu zum la pasto glata. Baku la kuko zum ora, kaj lasu la kuko en la forno.
+no | Mix the flour and the milk in a large bowl. Add the butter and stir until the batter is smooth. Bake the cake until golden and leave it in the oven.

@@ -1,0 +1,38 @@
+# The parts of the AI's instructions that depend on the language of the recipes. They fill the places in
+# internal/ai/rules.txt and rules_video.txt that have their names. The rest is the same for all languages.
+#
+# A test compares the whole instructions in Polish with those of version 1.3.0, letter by letter. Imports were
+# tested with real links and these words, so change them only together with such a test.
+
+# What the AI calls the language.
+language = "Polish"
+# "You turn … into a recipe draft for a private …"
+cookbook = "Polish cookbook"
+# After "Language:". How the recipe is worded, with words that the AI tends to get wrong.
+wording = '''
+the title, section names and everything else except original are in natural, correctly spelled Polish, whatever
+the source language: "papryka" and never "paprika", "kmin rzymski" and never "cumin", "mozzarella" even if the source
+writes "mozarella".'''
+# The basic form of an ingredient's name.
+name = '''the ingredient in the nominative, with the words that belong to it: "cukier", "jajko", "suszony szczypiorek".'''
+# The form of the name that follows an amount.
+name_after_amount = '''
+the same Polish name in the form that follows this amount and unit in a Polish sentence. Never in
+  the source's language: for "1 cup flour" it is "mąki", not "flour".
+  1 tsp: "cukru". 1 pinch: "soli". 300 g: "makaronu". 2 piece: "jajka". 5 piece: "jajek". 1 piece: "szalotka".
+  After 2, 3 and 4 pieces comes the nominative plural, also of adjectives: "duże jajka", "dojrzałe banany", never
+  "dużych jajek".
+  0.5 piece: "papryki". some: "oleju". 1-2 piece: "cebule" (the larger number decides). Never repeat the unit: with
+  1 clove write "czosnku", not "ząbek czosnku".'''
+# "details from the source in …, such as"
+remark = '''"zimne" or "pokrojona w kostkę". Never the words "cup" or "ounce".'''
+# An example of a way of cutting that belongs only to the second of two ingredients.
+remark_of_another = '''"mozzarella i pokrojona w kostkę papryka" says nothing about the mozzarella.'''
+# Examples that say what a missing time is about.
+where = '''"redukowanie sosu", "gotowanie makaronu", "pieczenie bułek". Never only "czas" or "gotowanie".'''
+# More about the wording of the steps. It can be empty.
+steps = ""
+# "name and name_after_amount stay …, also for what is said in another language:"
+video = '''
+for "a clove of garlic" they are
+  "czosnek" and "czosnku".'''

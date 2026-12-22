@@ -129,6 +129,79 @@ func TestSameWord(t *testing.T) {
 	}
 }
 
+// TestTexts runs the texts.txt of every folder.
+func TestTexts(t *testing.T) {
+	made, err := Load(os.DirFS("testdata"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	folders := map[string]*Pack{}
+	for code, p := range made {
+		folders["testdata/"+code] = p
+	}
+	for _, code := range Codes() {
+		folders[code] = Get(code)
+	}
+	for folder, p := range folders {
+		table, err := os.ReadFile(folder + "/texts.txt")
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		tested := map[string]int{}
+		for row := range strings.Lines(string(table)) {
+			if row = strings.TrimSpace(row); row == "" || row[0] == '#' {
+				continue
+			}
+			want, text, _ := strings.Cut(row, " | ")
+			tested[want]++
+			// In one step, or in many.
+			if one, many := p.Written(text), p.Written(strings.SplitAfter(text, ".")...); one != (want == "yes") || many != one {
+				t.Errorf("%s: %v as one step, %v as many, want %s: %s", folder, one, many, want, text)
+			}
+		}
+		if tested["yes"] < 2 || tested["no"] < 1 || len(tested) != 2 {
+			t.Errorf("%s: %v texts are tested", folder, tested)
+		}
+	}
+}
+
+// TestPolishAsBefore: the check for Polish says what that of version 1.3.0
+// said, which is repeated here.
+func TestPolishAsBefore(t *testing.T) {
+	before := func(steps []string) bool {
+		all, own := 0, 0
+		for _, step := range steps {
+			for _, r := range strings.ToLower(step) {
+				all++
+				if strings.ContainsRune("ąćęłńśźż", r) {
+					own++
+				}
+			}
+		}
+		return all < 120 || own*100 >= all
+	}
+	results := map[bool]int{}
+	for length := range 260 {
+		for letters := range 6 {
+			text := []rune(strings.Repeat("Mix\nó. ", 60)[:length])
+			for i := range min(letters, len(text)) {
+				text[i*len(text)/6] = []rune("ąĆęŁńż")[i]
+			}
+			for _, steps := range [][]string{{string(text)}, strings.SplitAfter(string(text), ".")} {
+				want := before(steps)
+				results[want]++
+				if got := Get("pl").Written(steps...); got != want {
+					t.Errorf("%d characters with %d Polish letters: %v, was %v", length, letters, got, want)
+				}
+			}
+		}
+	}
+	if results[true] < 100 || results[false] < 100 {
+		t.Errorf("results %v", results)
+	}
+}
+
 func TestOf(t *testing.T) {
 	for code, want := range map[string]string{"pl": "pl", "en": "en", "xx": "en", "": "en"} {
 		if got := Of(code).Code; got != want {
@@ -146,6 +219,10 @@ func TestMistakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, err := fs.ReadFile(folders, "en/rules.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, c := range map[string]struct{ folder, old, new, want string }{
 		"nothing wrong": {"en", "", "", ""},
 		"folder's name": {"english_words", "", "", "not a language"},
@@ -153,22 +230,34 @@ func TestMistakes(t *testing.T) {
 		"unknown form":  {"en", `one = "pinch"`, `ones = "pinch"`, "unit.pinch.ones"},
 		"missing key":   {"en", `some = "some"`, "", "some is missing"},
 		"bad number":    {"en", "half=0.5", "half", "half"},
+		"no words":      {"en", `common_words = "`, "common_words = \"-\"\n# \"", "common_words is empty"},
 		"decimal sign":  {"en", `decimal_separator = "."`, `decimal_separator = "'"`, "decimal_separator"},
 	} {
 		text := strings.Replace(string(good), c.old, c.new, 1)
 		if c.old != "" && text == string(good) {
 			t.Fatalf("%s: %q is not in the file", name, c.old)
 		}
-		_, err := Load(fstest.MapFS{c.folder + "/words.toml": {Data: []byte(text)}, c.folder + "/cups.txt": {}})
+		files := fstest.MapFS{c.folder + "/words.toml": {Data: []byte(text)}, c.folder + "/rules.toml": {Data: rules}, c.folder + "/cups.txt": {}}
+		_, err := Load(files)
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := Load(fstest.MapFS{"en/words.toml": {Data: good}}); err == nil || !strings.Contains(err.Error(), "en/cups.txt") {
-		t.Errorf("without a cups.txt: %v", err)
+	for _, file := range []string{"en/rules.toml", "en/cups.txt"} {
+		files := fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: rules}, "en/cups.txt": {}}
+		delete(files, file)
+		if _, err := Load(files); err == nil || !strings.Contains(err.Error(), file) {
+			t.Errorf("without a %s: %v", file, err)
+		}
+	}
+	for old, wrong := range map[string]string{"cookbook = ": "cokbook = ", "steps = ": "# "} {
+		text := strings.Replace(string(rules), old, wrong, 1)
+		if _, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: []byte(text)}, "en/cups.txt": {}}); err == nil {
+			t.Errorf("rules.toml with %q instead of %q was read", wrong, old)
+		}
 	}
 	for cups, ok := range map[string]bool{"# note\n\nflour | plain flour, flour\n": true, "flour": false, "flour | ": false, "flour | a | ": false, "flour | a | b | c": false, "flour | flour,": false} {
-		p, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/cups.txt": {Data: []byte(cups)}})
+		p, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: rules}, "en/cups.txt": {Data: []byte(cups)}})
 		if (err == nil) != ok || ok && (len(p["en"].Cups) != 2 || p["en"].Cups[0].Key != "flour" || len(p["en"].Cups[0].Name) != 2) {
 			t.Errorf("cups.txt with %q: %v", cups, err)
 		}

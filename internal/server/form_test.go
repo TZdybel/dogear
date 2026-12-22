@@ -52,7 +52,9 @@ func TestInterfaceOnly(t *testing.T) {
 	st := openStore(t)
 	h := newTestServerWith(t, st)
 	wantText(t, body(t, h, "/settings", nil), `value="de"><span lang="de">Deutsch</span>`)
+	wantText(t, body(t, h, "/settings", nil), "New recipes are in this language too")
 	change(t, h, url.Values{"language": {code}}, "language")
+	wantText(t, body(t, h, "/settings", nil), "so new ones are in English")
 	wantText(t, body(t, h, "/recipes/new", nil), `<html lang="de"`, "Speichern", "Ingredients", `value="lunch"`)
 
 	for line, shown := range map[string]string{"2 tablespoons butter": "tbsp", "Butter": "Butter"} {

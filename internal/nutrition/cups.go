@@ -100,12 +100,13 @@ func typedCup(words *lang.Pack, unit, name string) (grams float64, listed, known
 	} else {
 		grams, known = Cup(words, unit, name)
 	}
-	if listed || known || words.Code != tableLanguage {
+	if known || words.Code != tableLanguage {
 		return grams, listed || known, known
 	}
+	// Also for another food with such a name: foods.txt has pasta.
 	switch f := find(Key(name)); {
 	case f == nil:
-		return 0, false, false
+		return 0, listed, false
 	case f.liquid:
 		return 0, true, true
 	default:
@@ -116,21 +117,25 @@ func typedCup(words *lang.Pack, unit, name string) (grams float64, listed, known
 // usCup looks a food up in the table of US cups, on request also by the form
 // of its name after an amount. listed means that one of the names fits.
 func usCup(words *lang.Pack, name string, afterAmount bool) (grams float64, listed, known bool) {
+	key := usCupKey(words, name, afterAmount)
+	grams, known = usCups[key] // it isn't there for "-"
+	return grams, key != "", known
+}
+
+// usCupKey is the key of the first name that fits, or "".
+func usCupKey(words *lang.Pack, name string, afterAmount bool) string {
 	have := strings.Fields(textfold.Fold(name))
 	for _, cup := range words.Cups {
-		if cup.AfterAmount && !afterAmount {
-			continue
-		}
-		missing := func(start string) bool {
-			return !slices.ContainsFunc(have, func(word string) bool { return strings.HasPrefix(word, start) })
-		}
-		if !slices.ContainsFunc(cup.Name, missing) {
-			grams, known = usCups[cup.Key] // it isn't there for "-"
-			return grams, true, known
+		if (afterAmount || !cup.AfterAmount) && cup.Fits(have) {
+			return cup.Key
 		}
 	}
-	return 0, false, false
+	return ""
 }
+
+// IsButter reports whether a food is butter or margarine, which American shops
+// sell in sticks.
+func IsButter(words *lang.Pack, name string) bool { return usCupKey(words, name, true) == "butter" }
 
 // Cup says what one cup of a food weighs in grams: for the unit cup_us one
 // from the USA, for cup_250 a Polish szklanka. A liquid has 0 grams, because

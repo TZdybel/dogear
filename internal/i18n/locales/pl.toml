@@ -258,7 +258,9 @@ setting_saved = "Zapisano"
 # The name of this language, in this language.
 language_name = "Polski"
 language_label = "Język"
-language_text = "Dla wszystkich w domu. Zapisane przepisy zachowują swój język. Nowe szkice są na razie po polsku, niezależnie od tego wyboru."
+language_text = "Dla wszystkich w domu. Nowe przepisy też będą w tym języku, niezależnie od języka posta. Zapisane przepisy zachowują swój."
+# The same for a language that has no folder in internal/lang.
+language_text_interface = "Dla wszystkich w domu. Dogear nie umie jeszcze pisać przepisów w tym języku, więc nowe będą po angielsku. Zapisane przepisy zachowują swój."
 shopping_button_label = "„Dodaj do listy zakupów” na stronach przepisów"
 ha_title = "Wysyłanie do Home Assistant"
 ha_entity_label = "Lista zadań lub skrypt"

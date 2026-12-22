@@ -26,7 +26,6 @@ import (
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/config"
-	"github.com/TZdybel/dogear/internal/draft"
 	"github.com/TZdybel/dogear/internal/fetch"
 	"github.com/TZdybel/dogear/internal/hapanel"
 	"github.com/TZdybel/dogear/internal/homeassistant"
@@ -116,7 +115,7 @@ func run(logger *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		worker := newWorker(gemini, st, pictures, videos, logger)
+		worker := newWorker(gemini, st, set, pictures, videos, logger)
 		wake, sweepVideos, checkModel = worker.Wake, worker.SweepVideos, gemini.CheckModel
 		var running sync.WaitGroup
 		running.Go(func() { worker.Run(ctx) })
@@ -324,10 +323,11 @@ func ytdlpVersion() string {
 	return strings.TrimSpace(string(version))
 }
 
-func newWorker(gemini *ai.Gemini, st *store.Store, pictures *picture.Folder, videos *video.Folder, logger *slog.Logger) *importer.Worker {
+func newWorker(gemini *ai.Gemini, st *store.Store, set *settings.Settings, pictures *picture.Folder, videos *video.Folder, logger *slog.Logger) *importer.Worker {
 	social.CleanTemp(logger)
 	web := fetch.New()
 	return importer.New(importer.Worker{
-		Store: st, Web: web, Social: social.New(web, logger), AI: gemini, Pictures: pictures, Videos: videos, Words: lang.Get(draft.Language), Logger: logger,
+		Store: st, Web: web, Social: social.New(web, logger), AI: gemini, Pictures: pictures, Videos: videos, Logger: logger,
+		Language: func() *lang.Pack { return lang.Of(set.Current().Language) },
 	})
 }

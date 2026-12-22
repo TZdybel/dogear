@@ -3,7 +3,9 @@
 # key | names | names after an amount, if they begin differently
 #
 # A name lists the beginnings of words, without Polish letters. All of them must be in the food's name, in any order.
-# The first line that fits counts, so "maka migdalow" stands before "maka".
+# A word with a dot has to end there: "maka." is not the beginning of "makaron".
+# The first line that fits counts, so "maka. migdalow" stands before "maka.".
+# The key "-" is for other foods with such a name: "makaron ryżowy" doesn't weigh what rice does.
 # The second names are for lines that people type, such as "2 szklanki amerykańskie mąki".
 milk_powder | mleko w proszku | mleka w proszku
 peanut_butter | maslo orzechow | masla orzechow
@@ -16,26 +18,27 @@ cream | smietanka | smietanki
 buttermilk | maslanka | maslanki
 kefir | kefir
 juice | sok
-wine | wino | wina
+wine | wino. | wina
 beer | piwo | piwa
 vinegar | ocet | octu
 soy_sauce | sos sojow | sosu sojow
 passata | passata | passaty
-almond_flour | maka migdalow | maki migdalow
-coconut_flour | maka kokosow | maki kokosow
-potato_starch | maka ziemniaczan | maki ziemniaczan
+almond_flour | maka. migdalow | maki migdalow
+coconut_flour | maka. kokosow | maki kokosow
+potato_starch | maka. ziemniaczan | maki ziemniaczan
 corn_starch | skrobia | skrobi
-flour | maka | maki
+flour | maka. | maki
+- | makaron
 powdered_sugar | cukier puder | cukru pudr
 sugar | cukier | cukru
 honey | miod | miodu
 syrup | syrop
-butter | maslo, margaryna | masla, margaryny
+butter | maslo, margaryna | masla., margaryny
 lard | smalec | smalcu
+quinoa | quinoa, komosa | quinoi, komosy
 rice | ryz
 semolina | kasza mann | kaszy mann
 groats | kasza | kaszy
-quinoa | quinoa, komosa | quinoi, komosy
 couscous | kuskus
 oats | platki owsian | platkow owsian
 corn_flakes | platki kukurydz | platkow kukurydz
@@ -46,6 +49,9 @@ shredded_coconut | wiork kokosow
 nuts | orzech
 almonds | migdal
 raisins | rodzyn
+- | dzem borow, dzem jagod, dzem malin, dzem truskaw, dzem zurawin
+- | konfitur borow, konfitur jagod, konfitur malin, konfitur truskaw, konfitur zurawin
+- | powidl borow, powidl jagod, powidl malin, powidl truskaw, powidl zurawin
 cranberries | zurawin
 chocolate | czekolad
 yogurt | jogurt
@@ -61,9 +67,12 @@ blueberries | borowk, jagod | borowek
 raspberries | malin
 strawberries | truskawk | truskawek
 corn | kukurydza | kukurydzy
+- | grosz cukrow, grosz ptysiow
 peas | groszek | groszku
 chickpeas | ciecierzyca | ciecierzycy
+- | zup soczewic
 lentils | soczewica | soczewicy
+- | fasol szparagow
 beans | fasola | fasoli
 spinach | szpinak
 kale | jarmuz

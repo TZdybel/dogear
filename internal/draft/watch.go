@@ -1,11 +1,14 @@
 package draft
 
 import (
+	"cmp"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
@@ -57,20 +60,20 @@ func Watched(text *store.Draft, a *ai.Answer, source string, words *lang.Pack) (
 			gaps = nil
 		}
 	}
-	gaps = slices.DeleteFunc(slices.Clone(gaps), func(g ai.Gap) bool { return closed(g, steps) })
+	gaps = slices.DeleteFunc(slices.Clone(gaps), func(g ai.Gap) bool { return b.closed(g, steps) })
 	return b.finish(d, sections, steps, gaps)
 }
 
 // closed reports whether a step fills a gap after all. The AI tends to name
 // what the text lacks, also if the video told it.
-func closed(g ai.Gap, steps []store.Step) bool {
+func (b builder) closed(g ai.Gap, steps []store.Step) bool {
 	if g.What != "time" && g.What != "temperature" {
 		return false
 	}
 	about := stems(g.Where)
 	for _, st := range steps {
 		text := readable(st.Text)
-		tells := g.What == "time" && timeInWords.MatchString(text)
+		tells := g.What == "time" && len(b.times.in(text, inSteps)) > 0
 		for m := range measures(text) {
 			tells = tells || (m.kind == "degrees") == (g.What == "temperature") && m.kind != ""
 		}
@@ -122,7 +125,7 @@ func (b builder) merge(read []store.Section, seen []section) []section {
 	// more than one: butter for the dough, and butter for the cream.
 	find := func(i store.Ingredient) (out []*item) {
 		for _, v := range all {
-			if !done[v] && i.ID != 0 && v.sameAs == i.ID && related(nameOf(v.Ingredient), nameOf(i)) {
+			if !done[v] && i.ID != 0 && v.sameAs == i.ID && b.related(nameOf(v.Ingredient), nameOf(i)) {
 				out = append(out, v)
 			}
 		}
@@ -204,7 +207,8 @@ func (b builder) open(i store.Ingredient) bool {
 		return false
 	}
 	said := readable(i.Original)
-	return !strings.Contains(said, "do smaku") && !strings.Contains(said, "to taste")
+	// The source can be in another language than the recipe.
+	return !slices.ContainsFunc([]string{"do smaku", "to taste", b.words.ToTaste}, func(words string) bool { return strings.Contains(said, words) })
 }
 
 // beginning is enough of a section's name to see that "Burger" and "Burgery"
@@ -336,9 +340,90 @@ var (
 	anyNumber  = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
 	withKind   = regexp.MustCompile(`(\d+(?:[.,]\d+)?)(?: ?(?:-|do|to|bis) ?(\d+(?:[.,]\d+)?))? ?(min|godz|h(?:ours?|rs?)?\b|std|stund|sek|sec|°|º|stop|deg|c\b)?`)
 	kindOfTime = map[string]string{"min": "minutes", "sek": "seconds", "sec": "seconds", "°": "degrees", "º": "degrees", "stop": "degrees", "deg": "degrees", "c": "degrees"}
-	// Times without a digit. "Dwie strony" or "na pół" need no check.
-	timeInWords = regexp.MustCompile(`(?:(?:pół|półtorej) godziny|kwadrans\pL*|godzinę|minutę)(?:$|[ .,;:)])`)
 )
+
+// timeWords finds times without a digit, such as "half an hour". "Dwie strony"
+// or "na pół" are none.
+type timeWords struct {
+	all     *regexp.Regexp
+	minutes []float64 // for each group of all
+}
+
+// newTimeWords takes the words of one language for steps, and those of several
+// for a source.
+func newTimeWords(packs ...*lang.Pack) timeWords {
+	known := map[string]float64{}
+	for _, words := range packs {
+		maps.Copy(known, words.Times)
+	}
+	// The longest come first: "an hour and a half" is not "an hour".
+	phrases := slices.SortedFunc(maps.Keys(known), func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+	t := timeWords{}
+	for i, phrase := range phrases {
+		t.minutes = append(t.minutes, known[phrase])
+		stem, open := strings.CutSuffix(phrase, "*")
+		if stem = regexp.QuoteMeta(stem); open {
+			stem += `\pL*`
+		}
+		phrases[i] = "(" + stem + ")"
+	}
+	if len(phrases) > 0 {
+		t.all = regexp.MustCompile(strings.Join(phrases, "|"))
+	}
+	return t
+}
+
+// wordTime is a time that a text tells without a digit.
+type wordTime struct {
+	minutes float64
+	part    bool // of a longer one: "an hour" in "an hour and 15 minutes"
+}
+
+// goesOn matches the rest of a time after "an hour" or "godzinę".
+var goesOn = regexp.MustCompile(`^ (?:(?:(?:(?:and|i) )?\d+ ?|(?:and|i) \pL+(?:-\pL+)? )(?:min\.?|mins|minut\pL*|sek\pL*|sec\pL*)(?:\PL|$)|(?:and|i) (?:a )?(?:three |trzy )?(?:half|quarter|pół|ćwierć|kwadrans))`)
+
+// begunBefore reports whether a time goes on after this text: "twenty-", "dwie
+// i", "half".
+func begunBefore(s string) bool {
+	if strings.HasSuffix(s, "-") {
+		return true
+	}
+	words := strings.Fields(s)
+	if len(words) == 0 {
+		return false
+	}
+	isNumber := func(word string) bool {
+		_, ok := value(word)
+		return ok || strings.ContainsFunc(word, unicode.IsNumber) && !strings.ContainsAny(word, ".,;:)°ºcf")
+	}
+	last := words[len(words)-1]
+	if (last == "i" || last == "and") && len(words) > 1 {
+		last = words[len(words)-2]
+		return isNumber(last) || strings.HasPrefix(last, "godzin") || strings.HasPrefix(last, "hour")
+	}
+	return isNumber(last)
+}
+
+// in returns the times of a readable text. ends says what can follow one.
+func (t timeWords) in(s string, ends func(rune) bool) []wordTime {
+	if t.all == nil {
+		return nil
+	}
+	var out []wordTime
+	for _, at := range t.all.FindAllStringSubmatchIndex(s, -1) {
+		before, _ := utf8.DecodeLastRuneInString(s[:at[0]])
+		after, _ := utf8.DecodeRuneInString(s[at[1]:])
+		if unicode.IsLetter(before) || at[1] < len(s) && !ends(after) {
+			continue // "extra minute", "a minuteman"
+		}
+		for i, minutes := range t.minutes {
+			if at[2*i+2] >= 0 {
+				out = append(out, wordTime{minutes, begunBefore(s[:at[0]]) || goesOn.MatchString(s[at[1]:])})
+			}
+		}
+	}
+	return out
+}
 
 // measure is a number and what it measures: "minutes", "hours", "seconds",
 // "degrees" or "" for anything else.
@@ -362,12 +447,28 @@ func measures(s string) map[measure]bool {
 	return out
 }
 
+// inSteps is what can follow a time in a step.
+func inSteps(r rune) bool { return strings.ContainsRune(" .,;:)", r) }
+
+// toldInWords returns the times that a readable source tells without a digit.
+// It can be in any language that Dogear knows.
+func toldInWords(source string, words *lang.Pack) []wordTime {
+	packs := []*lang.Pack{words}
+	for _, code := range lang.Codes() {
+		packs = append(packs, lang.Get(code))
+	}
+	return newTimeWords(packs...).in(source, func(r rune) bool { return !unicode.IsLetter(r) })
+}
+
 // numbersInSource reports whether a step holds no number, or only numbers
 // that the text has as well.
 func (b builder) numbersInSource(step string) bool {
 	step = readable(step)
 	written := measures(b.source)
 	for m := range measures(step) {
+		if n := number(m.number) * map[string]float64{"minutes": 1, "hours": 60}[m.kind]; slices.Contains(b.told, wordTime{minutes: n}) {
+			continue // "30 minutes" is "half an hour"
+		}
 		// "15 minut" is not proven by "T: 15" in a list of nutrients. A bare
 		// "185" in the text is enough for 185 degrees.
 		bare := measure{m.number, ""}
@@ -375,8 +476,8 @@ func (b builder) numbersInSource(step string) bool {
 			return false
 		}
 	}
-	for _, said := range timeInWords.FindAllString(step, -1) {
-		if !strings.Contains(b.source, strings.Trim(said, " .,;:)")) {
+	for _, said := range b.times.in(step, inSteps) {
+		if !slices.Contains(b.told, said) && !(said.part && slices.Contains(b.told, wordTime{minutes: said.minutes})) {
 			return false
 		}
 	}

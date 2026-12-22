@@ -28,7 +28,7 @@
     {{if eq .Saved "language"}}{{template "setting-saved"}}{{end}}
     <form method="post" action="/settings#language" autocomplete="off" data-choice>
       <fieldset class="field"><legend class="sr-only">{{t "language_label"}}</legend>
-        <p class="hint">{{t "language_text"}}</p>
+        <p class="hint">{{.LanguageText}}</p>
         <div class="pills">{{range .Languages}}
           <label class="pill"><input class="sr-only" type="radio" name="language" value="{{.Value}}"{{if .On}} checked{{end}}><span lang="{{.Value}}">{{.Text}}</span></label>{{end}}
         </div>

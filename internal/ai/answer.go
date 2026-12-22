@@ -1,6 +1,12 @@
 // Package ai asks an AI model to find the recipe in a text or a video.
 package ai
 
+import (
+	"slices"
+
+	"github.com/TZdybel/dogear/internal/lang"
+)
+
 // Answer is what the AI says about a post, a page or a pasted text. It is
 // not trusted: package draft checks every value.
 type Answer struct {
@@ -78,6 +84,9 @@ var Units = []string{
 // Missing are the codes for what a source may not tell.
 var Missing = []string{"ingredients", "amounts", "steps", "temperature", "time"}
 
-// Categories are the category codes of package store, except for lunch: drafts
-// are in Polish, which has one word for lunch and dinner.
-var Categories = []string{"breakfast", "dinner", "soup", "salad", "snack", "dessert", "baking", "drinks"}
+// Categories are the category codes the AI may use for recipes in a language:
+// those of package store, without lunch if the language has no word for it.
+func Categories(words *lang.Pack) []string {
+	all := []string{"breakfast", "lunch", "dinner", "soup", "salad", "snack", "dessert", "baking", "drinks"}
+	return slices.DeleteFunc(all, func(code string) bool { return code == "lunch" && !words.Lunch })
+}

@@ -26,6 +26,21 @@ each_words = "each"
 # The joiners also part the two foods of "1 cup walnuts or raisins".
 staple_words = "water, salt, pepper"
 staple_joiners = "and, or"
+# Times without a digit in the steps of a recipe, in minutes. A star stands for
+# any ending. If only the video tells one, the step is marked to be checked.
+time_words = "half an hour=30, half hour=30, an hour=60, one hour=60, two hours=120, an hour and a half=90, one and a half hours=90, quarter hour=15, quarter of an hour=15, three quarters of an hour=45, three-quarters of an hour=45, a minute=1, one minute=1, two minutes=2, three minutes=3, five minutes=5, ten minutes=10"
+# How a step can write "°F" and "°C" in words.
+fahrenheit_words = "degrees Fahrenheit, degrees F, degree F, -degree F, deg. F, deg F, Fahrenheit"
+celsius_words = "degrees Celsius, degrees C, degree C, -degree C, deg. C, deg C, Celsius"
+# Words between two temperatures with one sign: "350 to 375°F".
+temperature_range_words = "to, and, or"
+# Words between the same temperature in °C and °F: "180°C or 350°F".
+or_words = "or"
+# Common words that tell whether the steps of a recipe are in this language.
+# Leave out words that other languages have as well, such as "in" and "over".
+common_words = "the, and, until, with, into, from, to, then, your, you, it, about, or, if, each, all, them, this, that, by, but, not, when, while, just, let, add, stir, heat, bake, boil, simmer, cook, cool, fry, whisk, pour, cut, slice, chop, drain, sprinkle, season, spread, cover, remove, place, put, turn, set, serve, medium, large, small, high, low, bowl, skillet, side, sides, minutes, flour, sugar, milk, eggs, garlic, onion, dough, combine, preheat, toss, press, chill, melted, beat, hours, smooth, golden, mixture, crumbs, rub, roll, soak, blend, spoon, every, uncovered, evenly, covered, overnight, crust, chicken, pepper, cheese, baking, fold, squeeze, grate, freeze, thaw, thick, soft, crisp, brown"
+# Whether the AI may put a recipe into the category lunch.
+lunch = true
 
 # Units, by the codes that recipes are stored with. A unit has a form for each
 # plural category of the language (CLDR), or only "other" if it never changes.

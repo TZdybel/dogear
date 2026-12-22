@@ -257,7 +257,9 @@ setting_saved = "Saved"
 # The name of this language, in this language.
 language_name = "English"
 language_label = "Language"
-language_text = "For everyone at home. Saved recipes keep their language. New drafts are in Polish for now, whatever you choose here."
+language_text = "For everyone at home. New recipes are in this language too, whatever the language of the post. Saved recipes keep theirs."
+# The same for a language that has no folder in internal/lang.
+language_text_interface = "For everyone at home. Dogear can't write recipes in this language yet, so new ones are in English. Saved recipes keep theirs."
 shopping_button_label = "“Add to shopping list” on recipe pages"
 ha_title = "Send it to Home Assistant"
 ha_entity_label = "To-do list or script"

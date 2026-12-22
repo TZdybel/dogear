@@ -15,6 +15,13 @@ amount_goes_on_words = "kaj"
 each_words = "ciu"
 staple_words = "akva, salo"
 staple_joiners = "kaj"
+time_words = "hop horo=30, minuto*=1"
+fahrenheit_words = "gradoj F"
+celsius_words = "gradoj C"
+temperature_range_words = "zis"
+or_words = "au"
+common_words = "la, kaj, da, en, zum, miksu, baku, aldonu"
+lunch = true
 
 [unit.g]
 other = "gro"

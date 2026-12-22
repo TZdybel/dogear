@@ -1,0 +1,12 @@
+# Steps of recipes that are in this language, and others that aren't: yes or no | text
+# Texts of less than 120 characters can't be judged and pass.
+yes | Mix.
+yes | Bake the cake for half an hour.
+yes | Cebulę pokrój w kostkę i zeszklij na maśle. Dodaj mąkę, wlej bulion i gotuj przez kwadrans, aż sos zgęstnieje. Dopraw solą i pieprzem.
+yes | Do miski wsyp mąkę, dodaj cukier i proszek do pieczenia. Do tego wlej mleko i olej, wymieszaj to do uzyskania gładkiej masy. Piecz 30 minut do suchego patyczka.
+yes | Kurczaka natrzyj przyprawami i smaż na patelni po 6 minut z każdej strony. Dorzuć czosnek, wlej śmietankę, dodaj parmezan. Gotuj na małym ogniu. Podawaj z makaronem.
+no | Chop the onion and soften it in butter. Add the flour, pour in the stock and cook for fifteen minutes until the sauce thickens. Season to taste.
+no | Picar la cebolla y sofreír en mantequilla. Añadir la harina y el caldo, y dejar la cocción quince minutos hasta que la salsa espese. Salpimentar.
+no | Die Zwiebel würfeln und in Butter andünsten. Das Mehl zugeben, die Brühe angießen und fünfzehn Minuten köcheln lassen, bis die Soße dick wird. Würzen.
+no | Snijd de ui fijn en fruit hem in de boter. Voeg de bloem toe, schenk de bouillon erbij en laat het een kwartier koken tot de saus dik is. Breng op smaak met zout of peper.
+no | Cibuli nakrájejte nadrobno a zpěňte na másle. Přidejte mouku, zalijte vývarem a vařte patnáct minut, dokud omáčka nezhoustne. Dochuťte solí a pepřem.

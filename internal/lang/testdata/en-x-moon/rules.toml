@@ -1,0 +1,11 @@
+# The parts of the AI's instructions, as in the folders of real languages.
+language = "Moonish"
+cookbook = "Moonish cookbook"
+wording = '''everything but original is in natural Moonish: "farun", never "flour".'''
+name = '''the basic form: "farun".'''
+name_after_amount = '''the same Moonish name after an amount: "faruno".'''
+remark = '''"mola".'''
+remark_of_another = '''"farun kaj mola butro" says nothing about the farun.'''
+where = '''"bakado da kuko". Never only "bakado".'''
+steps = ""
+video = '''for "flour" they are "farun" and "faruno".'''

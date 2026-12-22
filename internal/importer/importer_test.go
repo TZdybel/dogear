@@ -3,6 +3,7 @@ package importer
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -52,6 +53,9 @@ type world struct {
 
 	forms    [][]ai.FormQuestion // one list per request
 	formsErr error
+
+	language string // of the installation
+	path     string // of the database
 }
 
 func (w *world) Get(_ context.Context, link string, _ int64) (*fetch.File, error) {
@@ -155,18 +159,19 @@ func (w *world) Extract(_ context.Context, s ai.Source) (*ai.Answer, ai.Usage, e
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "dogear.db"))
+	path := filepath.Join(t.TempDir(), "dogear.db")
+	st, err := store.Open(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	w := &world{t: t, st: st, now: time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC), pages: map[string]string{}, film: film, dir: filepath.Join(t.TempDir(), "videos")}
+	w := &world{t: t, st: st, now: time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC), pages: map[string]string{}, film: film, language: "pl", path: path, dir: filepath.Join(t.TempDir(), "videos")}
 	if w.videos, err = video.Open(w.dir); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = w.videos.Close() })
 	w.w = New(Worker{
-		Store: st, Web: w, Social: w, AI: w, Pictures: pictures{}, Videos: w.videos, Words: lang.Get("pl"), Logger: slog.New(slog.NewTextHandler(&w.log, nil)),
+		Store: st, Web: w, Social: w, AI: w, Pictures: pictures{}, Videos: w.videos, Language: func() *lang.Pack { return lang.Get(w.language) }, Logger: slog.New(slog.NewTextHandler(&w.log, nil)),
 		Now:   func() time.Time { return w.now },
 		Sleep: func(_ context.Context, d time.Duration) bool { w.slept = append(w.slept, d); return true },
 	})
@@ -180,6 +185,19 @@ func (w *world) add(n store.NewImport) int64 {
 		w.t.Fatal(err)
 	}
 	return id
+}
+
+// exec changes the database behind the store's back.
+func (w *world) exec(query string, args ...any) {
+	w.t.Helper()
+	db, err := sql.Open("sqlite", w.path)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.ExecContext(context.Background(), query, args...); err != nil {
+		w.t.Fatal(err)
+	}
 }
 
 // step does one import and returns how it stands then.
@@ -883,6 +901,195 @@ func TestRestartWhileWatching(t *testing.T) {
 	w.want(w.step(id), store.Ready, "")
 	if w.downloads != 1 || w.reads != 1 || len(w.sources) != 3 || w.left() != 0 {
 		t.Errorf("%d downloads, %d reads, %d requests, %d left", w.downloads, w.reads, len(w.sources), w.left())
+	}
+}
+
+// inEnglish is gaps for an installation in English.
+func inEnglish() (post *Post, text, video *ai.Answer) {
+	post, text, video = gaps()
+	for _, a := range []*ai.Answer{text, video} {
+		a.Title = "Pancakes"
+		egg, flour := &a.Sections[0].Ingredients[0], &a.Sections[0].Ingredients[1]
+		egg.Name, egg.NameAfterAmount, flour.Name, flour.NameAfterAmount = "egg", "eggs", "flour", "flour"
+		a.Steps = []ai.Step{{Text: "Whisk the eggs and flour, and let the batter rest. Fry the pancakes in a skillet for 2 minutes per side, until golden. Serve them warm.", Source: ai.FromText}}
+	}
+	return post, text, video
+}
+
+// lines are the ingredients of a draft as people see them.
+func (w *world) lines(i *store.Import) string {
+	w.t.Helper()
+	if i.Draft == nil || len(i.Draft.Recipe.Sections) != 1 {
+		w.t.Fatalf("draft %+v", i.Draft)
+	}
+	var out []string
+	for _, ing := range i.Draft.Recipe.Sections[0].Ingredients {
+		out = append(out, strings.ReplaceAll(w.w.Lines[i.Draft.Recipe.Language].String(ing.Parts), "\u00a0", " "))
+	}
+	return strings.Join(out, ", ")
+}
+
+// asked checks in which languages the AI was asked to write, one letter pair
+// for each request.
+func (w *world) asked(want string) {
+	w.t.Helper()
+	var got []string
+	for _, s := range w.sources {
+		got = append(got, s.Language.Code)
+	}
+	if strings.Join(got, " ") != want {
+		w.t.Errorf("the AI was asked in %v, want %s", got, want)
+	}
+}
+
+// TestLanguage: an import has one language from its text to its video, also if
+// the setting changes in between.
+func TestLanguage(t *testing.T) {
+	const english, polish = "2 eggs, 200 g flour", "2 jajka, 200 g mąki"
+	t.Run("English", func(t *testing.T) {
+		w := newWorld(t)
+		w.language = "en"
+		post, text, video := inEnglish()
+		w.post, w.answers = post, []any{text, video}
+		i := w.step(w.add(tiktok))
+		w.want(i, store.Ready, "")
+		w.asked("en en")
+		if i.Draft.Recipe.Language != "en" || w.lines(i) != english || w.sources[1].Known[0].Line != "2 eggs" {
+			t.Errorf("%s, %+v", w.lines(i), i.Draft.Recipe)
+		}
+		// Pasted text and an uploaded video.
+		_, text, video = inEnglish()
+		w.answers = []any{text}
+		i = w.step(w.add(store.NewImport{Text: recipeText}))
+		w.want(i, store.Ready, "")
+		name, err := w.videos.Save(strings.NewReader(film))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.answers = []any{video}
+		up := w.step(w.add(store.NewImport{Video: name}))
+		w.want(up, store.Ready, "")
+		if i.Draft.Recipe.Language != "en" || up.Draft.Recipe.Language != "en" {
+			t.Errorf("text in %s, video in %s", i.Draft.Recipe.Language, up.Draft.Recipe.Language)
+		}
+	})
+	t.Run("changed while the text is read", func(t *testing.T) {
+		w := newWorld(t)
+		post, text, video := gaps()
+		w.post, w.answers = post, []any{text, video}
+		w.onAI = func() { w.language = "en" }
+		id := w.add(tiktok)
+		i := w.step(id)
+		w.want(i, store.Ready, "")
+		w.asked("pl pl")
+		if i.Draft.Recipe.Language != "pl" || w.lines(i) != polish {
+			t.Errorf("%s: %s", i.Draft.Recipe.Language, w.lines(i))
+		}
+		// Import again starts from the beginning, in the new language.
+		if err := w.st.StartImport(context.Background(), id, w.now); err != nil {
+			t.Fatal(err)
+		}
+		_, text, video = inEnglish()
+		w.answers = []any{text, video}
+		i = w.step(id)
+		w.want(i, store.Ready, "")
+		w.asked("pl pl en en")
+		if i.Draft.Recipe.Language != "en" || w.lines(i) != english {
+			t.Errorf("%s: %s", i.Draft.Recipe.Language, w.lines(i))
+		}
+	})
+	t.Run("changed before the video, with a restart", func(t *testing.T) {
+		w := newWorld(t)
+		post, text, video := gaps()
+		w.post, w.answers = post, []any{text, context.Canceled}
+		ctx, stop := context.WithCancel(context.Background())
+		w.onAI = func() {
+			if len(w.sources) == 2 {
+				stop()
+			}
+		}
+		id := w.add(tiktok)
+		w.w.Run(ctx) // returns because ctx ends
+		w.language = "en"
+		w.onAI, w.answers = nil, []any{video}
+		w.w = New(*w.w) // as after a restart
+		i := w.step(id)
+		w.want(i, store.Ready, "")
+		w.asked("pl pl pl")
+		if i.Draft.Recipe.Language != "pl" || w.lines(i) != polish || w.sources[2].Known[0].Line != "2 jajka" {
+			t.Errorf("%s: %s", i.Draft.Recipe.Language, w.lines(i))
+		}
+	})
+	t.Run("changed while the import waits for the AI", func(t *testing.T) {
+		w := newWorld(t)
+		w.answers = []any{ai.LimitError{Until: w.now.Add(time.Hour)}}
+		id := w.add(store.NewImport{Text: recipeText})
+		w.want(w.step(id), store.Queued, AILimit)
+		// Nothing was read yet, so nothing can be mixed.
+		w.language, w.now = "en", w.now.Add(2*time.Hour)
+		_, text, _ := inEnglish()
+		w.answers = []any{text}
+		i := w.step(id)
+		w.want(i, store.Ready, "")
+		w.asked("pl en")
+		if i.Draft.Recipe.Language != "en" {
+			t.Errorf("%+v", i.Draft.Recipe)
+		}
+	})
+	t.Run("video without any text", func(t *testing.T) {
+		w := newWorld(t)
+		w.post, w.videoErr = &Post{Title: "Clip"}, &Problem{Reason: Gone, Err: errors.New("x")}
+		id := w.add(tiktok)
+		w.want(w.step(id), store.Failed, Gone)
+		w.asked("")
+		_, _, video := inEnglish()
+		w.language, w.videoErr, w.answers = "en", nil, []any{video}
+		if err := w.st.StartVideo(context.Background(), id, w.now); err != nil {
+			t.Fatal(err)
+		}
+		i := w.step(id)
+		w.want(i, store.Ready, "")
+		w.asked("en")
+		if i.Draft.Recipe.Language != "en" {
+			t.Errorf("%+v", i.Draft.Recipe)
+		}
+	})
+	t.Run("answer in the wrong language", func(t *testing.T) {
+		w := newWorld(t)
+		w.language = "en"
+		_, text, _ := inEnglish()
+		wrong := good()
+		wrong.Steps = []ai.Step{{Text: strings.Repeat("Smaż naleśniki na złoty kolor z obu stron. ", 4), Source: ai.FromText}}
+		w.answers = []any{wrong, text}
+		i := w.step(w.add(store.NewImport{Text: recipeText}))
+		w.want(i, store.Ready, "")
+		if i.Draft.Recipe.Title != "Pancakes" {
+			t.Errorf("%+v", i.Draft.Recipe)
+		}
+		w.answers = []any{wrong, wrong}
+		w.want(w.step(w.add(store.NewImport{Text: recipeText})), store.Failed, AIUnusable)
+	})
+}
+
+// TestDraftOfEarlierVersion: a draft that version 1.3.0 left waiting for its
+// video is finished in Polish, although the interface is English by now.
+func TestDraftOfEarlierVersion(t *testing.T) {
+	w := newWorld(t)
+	w.language = "en"
+	id := w.add(store.NewImport{SourceURL: "https://www.tiktok.com/@a/video/1", PageURL: "https://www.tiktok.com/@a/video/1"})
+	// As 1.3.0 wrote it.
+	const stored = `{"recipe":{"title":"Naleśniki","language":"pl","categories":["breakfast"],"sections":[{"ingredients":[{"id":1,"amount":2,"name":"jajko","name_after_amount":"jajka","original":"2 jajka","source":"stated"},{"id":2,"amount":100,"unit":"g","name":"mąka","name_after_amount":"mąki","original":"mąka","source":"guessed"}]}],"steps":[{"id":3,"text":"Smaż 2 minuty."}]},"missing":["amounts"],"where":{"amounts":["mąka"]}}`
+	w.exec("UPDATE imports SET status = 'needs_video', stage = 'watch', source_text = 'Naleśniki. 2 jajka, mąka. Smaż 2 minuty.', draft = ? WHERE id = ?", stored, id)
+	if err := w.st.StartVideo(context.Background(), id, w.now); err != nil {
+		t.Fatal(err)
+	}
+	_, _, video := gaps()
+	w.answers = []any{video}
+	i := w.step(id)
+	w.want(i, store.Ready, "")
+	w.asked("pl")
+	if i.Draft.Recipe.Language != "pl" || w.lines(i) != "2 jajka, 200 g mąki" || i.Draft.Recipe.Sections[0].Ingredients[1].Source != store.FromVideo {
+		t.Errorf("%s, %+v", w.lines(i), i.Draft.Recipe)
 	}
 }
 

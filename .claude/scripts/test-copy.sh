@@ -3,6 +3,7 @@
 #   test-copy.sh start [--no-ai]   build the working tree and start with empty data
 #   test-copy.sh stop              remove the container and its data
 # GEMINI_MODEL=<name> tries another model. PORT=<port> changes 8080.
+# DOGEAR_LANGUAGE=en starts in English instead of Polish.
 # Imports need a line GEMINI_API_KEY=<key> in .env. Works on macOS only.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -32,7 +33,7 @@ start)
   # The key goes through the environment, so that it is in no command line.
   DOGEAR_GEMINI_API_KEY="$key" docker run -d --name "$name" -p "$port:8443" -v "$name:/data" \
     -e DOGEAR_GEMINI_API_KEY -e DOGEAR_GEMINI_MODEL="${GEMINI_MODEL:-}" \
-    -e DOGEAR_DOMAIN="$ip" -e DOGEAR_TLS=false -e DOGEAR_LANGUAGE=pl \
+    -e DOGEAR_DOMAIN="$ip" -e DOGEAR_TLS=false -e DOGEAR_LANGUAGE="${DOGEAR_LANGUAGE:-pl}" \
     -e TZ="$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')" dogear:test >/dev/null
   url="http://$ip:$port"
   if ! curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null "$url/" 2>/dev/null; then
@@ -43,5 +44,5 @@ start)
   echo "$url"
   ;;
 stop) stop ;;
-*) sed -n '2,6s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

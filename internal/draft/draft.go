@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
@@ -18,9 +19,6 @@ import (
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/textfold"
 )
-
-// Language of every draft, whatever the interface language.
-const Language = "pl"
 
 // Limits for an answer that went wrong. No real recipe comes near them.
 const (
@@ -32,7 +30,7 @@ const (
 
 // Build makes a draft from what the AI read in a text. source is that text.
 // ok is false if the AI found no recipe in it, or only its name. words are
-// those of Language.
+// those of the language that the AI was asked to write in.
 func Build(a *ai.Answer, source string, words *lang.Pack) (d *store.Draft, ok bool) {
 	b := newBuilder(source, words)
 	d = &store.Draft{Recipe: b.basics(a)}
@@ -45,7 +43,7 @@ func Build(a *ai.Answer, source string, words *lang.Pack) (d *store.Draft, ok bo
 // basics is everything of an answer but the ingredients and steps.
 // Servings and times can't be marked as guessed, so they must be in the text.
 func (b builder) basics(a *ai.Answer) store.Recipe {
-	r := store.Recipe{Title: line(a.Title, 200), Language: Language, Calories: line(a.AuthorCalories, 200), Servings: whole(a.Servings, 99)}
+	r := store.Recipe{Title: line(a.Title, 200), Language: b.words.Code, Calories: line(a.AuthorCalories, 200), Servings: whole(a.Servings, 99)}
 	if n := r.Servings; n != nil && !b.names(*n) {
 		r.Servings = nil
 	}
@@ -83,11 +81,18 @@ type builder struct {
 	source  string // in readable form
 	words   *lang.Pack
 	lines   *ingredient.Language // of words
-	watched bool                 // the AI saw the video
+	heat    thermometer
+	times   timeWords  // of words, for steps
+	told    []wordTime // times that the source has in words
+	watched bool       // the AI saw the video
 }
 
 func newBuilder(source string, words *lang.Pack) builder {
-	return builder{source: readable(source), words: words, lines: ingredient.New(words, nutrition.TypedCup)}
+	source = readable(source)
+	return builder{
+		source: source, words: words, lines: ingredient.New(words, nutrition.TypedCup),
+		heat: newThermometer(words), times: newTimeWords(words), told: toldInWords(source, words),
+	}
 }
 
 // item is an ingredient on its way into a draft.
@@ -136,7 +141,7 @@ func (b builder) steps(a *ai.Answer) []store.Step {
 	var out []store.Step
 	stated := false
 	for _, st := range a.Steps[:min(len(a.Steps), maxSteps)] {
-		text := celsius(block(st.Text, 3000))
+		text := b.heat.celsius(block(st.Text, 3000))
 		if text == "" {
 			continue
 		}
@@ -212,21 +217,14 @@ func Useful(d *store.Draft) bool {
 	return d != nil && (len(d.Recipe.Sections) > 0 || len(d.Recipe.Steps) > 0)
 }
 
-// Polish reports whether the steps are in Polish. The AI sometimes forgets to
-// translate them. Short texts can't be judged and pass.
-func Polish(d *store.Draft) bool {
-	all, own := 0, 0
+// Written reports whether the steps are in the language of words. The AI
+// sometimes forgets to translate them. Short texts can't be judged and pass.
+func Written(d *store.Draft, words *lang.Pack) bool {
+	var steps []string
 	for _, st := range d.Recipe.Steps {
-		for _, r := range strings.ToLower(st.Text) {
-			all++
-			// Not "ó", which other languages have too.
-			if strings.ContainsRune("ąćęłńśźż", r) {
-				own++
-			}
-		}
+		steps = append(steps, st.Text)
 	}
-	// In Polish, about six of a hundred characters are such letters.
-	return all < 120 || own*100 >= all
+	return words.Written(steps...)
 }
 
 // ingredient checks and converts one ingredient. ok is false if it has no
@@ -239,11 +237,15 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 	}
 	// "5 plasterków" + "plasterków sera": the unit is already there.
 	if first, rest, more := strings.Cut(p.NameAfterAmount, " "); more && raw.Unit != ai.Piece && unitOf(strings.ToLower(first)) == raw.Unit {
+		// "cloves of garlic"
+		if of, name, more := strings.Cut(rest, " "); more && slices.Contains(words.OfWords, strings.ToLower(of)) {
+			rest = name
+		}
 		p.NameAfterAmount = rest
 	}
-	// Both are forms of one Polish word. If they don't even begin alike, the
-	// second was left in the source's language.
-	if p.Name != "" && !related(p.Name, p.NameAfterAmount) {
+	// Both are forms of one word. If they don't even begin alike, the second
+	// was left in the source's language.
+	if p.Name != "" && !b.related(p.Name, p.NameAfterAmount) {
 		p.NameAfterAmount = ""
 	}
 	if p.Name == "" && p.NameAfterAmount == "" {
@@ -274,7 +276,7 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 	if unit == ingredient.ToTaste || unit == ingredient.Some {
 		// No number, so nothing to check and nothing guessed.
 		p.Amount, p.AmountMax, p.Unit = nil, nil, unit
-		if p.Remark == "do smaku" {
+		if p.Remark == words.ToTaste {
 			p.Remark = "" // "sól do smaku" says it already
 		}
 		if unit == ingredient.ToTaste && p.Name != "" {
@@ -292,6 +294,10 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 	if p.Amount == nil && raw.AmountSource == ai.FromText && !metric(unit) && unitIn(readable(p.Original)) == unit {
 		one := 1.0 // "a pinch of salt"
 		p.Amount = &one
+	}
+	halves := b.sticks(p, unit, quote, raw.AmountSource)
+	if p.Amount == nil && halves != nil {
+		p.Amount, unit = halves.Amount, halves.Unit // "a stick of butter"
 	}
 	if p.Amount == nil {
 		if p.Name != "" {
@@ -318,7 +324,17 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 		}
 		return unit, store.Guessed
 	}
-	unit, out.Source = proven(p, unit)
+	if halves == nil || ingredient.Measured(unit) {
+		unit, out.Source = proven(p, unit)
+	}
+	if halves != nil {
+		if out.Source == store.Guessed || halves.misread {
+			p.Amount, p.AmountMax, unit, out.Source = halves.Amount, halves.AmountMax, halves.Unit, halves.source
+		}
+		p.Remark = ingredient.JoinRemark(slices.DeleteFunc(b.lines.Remark(p.Remark), func(part ingredient.RemarkPart) bool {
+			return onlySticks.MatchString(inDigits(readable(part.Text)))
+		}))
+	}
 	if out.Source == store.Guessed && unit == ai.CupUS {
 		unit = "cup_250" // a guess needs no American measure
 	}
@@ -381,12 +397,11 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 	return out, true
 }
 
-// related reports whether two words or phrases share the beginning of a
-// word. Polish changes the endings, and sometimes all but two letters.
-func related(a, b string) bool {
-	for _, x := range strings.Fields(textfold.Fold(a)) {
-		for _, y := range strings.Fields(textfold.Fold(b)) {
-			if len(x) > 1 && len(y) > 1 && x[:2] == y[:2] {
+// related reports whether two names share a word, in any of its forms.
+func (b builder) related(one, other string) bool {
+	for _, x := range strings.Fields(textfold.Fold(one)) {
+		for _, y := range strings.Fields(textfold.Fold(other)) {
+			if utf8.RuneCountInString(x) > 1 && b.words.SameWord(x, y) {
 				return true
 			}
 		}

@@ -50,7 +50,7 @@ func TestChangeLanguage(t *testing.T) {
 	h := newTestServerWith(t, st)
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Soup"}})
 	wantText(t, body(t, h, "/settings", nil), `<html lang="en"`, `value="en" checked><span lang="en">English</span>`, `value="pl"><span lang="pl">Polski</span>`,
-		"For everyone at home. Saved recipes keep their language. New drafts are in Polish for now")
+		"For everyone at home. New recipes are in this language too")
 
 	change(t, h, url.Values{"language": {"pl"}}, "language")
 	wantText(t, body(t, h, "/settings?saved=language", nil), `<html lang="pl"`, `value="pl" checked>`, `value="en"><span lang="en">English</span>`, "Zapisano")
@@ -436,7 +436,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = films.Close() }()
-	worker := importer.New(importer.Worker{Store: st, AI: gemini, Videos: films, Words: lang.Get("pl"), Logger: slog.New(slog.DiscardHandler)})
+	worker := importer.New(importer.Worker{Store: st, AI: gemini, Videos: films, Language: func() *lang.Pack { return lang.Of(set.Current().Language) }, Logger: slog.New(slog.DiscardHandler)})
 	h := newTestServerOptions(t, st, func(o *Options) { o.Settings, o.Wake = set, worker.Wake })
 	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
 
@@ -498,7 +498,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 				break
 			}
 		}
-		if i.Status != store.Ready || i.Draft == nil || i.Draft.Recipe.Language != "pl" {
+		if i.Status != store.Ready || i.Draft == nil || lang.Get(i.Draft.Recipe.Language) == nil {
 			t.Errorf("import %d is %s %q", id, i.Status, i.Reason)
 		}
 	}

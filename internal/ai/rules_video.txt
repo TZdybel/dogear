@@ -9,8 +9,7 @@ the video together. What follows changes the rules above.
   for obvious parts of the dish such as the bun of a burger. A video without speech often names them in captions.
 - original: for something that is only in the video, what was said or the caption, or a short description of what is
   seen.
-- name and name_after_amount stay Polish, also for what is said in another language: for "a clove of garlic" they are
-  "czosnek" and "czosnku". Give name_after_amount for every ingredient with an amount.
+- name and name_after_amount stay {{.Language}}, also for what is said in another language: {{.Video}} Give name_after_amount for every ingredient with an amount.
 - amount_source: "stated_text" only if the amount is written in the source. "stated_video" if it is said aloud or
   shown as text in the video, and you can quote it. "guessed" if you estimated it, also if you estimated it from what
   you see. Never call an estimate stated. Music, or a voice that does not name an amount, proves nothing.

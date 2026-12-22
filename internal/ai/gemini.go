@@ -14,10 +14,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"text/template"
 	"time"
 	_ "time/tzdata" // the daily limit resets at midnight in California
 
 	"google.golang.org/genai"
+
+	"github.com/TZdybel/dogear/internal/lang"
 )
 
 // DefaultModel met the quality targets in tests with real posts. Run them
@@ -47,10 +50,11 @@ func (e LimitError) Error() string { return "limit of AI requests reached" }
 
 // Source is the text to find a recipe in.
 type Source struct {
-	Kind  string // "post", "page" or "text"
-	Title string
-	Text  string
-	Extra string // the same recipe in another form
+	Language *lang.Pack // of the recipe to write, whatever that of the text is
+	Kind     string     // "post", "page" or "text"
+	Title    string
+	Text     string
+	Extra    string // the same recipe in another form
 	// Known are the ingredients that were already read from Text, for Watch.
 	Known []Known
 }
@@ -88,10 +92,32 @@ const (
 )
 
 //go:embed rules.txt
-var rules string
+var textRules string
 
 //go:embed rules_video.txt
 var videoRules string
+
+var (
+	textTemplate  = template.Must(template.New("rules.txt").Parse(textRules))
+	videoTemplate = template.Must(template.New("rules_video.txt").Parse(videoRules))
+)
+
+// Instructions tells the AI how to write a recipe in a language, after reading
+// a text or also after watching a video. The folder of the language fills the
+// places of the general rules. Nothing from a source ever gets in here.
+func Instructions(words *lang.Pack, watched bool) string {
+	var b strings.Builder
+	parts := []*template.Template{textTemplate}
+	if watched {
+		parts = append(parts, videoTemplate)
+	}
+	for _, part := range parts {
+		if err := part.Execute(&b, words.Rules); err != nil {
+			panic(err) // a place without a piece; the tests fill all of them
+		}
+	}
+	return b.String()
+}
 
 // Gemini asks a model of Google.
 type Gemini struct {
@@ -125,7 +151,7 @@ func NewGemini(ctx context.Context, key string, model func() string, baseURL str
 
 // Extract asks the AI for the recipe in a text.
 func (g *Gemini) Extract(ctx context.Context, s Source) (*Answer, Usage, error) {
-	return g.ask(ctx, genai.Text(prompt(s)), rules, schema(false), textTime)
+	return g.ask(ctx, genai.Text(prompt(s)), Instructions(s.Language, false), schema(s.Language, false), textTime)
 }
 
 // Watch asks for the recipe in a video and the text that belongs to it.
@@ -137,7 +163,7 @@ func (g *Gemini) Watch(ctx context.Context, s Source, v Video) (*Answer, Usage, 
 	}
 	s.Kind = "video"
 	parts := []*genai.Part{{FileData: &genai.FileData{FileURI: file.URI, MIMEType: file.MIMEType}}, {Text: prompt(s)}}
-	return g.ask(ctx, []*genai.Content{genai.NewContentFromParts(parts, genai.RoleUser)}, rules+videoRules, schema(true), videoTime)
+	return g.ask(ctx, []*genai.Content{genai.NewContentFromParts(parts, genai.RoleUser)}, Instructions(s.Language, true), schema(s.Language, true), videoTime)
 }
 
 // copyOf returns Google's copy of a video. It is sent only if it is not there
@@ -380,7 +406,7 @@ func nextReset(now time.Time) time.Time {
 }
 
 // schema is the format of an Answer, after reading or after watching.
-func schema(watched bool) map[string]any {
+func schema(words *lang.Pack, watched bool) map[string]any {
 	type m = map[string]any
 	object := func(fields m, order ...string) m {
 		return m{"type": "object", "properties": fields, "required": order, "propertyOrdering": order}
@@ -405,7 +431,7 @@ func schema(watched bool) map[string]any {
 	return object(m{
 		"has_recipe": m{"type": "boolean"}, "no_recipe_reason": maybe, "title": text,
 		"servings": whole, "prep_minutes": whole, "cook_minutes": whole, "author_calories": maybe,
-		"categories": list(m{"type": "string", "enum": Categories}),
+		"categories": list(m{"type": "string", "enum": Categories(words)}),
 		"sections": list(object(m{
 			"name":        maybe,
 			"ingredients": list(object(fields, order...)),

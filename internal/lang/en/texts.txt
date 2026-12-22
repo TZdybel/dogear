@@ -1,0 +1,34 @@
+# Steps of recipes that are in this language, and others that aren't: yes or no | text
+# Texts of less than 120 characters can't be judged and pass.
+yes | Mix.
+yes | Bake.
+yes | Wymieszaj mąkę z cukrem.
+yes | Chop the onion and soften it in butter. Add the flour, pour in the stock and cook for fifteen minutes until the sauce thickens. Season to taste.
+yes | Preheat oven to 175°C. Whisk flour, baking powder and salt in a bowl. Add milk and eggs; whisk until smooth. Fry pancakes 2 minutes per side. Serve warm.
+yes | Combine flour, sugar, cocoa powder, baking soda, salt. Add eggs, oil, buttermilk, vanilla. Pour into greased pan. Bake 30 minutes at 175°C. Cool completely.
+yes | Boil pasta 9 minutes. Reserve 100 ml pasta water. Drain. Brown sausage, add garlic, tomatoes, cream. Simmer 5 minutes. Toss with pasta, Parmesan, basil.
+yes | Marinate chicken thighs in soy sauce, ginger, garlic, honey 30 minutes. Air fry at 200°C 18 minutes, turning halfway. Rest 5 minutes. Slice, serve over rice.
+yes | Cook the spaghetti al dente. Fry the pancetta and guanciale until crisp. Mix pecorino, parmigiano and egg yolks. Toss everything off the heat with pasta water.
+yes | Roll the pierogi dough thin and cut out circles. Fill each with twarog and potato, fold, and pinch the edges. Boil until they float, then fry in butter with onions.
+yes | Place all ingredients in the slow cooker. Cover; cook on low 8 hours or on high 4 hours. Shred meat. Return to sauce. Serve on toasted buns.
+yes | Microwave butter 30 seconds. Mix graham crumbs, melted butter. Press crust. Beat cream cheese, vanilla, condensed milk. Chill 4 hours. Slice.
+yes | Rub brisket: kosher salt, black pepper, paprika, garlic powder. Smoke 12 hours at 110°C. Wrap in butcher paper at 74°C. Finish at 95°C. Rest 1 hour.
+yes | Salmon: 200°C, 12 minutes. Glaze with soy, honey, sriracha, lime. Serve in rice bowls: avocado, cucumber, edamame, nori, sesame seeds, spicy mayo.
+no | Cebulę pokrój w kostkę i zeszklij na maśle. Dodaj mąkę, wlej bulion i gotuj przez kwadrans, aż sos zgęstnieje. Dopraw solą i pieprzem.
+no | Do miski wsyp mąkę, dodaj cukier i proszek do pieczenia. Do tego wlej mleko i olej, wymieszaj to do uzyskania gładkiej masy. Piecz 30 minut do suchego patyczka.
+no | Die Zwiebel würfeln und in Butter andünsten. Das Mehl zugeben, die Brühe angießen und fünfzehn Minuten köcheln lassen, bis die Soße dick wird. Würzen.
+no | Picar la cebolla y sofreír en mantequilla. Añadir la harina y el caldo, y dejar la cocción quince minutos hasta que la salsa espese. Salpimentar.
+no | Snijd de ui fijn en fruit hem in de boter. Voeg de bloem toe, schenk de bouillon erbij en laat het een kwartier koken tot de saus dik is. Breng op smaak met zout of peper.
+no | Verwarm de oven voor op 180 graden. Meng de bloem met de suiker en het zout in een kom. Voeg het water toe en kneed tot een soepel deeg. Bak het brood in 40 minuten gaar.
+no | Émincer l'oignon et le faire revenir dans le beurre. Ajouter la farine, verser le bouillon et cuire quinze minutes, jusqu'à ce que la sauce épaississe. Saler et poivrer.
+no | Tritare la cipolla e farla appassire nel burro. Aggiungere la farina, versare il brodo e cuocere per quindici minuti, finché la salsa non si addensa. Salare e pepare.
+no | Hak løget fint og svits det i smør. Tilsæt melet, hæld bouillonen ved og lad saucen simre i femten minutter, til den bliver tyk. Smag til med salt og peber.
+no | Hacka löken och fräs den i smör. Tillsätt mjölet, häll i buljongen och låt såsen koka i femton minuter tills den tjocknar. Smaka av med salt och peppar.
+no | Pique a cebola e refogue na manteiga. Junte a farinha, despeje o caldo e cozinhe por quinze minutos, até o molho engrossar. Tempere com sal e pimenta a gosto.
+no | Cibuli nakrájejte nadrobno a zpěňte na másle. Přidejte mouku, zalijte vývarem a vařte patnáct minut, dokud omáčka nezhoustne. Dochuťte solí a pepřem.
+no | Pisk egg og sukker til eggedosis. Smelt smøret og ha det i melken. Bland mel, bakepulver og salt, og rør alt sammen. Stek vaflene i et varmt jern til de er gylne.
+no | Forvarm ovnen til 200 grader. Bland melet med salt og sukker for deigen. Ha i vann og olje, og la den heve i 45 minutter til dobbel størrelse. Stek brødet i 30 minutter.
+no | Smält smöret och blanda det med mjölken. Vispa ägg och socker, och rör ner mjölet. Häll smeten i en form och grädda kakan i ugnen i 35 minuter. Låt den svalna helt.
+no | Den Backofen auf 180 Grad vorheizen. Butter und Zucker mit dem Mixer cremig rühren, die Eier einzeln zugeben. Mehl und Backpulver sieben. Den Teig 40 Minuten backen, warm servieren.
+no | Roer de boter en suiker tot een romig mengsel. Voeg de eieren toe en meng de bloem erdoor. Verdeel over een bakblik of vorm, bak 25 minuten en laat afkoelen. Serveer warm of koud.
+no | Kook de pasta. Fruit de knoflook in olie, voeg chicken tikka en crème fraîche toe, of kookroom. Top met cheddar en verse peper. Warm serveren, met een salade ernaast en brood.

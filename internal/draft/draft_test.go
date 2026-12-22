@@ -14,10 +14,11 @@ import (
 	"github.com/TZdybel/dogear/internal/store"
 )
 
-// TestCategoriesAgree: the AI knows all categories but lunch.
+// TestCategoriesAgree: the AI knows all categories, but lunch only for some
+// languages.
 func TestCategoriesAgree(t *testing.T) {
-	if want := slices.DeleteFunc(slices.Clone(store.Categories), func(c string) bool { return c == "lunch" }); !slices.Equal(ai.Categories, want) {
-		t.Errorf("the AI knows %v, the cookbook %v", ai.Categories, store.Categories)
+	if got := ai.Categories(lang.Get("en")); !slices.Equal(got, store.Categories) {
+		t.Errorf("the AI knows %v, the cookbook %v", got, store.Categories)
 	}
 }
 
@@ -314,26 +315,25 @@ func TestTimesAndServings(t *testing.T) {
 	}
 }
 
-func TestPolish(t *testing.T) {
-	for text, want := range map[string]bool{
-		"Mix.": true,
-		"Cebulę pokrój w kostkę i zeszklij na maśle. Dodaj mąkę, wlej bulion i gotuj przez kwadrans, aż sos zgęstnieje. Dopraw solą i pieprzem.":                 true,
-		"Chop the onion and soften it in butter. Add the flour, pour in the stock and cook for fifteen minutes until the sauce thickens. Season to taste.":       false,
-		"Picar la cebolla y sofreír en mantequilla. Añadir la harina y el caldo, y dejar la cocción quince minutos hasta que la salsa espese. Salpimentar.":      false,
-		"Die Zwiebel würfeln und in Butter andünsten. Das Mehl zugeben, die Brühe angießen und fünfzehn Minuten köcheln lassen, bis die Soße dick wird. Würzen.": false,
-	} {
-		if got := Polish(&store.Draft{Recipe: store.Recipe{Steps: []store.Step{{Text: text}}}}); got != want {
-			t.Errorf("%.30q: %v", text, got)
-		}
-	}
-}
-
 func TestCelsius(t *testing.T) {
+	b := newBuilder("", lang.Get("pl"))
 	for in, want := range map[string]string{
 		"Piecz w 350°F.": "Piecz w 175°C.", "w 350-375 °F": "w 175–190°C", "350°F (180°C)": "180°C", "180°C": "180°C", "do 165 F w środku": "do 74°C w środku", "400 stopni Fahrenheita": "205°C",
+		"od 350 do 375 stopni F": "od 175 do 190°C", "350 do 375°F": "175 do 190°C", "w 350 – 375°F": "w 175–190°C", "w 350-375°F": "w 175–190°C", "w 350°–375°F": "w 175–190°C", "między 350 a 375 st. F": "między 175 a 190°C",
+		// The same temperature twice: the author's °C stays.
+		"Piecz w 180°C (350°F) 20 minut.": "Piecz w 180°C 20 minut.", "w 350°F (180 °C)": "w 180 °C", "w 180°C/350°F.": "w 180°C.", "w 350F / 180C.": "w 180°C.", "w 180°C lub 350°F": "w 180°C", "w 350°F albo 180°C": "w 180°C",
+		"180 stopni C (350 stopni F)": "180 stopni C", "180–190°C (350–375°F)": "180–190°C", "350–375°F (180°C)": "180°C", "180°C (350°F, termoobieg)": "180°C (termoobieg)", "350°F (180°C termoobieg)": "180°C (termoobieg)",
+		// The same without the sign of the °C.
+		"w 180 lub 350°F": "w 180°C", "w 180 albo 350°F": "w 180°C", "w 180/350°F": "w 180°C", "w 180 (350°F) 20 minut": "w 180°C 20 minut", "w 180° (350°F).": "w 180°C.",
+		"w 350 stopniach Fahrenheita": "w 175°C", "w 350 stopniach F.": "w 175°C.", "w 350 ℉": "w 175°C", "w 180 stopniach Celsjusza (350°F)": "w 180 stopniach Celsjusza",
+		// Two temperatures.
+		"200 do 350°F": "93 do 175°C", "180 do 350°F": "82 do 175°C", "180–350 °F": "82–175°C", "z 250 do 500°F": "z 120 do 260°C", "między 225 a 450°F": "między 105 a 230°C", "200-400°F": "93–205°C",
+		"30 (350°F)": "30 (175°C)", "24/350°F": "24/175°C",
+		"Piecz w 180°C, potem w 450°F.": "Piecz w 180°C, potem w 230°C.", "w 200°C (350°F)": "w 200°C (175°C)", "w 350°F lub 220°C": "w 175°C lub 220°C", "180°C, 350°F": "180°C, 175°C",
+		"od 180°C do 350°F": "od 180°C do 175°C", "180C i 24 cm": "180C i 24 cm", "w 180 stopniach": "w 180 stopniach",
 		"12 Frytek": "12 Frytek", "300 g farszu": "300 g farszu",
 	} {
-		if got := celsius(in); got != want {
+		if got := b.heat.celsius(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}

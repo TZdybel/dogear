@@ -25,6 +25,22 @@ each_words = "-"
 # The joiners also part the two foods of "2 szklanki mąki i cukru".
 staple_words = "woda, wody, wodę, sól, soli, pieprz, pieprzu"
 staple_joiners = "i, oraz, lub, albo"
+# Times without a digit in the steps of a recipe, in minutes. A star stands for
+# any ending. If only the video tells one, the step is marked to be checked.
+time_words = "pół godziny=30, półtorej godziny=90, kwadrans*=15, godzinę=60, minutę=1"
+# How a step can write "°F" and "°C" in words.
+fahrenheit_words = "stopni Fahrenheita, stopni F, stopniach Fahrenheita, stopniach F, st. Fahrenheita, st. F"
+celsius_words = "stopni Celsjusza, stopni C, stopniach Celsjusza, stopniach C, st. Celsjusza, st. C"
+# Words between two temperatures with one sign: "350 do 375°F".
+temperature_range_words = "do, i, a, lub, albo"
+# Words between the same temperature in °C and °F: "180°C lub 350°F".
+or_words = "lub, albo"
+# Common words that tell whether a text is in this language. Polish has a check
+# of its own, by its letters.
+common_words = "-"
+# Whether the AI may put a recipe into the category lunch. In Polish, "obiad"
+# is both lunch and dinner.
+lunch = false
 
 # Units, by the codes that recipes are stored with. A unit has a form for each
 # plural category of the language (CLDR), or only "other" if it never changes.

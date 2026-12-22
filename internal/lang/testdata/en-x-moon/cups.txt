@@ -3,3 +3,4 @@
 - | farun kuko
 flour | farun | farin
 milk | lakt
+butter | butr | butro

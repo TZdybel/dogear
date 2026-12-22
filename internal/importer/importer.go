@@ -137,7 +137,9 @@ type Worker struct {
 	AI       AI
 	Pictures Pictures
 	Videos   Videos
-	Words    *lang.Pack // in the language of drafts
+	// Language is the language of new recipes. It is asked once for each
+	// import, because it can change meanwhile.
+	Language func() *lang.Pack
 	// Lines reads ingredients in each language that recipes can have.
 	Lines  map[string]*ingredient.Language
 	Logger *slog.Logger
@@ -164,6 +166,9 @@ func New(w Worker) *Worker {
 	}
 	if w.Sleep == nil {
 		w.Sleep = sleep
+	}
+	if w.Language == nil {
+		w.Language = func() *lang.Pack { return lang.Of("") }
 	}
 	if w.Lines == nil {
 		w.Lines = map[string]*ingredient.Language{}
@@ -299,12 +304,23 @@ func (w *Worker) try(ctx context.Context, i *store.Import) (r *store.Result, p *
 	if w.Now().Before(w.paused) {
 		return nil, &Problem{Reason: w.pauseReason, Err: errPaused}
 	}
+	words := w.language(i)
 	if i.Stage != store.StageWatch {
-		if r, p := w.extract(ctx, i); r == nil || p != nil || r.Status != store.NeedsVideo {
+		if r, p := w.extract(ctx, i, words); r == nil || p != nil || r.Status != store.NeedsVideo {
 			return r, p
 		}
 	}
-	return w.watch(ctx, i)
+	return w.watch(ctx, i, words)
+}
+
+// language is the one that an import gets its draft in. What was read from the
+// text stays in its language, and the video must add to it in the same, also
+// if the setting was changed in between.
+func (w *Worker) language(i *store.Import) *lang.Pack {
+	if i.Stage == store.StageWatch && i.Draft != nil && i.Draft.Recipe.Language != "" {
+		return lang.Of(i.Draft.Recipe.Language)
+	}
+	return w.Language()
 }
 
 var errPaused = errors.New("the AI takes no requests for now")
@@ -453,13 +469,13 @@ func (w *Worker) film(ctx context.Context, i *store.Import) *Problem {
 
 // watch asks the AI about the video and puts the answer together with what
 // the text told.
-func (w *Worker) watch(ctx context.Context, i *store.Import) (*store.Result, *Problem) {
+func (w *Worker) watch(ctx context.Context, i *store.Import, words *lang.Pack) (*store.Result, *Problem) {
 	if p := w.film(ctx, i); p != nil {
 		return nil, p
 	}
-	source := ai.Source{Text: i.SourceText, Extra: i.SourceExtra}
+	source := ai.Source{Language: words, Text: i.SourceText, Extra: i.SourceExtra}
 	if i.Draft != nil {
-		lines := ingredient.New(w.Words, nutrition.TypedCup)
+		lines := ingredient.New(words, nutrition.TypedCup)
 		for _, sec := range i.Draft.Recipe.Sections {
 			for _, ing := range sec.Ingredients {
 				source.Known = append(source.Known, ai.Known{ID: ing.ID, Line: lines.String(ing.Parts)})
@@ -469,9 +485,9 @@ func (w *Worker) watch(ctx context.Context, i *store.Import) (*store.Result, *Pr
 	film := ai.Video{Name: remote(i.Video), Type: video.Type(i.Video), Open: func() (io.ReadCloser, int64, error) { return w.Videos.Read(i.Video) }}
 
 	r := &store.Result{Stage: store.StageWatched}
-	found, p := w.ask(ctx, i, r, func() (*ai.Answer, ai.Usage, error) { return w.AI.Watch(ctx, source, film) },
+	found, p := w.ask(ctx, i, r, words, func() (*ai.Answer, ai.Usage, error) { return w.AI.Watch(ctx, source, film) },
 		func(a *ai.Answer) (*store.Draft, bool) {
-			return draft.Watched(i.Draft, a, i.SourceText+"\n"+i.SourceExtra, w.Words)
+			return draft.Watched(i.Draft, a, i.SourceText+"\n"+i.SourceExtra, words)
 		})
 	if p != nil {
 		return r, p
@@ -614,12 +630,12 @@ func problem(err error) *Problem {
 
 // extract looks for the recipe in the text. If that is not all and there is a
 // video, the status is NeedsVideo and what was found is kept for later.
-func (w *Worker) extract(ctx context.Context, i *store.Import) (*store.Result, *Problem) {
-	source := ai.Source{Kind: "page", Title: i.Title, Text: i.SourceText, Extra: i.SourceExtra}
+func (w *Worker) extract(ctx context.Context, i *store.Import, words *lang.Pack) (*store.Result, *Problem) {
+	source := ai.Source{Language: words, Kind: "page", Title: i.Title, Text: i.SourceText, Extra: i.SourceExtra}
 	hasVideo := i.Uploaded
 	switch {
 	case i.Pasted:
-		source = ai.Source{Kind: "text", Text: i.SourceText}
+		source = ai.Source{Language: words, Kind: "text", Text: i.SourceText}
 	case share.Platform(i.URL()) != "":
 		source.Kind, hasVideo = "post", true
 	}
@@ -628,9 +644,9 @@ func (w *Worker) extract(ctx context.Context, i *store.Import) (*store.Result, *
 	found := false
 	if strings.TrimSpace(i.SourceText) != "" {
 		var p *Problem
-		found, p = w.ask(ctx, i, r, func() (*ai.Answer, ai.Usage, error) { return w.AI.Extract(ctx, source) },
+		found, p = w.ask(ctx, i, r, words, func() (*ai.Answer, ai.Usage, error) { return w.AI.Extract(ctx, source) },
 			func(a *ai.Answer) (*store.Draft, bool) {
-				return draft.Build(a, i.SourceText+"\n"+i.SourceExtra, w.Words)
+				return draft.Build(a, i.SourceText+"\n"+i.SourceExtra, words)
 			})
 		if p != nil {
 			return r, p
@@ -657,7 +673,7 @@ func (w *Worker) extract(ctx context.Context, i *store.Import) (*store.Result, *
 // ask sends a request until there is an answer that can be used, and lets
 // build make a draft from it. The draft is kept in r in any case: one in the
 // wrong language is still a better start than an empty form.
-func (w *Worker) ask(ctx context.Context, i *store.Import, r *store.Result, send func() (*ai.Answer, ai.Usage, error),
+func (w *Worker) ask(ctx context.Context, i *store.Import, r *store.Result, words *lang.Pack, send func() (*ai.Answer, ai.Usage, error),
 	build func(*ai.Answer) (*store.Draft, bool),
 ) (found bool, p *Problem) {
 	for busy, unusable := 0, 0; ; {
@@ -665,10 +681,10 @@ func (w *Worker) ask(ctx context.Context, i *store.Import, r *store.Result, send
 		r.Model, r.TokensIn, r.TokensOut = used.Model, r.TokensIn+used.In, r.TokensOut+used.Out
 		if err == nil {
 			r.Draft, found = build(a)
-			if draft.Polish(r.Draft) {
+			if draft.Written(r.Draft, words) {
 				return found, nil
 			}
-			err = fmt.Errorf("%w: not in Polish", ai.ErrUnusable)
+			err = fmt.Errorf("%w: the steps are not in the language %s", ai.ErrUnusable, words.Code)
 		}
 		switch {
 		case ctx.Err() != nil: // our own time is up, or the app stops

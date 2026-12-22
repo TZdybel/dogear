@@ -83,7 +83,7 @@ func TestTypedCup(t *testing.T) {
 		{en, "cup_us", "onion, fried in butter", 150, 225},
 		// Two foods have a weight only if it is the same.
 		{en, "cup_us", "walnuts or chocolate chips", unknown, 170}, {en, "cup_us", "butter or margarine", 225, 225}, {en, "cup_us", "milk and water", 0, 0},
-		{en, "cup_us", "flour and something", 120, 120}, {pl, "cup_us", "mąki i cukru", unknown, unknown},
+		{en, "cup_us", "flour and something", 120, 120}, {pl, "cup_us", "mąki i cukru", unknown, unknown}, {pl, "cup_us", "groszku cukrowego lub mąki", unknown, unknown},
 		{en, "cup_us", "sugar or honey", unknown, 200}, {en, "cup_us", "kale or kale chips", unknown, unknown}, {en, "cup_us", "butter or green onions", unknown, 225}, {en, "cup_us", "sour cream and onion chips", unknown, unknown},
 		{en, "cup_us", "white or brown sugar", 200, 200}, {en, "cup_us", "all-purpose or bread flour", 120, 120}, {en, "cup_us", "drained and rinsed chickpeas", 165, 165},
 		{en, "cup_us", "melted and cooled butter", 225, 225}, {en, "cup_us", "peeled and diced carrots", 120, 120}, {en, "cup_us", "red or yellow onion", 150, 150},
@@ -149,6 +149,39 @@ func TestPolishForms(t *testing.T) {
 	}
 }
 
+// TestOtherPolishFoods: words that only begin like a food in the table of US
+// cups. Typed lines still find what foods.txt knows of them, such as pasta.
+func TestOtherPolishFoods(t *testing.T) {
+	pl := lang.Get("pl")
+	const liquid, unknown, never = 0, -1, -2 // imports never have this form
+	for name, want := range map[string]struct{ typed, imports float64 }{
+		"makaron": {108, unknown}, "makaronu": {108, unknown}, "makaron ryżowy": {96, unknown}, "makaron kukurydziany": {unknown, unknown}, "makaron penne": {108, unknown},
+		"mąka": {120, 120}, "mąka pszenna do makaronu": {120, 120}, "mąka, najlepiej tortowa": {120, 120}, "mąka ryżowa": {120, 120}, "mąka migdałowa": {100, 100}, "Mąka ziemniaczana": {160, 160},
+		"winogrona": {153.12, unknown}, "winogron": {153.12, unknown}, "wino białe": {liquid, liquid}, "wina": {liquid, unknown}, "sok z winogron": {liquid, liquid},
+		"komosa ryżowa": {170, 170}, "komosy ryżowej": {170, never}, "ryż": {190, 190}, "ryż basmati": {190, 190},
+		"maślaki": {unknown, unknown}, "maślaków": {unknown, unknown}, "masło": {225, 225}, "masła": {225, unknown}, "maślanka": {liquid, liquid}, "masła orzechowego": {250, never},
+		"dżemu z borówek": {unknown, unknown}, "dżem z truskawek": {unknown, unknown}, "dżem z jagód": {unknown, unknown}, "dżem malinowy": {324, unknown}, "dżemu truskawkowego": {324, unknown}, "dżem żurawinowy": {unknown, unknown},
+		"konfitura malinowa": {324, unknown}, "konfitura truskawkowa": {324, unknown}, "konfitury z malin": {unknown, unknown}, "powidła z malin": {unknown, unknown}, "powidła śliwkowe": {324, unknown},
+		"borówki": {150, 150}, "truskawek": {150, unknown}, "maliny": {125, 125}, "żurawina suszona": {120, 120},
+		"zupy z soczewicy": {unknown, unknown}, "zupa z soczewicą": {unknown, unknown}, "soczewicy": {190, unknown}, "czerwona soczewica": {190, 190},
+		"fasoli szparagowej": {unknown, unknown}, "fasola szparagowa": {unknown, unknown}, "fasolki szparagowej": {101.52, unknown}, "fasola biała": {180, 180}, "fasoli": {180, unknown},
+		"groszku cukrowego": {unknown, unknown}, "groszek ptysiowy": {unknown, unknown}, "groszku ptysiowego": {unknown, unknown}, "groszek zielony": {145, 145}, "groszku": {145, unknown},
+	} {
+		for how, c := range map[string]struct {
+			cup  func(*lang.Pack, string, string) (float64, bool)
+			want float64
+		}{"typed": {TypedCup, want.typed}, "imported": {Cup, want.imports}} {
+			got, known := c.cup(pl, "cup_us", name)
+			if !known {
+				got = unknown
+			}
+			if c.want != never && math.Abs(got-c.want) > 0.1 {
+				t.Errorf("a cup of %s, %s: %g g, want %g", name, how, got, c.want)
+			}
+		}
+	}
+}
+
 // TestCupNames: the names in the folders and the weights here belong together.
 func TestCupNames(t *testing.T) {
 	for _, code := range lang.Codes() {
@@ -162,7 +195,7 @@ func TestCupNames(t *testing.T) {
 				t.Errorf("%s: no weight for %s", code, cup.Key)
 			}
 			for _, word := range cup.Name {
-				if Key(word) != word {
+				if word = strings.TrimSuffix(word, "."); Key(word) != word {
 					t.Errorf("%s: %q can't fit a folded name", code, word)
 				}
 			}

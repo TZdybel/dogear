@@ -2,7 +2,7 @@
 #
 # key | names
 #
-# A name lists the beginnings of words. All of them must be in the food's name, in any order.
+# A name lists the beginnings of words. All of them must be in the food's name, in any order. A word with a dot has to end there.
 # The first line that fits counts, so "almond flour" stands before "flour".
 # The key "-" is for other foods with such a name: "kale chips" don't weigh what kale does. Their weight isn't known.
 flour | cake flour, pastry flour, bread flour, pasta flour

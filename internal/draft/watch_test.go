@@ -208,20 +208,21 @@ func TestWatched(t *testing.T) {
 }
 
 func TestClosedGaps(t *testing.T) {
+	b := newBuilder("", lang.Get("pl"))
 	steps := []store.Step{{Text: "Piecz placek 20 minut w 180°C."}, {Text: "Ugotuj makaron."}, {Text: "Duś sos kwadrans."}, {Text: "Studź krem 10 minut.", Guessed: true}}
 	for gap, want := range map[ai.Gap]bool{
 		{What: "time", Where: "pieczenie placka"}: true, {What: "temperature", Where: "pieczenie placka"}: true, {What: "time", Where: "duszenie sosu"}: false,
 		{What: "time", Where: "gotowanie makaronu"}: false, {What: "temperature", Where: "gotowanie makaronu"}: false, {What: "time", Where: "studzenie kremu"}: false,
 		{What: "time"}: true, {What: "steps", Where: "pieczenie placka"}: false,
 	} {
-		if got := closed(gap, steps); got != want {
+		if got := b.closed(gap, steps); got != want {
 			t.Errorf("%+v: %v, want %v", gap, got, want)
 		}
 	}
 }
 
 func TestStepsToCheck(t *testing.T) {
-	b := builder{source: readable("Piecz 20 minut w 180°C, potem pół godziny studź. Grill at 185 for 18-22 mins. Podziel na 8 części. B: 43 T: 15 W: 30")}
+	b := newBuilder("Piecz 20 minut w 180°C, potem pół godziny studź. Grill at 185 for 18-22 mins. Podziel na 8 części. B: 43 T: 15 W: 30", lang.Get("pl"))
 	for step, safe := range map[string]bool{
 		"Piecz 20 minut w 180°C.": true, "Studź pół godziny.": true, "Przekrój na pół i usmaż z obu stron.": true, "Wymieszaj.": true,
 		"Grilluj w 185 stopniach przez 18–22 minuty.": true, "Podziel na 8 części.": true,

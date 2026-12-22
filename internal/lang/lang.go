@@ -1,7 +1,8 @@
 // Package lang holds what Dogear knows about the languages that recipes can
-// be written in: the words of ingredient lines, and grammar. Each language is
-// a folder. Interface text is apart from this, in package i18n: an interface
-// can be in a language that has no folder here.
+// be written in: the words of ingredient lines, grammar, and what the AI is
+// told about the language. Each one is a folder. Interface text is apart from
+// this, in package i18n: an interface can be in a language that has no folder
+// here.
 package lang
 
 import (
@@ -14,13 +15,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
 )
 
 // Adding a folder is enough: it is found by its words.toml.
 //
-//go:embed */words.toml */cups.txt
+//go:embed */words.toml */rules.toml */cups.txt
 var folders embed.FS
 
 var packs = func() map[string]*Pack {
@@ -38,6 +41,7 @@ const english = "en"
 type Pack struct {
 	Code string // such as "pl"; recipes are stored with it
 	Words
+	Rules Rules
 	Grammar
 	// Cups are names of foods, to find out what a US cup of them weighs. A name
 	// can fit more than one: the first counts.
@@ -46,29 +50,66 @@ type Pack struct {
 
 // Cup is a food in the table of US cups, which package nutrition has.
 type Cup struct {
-	Key  string   // or "-" for a food that isn't in the table
+	Key  string   // or "-" for another food with such a name, which isn't in the table
 	Name []string // the beginnings of words, all of which are in the food's name
 	// AfterAmount: this is the form after an amount, as in "2 szklanki mąki".
 	AfterAmount bool
 }
 
+// Fits reports whether a food has this name. words are those of the food's
+// name, without accents.
+func (c Cup) Fits(words []string) bool {
+	return !slices.ContainsFunc(c.Name, func(start string) bool {
+		start, whole := strings.CutSuffix(start, ".")
+		return !slices.ContainsFunc(words, func(word string) bool {
+			rest, ok := strings.CutPrefix(word, start)
+			next, _ := utf8.DecodeRuneInString(rest)
+			return ok && (!whole || !unicode.IsLetter(next))
+		})
+	})
+}
+
 // Words are the contents of a words.toml, which explains them.
 type Words struct {
-	Decimal  string           `toml:"decimal_separator"`
-	ToTaste  string           `toml:"to_taste"`
-	Some     string           `toml:"some"`
-	Optional string           `toml:"optional"`
-	Ranges   List             `toml:"range_words"`
-	About    List             `toml:"about_words"`
-	Numbers  Numbers          `toml:"number_words"`
-	OfWords  List             `toml:"after_unit_words"`
-	Articles List             `toml:"articles"`
-	GoesOn   List             `toml:"amount_goes_on_words"`
-	Each     List             `toml:"each_words"`
-	Staples  List             `toml:"staple_words"`
-	Joiners  List             `toml:"staple_joiners"`
-	Units    map[string]Unit  `toml:"unit"` // by their codes
-	Fills    map[string]Forms `toml:"fill"` // how a spoon or a cup is filled
+	Decimal  string  `toml:"decimal_separator"`
+	ToTaste  string  `toml:"to_taste"`
+	Some     string  `toml:"some"`
+	Optional string  `toml:"optional"`
+	Ranges   List    `toml:"range_words"`
+	About    List    `toml:"about_words"`
+	Numbers  Numbers `toml:"number_words"`
+	OfWords  List    `toml:"after_unit_words"`
+	Articles List    `toml:"articles"`
+	GoesOn   List    `toml:"amount_goes_on_words"`
+	Each     List    `toml:"each_words"`
+	Staples  List    `toml:"staple_words"`
+	Joiners  List    `toml:"staple_joiners"`
+	Times    Numbers `toml:"time_words"` // in minutes
+	// Fahrenheit and Celsius have the words for °F and °C, TemperatureRanges
+	// those between two temperatures, and Or those between two forms of one.
+	Fahrenheit        List             `toml:"fahrenheit_words"`
+	Celsius           List             `toml:"celsius_words"`
+	TemperatureRanges List             `toml:"temperature_range_words"`
+	Or                List             `toml:"or_words"`
+	Common            List             `toml:"common_words"`
+	Lunch             bool             `toml:"lunch"`
+	Units             map[string]Unit  `toml:"unit"` // by their codes
+	Fills             map[string]Forms `toml:"fill"` // how a spoon or a cup is filled
+}
+
+// Rules are the contents of a rules.toml: what the instructions for the AI
+// say about this language. Package ai has the rest, with a place for each.
+type Rules struct {
+	Language        string `toml:"language"`
+	Cookbook        string `toml:"cookbook"`
+	Wording         string `toml:"wording"`
+	Name            string `toml:"name"`
+	NameAfterAmount string `toml:"name_after_amount"`
+	Remark          string `toml:"remark"`
+	RemarkOfAnother string `toml:"remark_of_another"`
+	Where           string `toml:"where"`
+	Steps           string `toml:"steps"`
+	Video           string `toml:"video"`
 }
 
 // Unit is a unit with more spellings of it that people type.
@@ -142,11 +183,15 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 	all := map[string]*Pack{}
 	for _, name := range names {
 		p := &Pack{Code: path.Dir(name)}
-		if p.Grammar, err = grammar(p.Code); err != nil {
-			return nil, fmt.Errorf("%s: the folder's name is not a language: %w", name, err)
-		}
 		if err := p.read(files, name); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if p.Grammar, err = grammar(p.Code, p.Common); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		rules := p.Code + "/rules.toml"
+		if err := readTOML(files, rules, &p.Rules, neededRules); err != nil {
+			return nil, fmt.Errorf("%s: %w", rules, err)
 		}
 		if err := p.readCups(files, p.Code+"/cups.txt"); err != nil {
 			return nil, err
@@ -158,11 +203,17 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 
 // needed are the keys that every words.toml has.
 var needed = []string{
-	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners", "unit", "fill",
+	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners",
+	"time_words", "fahrenheit_words", "celsius_words", "temperature_range_words", "or_words", "common_words", "lunch", "unit", "fill",
 }
 
-func (p *Pack) read(files fs.FS, name string) error {
-	text, err := toml.DecodeFS(files, name, &p.Words)
+// neededRules are the keys that every rules.toml has.
+var neededRules = []string{"language", "cookbook", "wording", "name", "name_after_amount", "remark", "remark_of_another", "where", "steps", "video"}
+
+// readTOML reads a file into v. It must have all the needed keys and no
+// others than v has.
+func readTOML(files fs.FS, name string, v any, needed []string) error {
+	text, err := toml.DecodeFS(files, name, v)
 	if err != nil {
 		return err
 	}
@@ -173,6 +224,13 @@ func (p *Pack) read(files fs.FS, name string) error {
 		if !text.IsDefined(key) {
 			return fmt.Errorf("%s is missing", key)
 		}
+	}
+	return nil
+}
+
+func (p *Pack) read(files fs.FS, name string) error {
+	if err := readTOML(files, name, &p.Words, needed); err != nil {
+		return err
 	}
 	if p.Decimal != "." && p.Decimal != "," {
 		return fmt.Errorf("decimal_separator is %q, but typed lines are read with . and , only", p.Decimal)

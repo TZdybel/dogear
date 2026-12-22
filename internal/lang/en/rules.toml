@@ -1,0 +1,51 @@
+# The parts of the AI's instructions that depend on the language of the recipes. They fill the places in
+# internal/ai/rules.txt and rules_video.txt that have their names. The rest is the same for all languages.
+
+# What the AI calls the language.
+language = "English"
+# "You turn … into a recipe draft for a private …"
+cookbook = "American cookbook"
+# After "Language:". How the recipe is worded, with words that the AI tends to get wrong.
+wording = '''
+the title, section names and everything else except original are in natural, correctly spelled American English,
+whatever the source language. Use the words of an American grocery store, also if the source is British: "all-purpose
+flour" and never "plain flour", "whole wheat flour" and never "wholemeal flour", "heavy cream" and never "double
+cream", "powdered sugar" and never "icing sugar", "superfine sugar" and never "caster sugar", "cornstarch" for the
+British "cornflour", "baking soda" and never "bicarbonate of soda", "zucchini" and never "courgette", "eggplant" and
+never "aubergine", "arugula" and never "rocket", "green onion" and never "spring onion", "bell pepper" and never
+"capsicum", "ground beef" and never "minced beef", "shrimp" and never "prawns". The fresh leaves are "cilantro" and
+never "coriander"; the spice is "ground coriander" or "coriander seeds". A food without an American name keeps its own:
+"gochujang". The title is in title case: "Lemon Garlic Shrimp Pasta".'''
+# The basic form of an ingredient's name.
+name = '''
+the ingredient in its basic form, with the words that belong to it: "all-purpose flour", "unsalted butter",
+  "dried chives". Singular for what is counted: "egg", "yellow onion", "chicken thigh". Plural for small things that
+  nobody counts: "blueberries", "black beans", "rolled oats". In lowercase, except for proper names: "Parmesan".'''
+# The form of the name that follows an amount.
+name_after_amount = '''
+the same English name in the form that follows this amount and unit in an American recipe. Never
+  in the source's language: for "200 g Mehl" it is "flour", not "Mehl".
+  1 tsp: "sugar". 1 pinch: "salt". 300 g: "spaghetti". 500 g: "potatoes". 1 piece: "egg". 2 piece: "eggs", "large
+  eggs". 0.5 piece: "onion". 1.5 piece: "onions". 1-2 piece: "onions" (the larger number decides). 1 can: "black beans".
+  some: "olive oil". Never begin with "of", and never repeat the unit: with 2 clove write "garlic", not "garlic cloves"
+  or "cloves of garlic".'''
+# "details from the source in …, such as"
+remark = '''
+"softened", "finely chopped" or "at room
+  temperature". Another measure is a number and a unit: "2 cups", "8 oz".'''
+# An example of a way of cutting that belongs only to the second of two ingredients.
+remark_of_another = '''"mozzarella and diced peppers" says nothing about the mozzarella.'''
+# Examples that say what a missing time is about.
+where = '''"reducing the sauce", "boiling the pasta", "baking the rolls". Never only "time" or "cooking".'''
+# More about the wording of the steps. It can be empty.
+steps = '''
+
+Write them as American recipes do, in short commands: "Whisk the eggs and sugar until pale." Use the words of an American
+kitchen: "skillet", "baking sheet", "plastic wrap", and "broil" for heat from above in the oven, where a British recipe
+says "grill". Every temperature has its scale, °F or °C. If the source names none, the number tells: an oven at 350 is
+°F, one at 180 is °C. If the source gives both, write only the one in °C. Write numbers in digits: "30 minutes", not
+"half an hour".'''
+# "name and name_after_amount stay …, also for what is said in another language:"
+video = '''
+for "zwei Zehen Knoblauch"
+  they are "garlic" and "garlic", for "drei Eier" they are "egg" and "eggs".'''
