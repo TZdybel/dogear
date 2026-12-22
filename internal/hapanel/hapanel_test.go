@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -66,6 +68,74 @@ func TestHandler(t *testing.T) {
 	for _, from := range []string{"192.168.1.20:1", "172.30.32.1:1", "[::1]:1", ""} {
 		if rec := get(Handler(o), "/", from); rec.Code != http.StatusForbidden {
 			t.Errorf("from %q: %d", from, rec.Code)
+		}
+	}
+}
+
+// TestWithoutDomain: only the script knows at which address Home Assistant was
+// opened, so the page gives it Dogear's port.
+func TestWithoutDomain(t *testing.T) {
+	answer, status := "", http.StatusOK
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, answer)
+	}))
+	defer api.Close()
+	o := Options{Port: "8443", API: api.URL, Token: "token", Lang: "en", Text: "Open Dogear", Elsewhere: "Open it at home", Logger: slog.New(slog.DiscardHandler)}
+	for _, c := range []struct {
+		name, answer string
+		status       int
+		port         string
+	}{
+		{"usual port", `{"data":{"network":{"8443/tcp":443}}}`, 200, "443"},
+		{"another port", `{"data":{"network":{"8443/tcp":8080}}}`, 200, "8080"},
+		{"port is off", `{"data":{"network":{"8443/tcp":null}}}`, 200, "443"},
+		{"refused", `{}`, 403, "443"},
+	} {
+		answer, status = c.answer, c.status
+		body := get(Handler(o), "/", supervisor+":1").Body.String()
+		if !strings.Contains(body, `data-port="`+c.port+`"`) || !strings.Contains(body, `<p id="elsewhere" hidden>Open it at home</p>`) || strings.Contains(body, "href=") {
+			t.Errorf("%s: %s", c.name, body)
+		}
+	}
+}
+
+// TestScript runs the page's script with Node, which GitHub's machines have.
+func TestScript(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal(err)
+		}
+		t.Skip("needs Node")
+	}
+	const run = `
+const [hostname, port, href, blocked] = process.argv.slice(1);
+const link = { dataset: port ? { port } : {}, href, target: "_top", hidden: false };
+const elsewhere = { hidden: true };
+let opened = "";
+globalThis.location = { hostname };
+globalThis.document = { querySelector: (s) => s === "a" ? link : elsewhere };
+globalThis.window = { top: { location: { replace(to) { if (blocked) throw new Error(); opened = to; } } } };
+new Function(require("fs").readFileSync("panel.js", "utf8"))();
+console.log([opened, link.href, link.target, link.hidden, elsewhere.hidden].join(" "));`
+	const own = "https://dogear.example.com:8444/"
+	for _, c := range []struct{ name, host, port, href, blocked, want string }{
+		{"with a domain, at home", "192.168.1.10", "", own, "", own + " " + own + " _top false true"},
+		{"with a domain, elsewhere", "abc.ui.nabu.casa", "", own, "", own + " " + own + " _top false true"},
+		{"leaving the frame is blocked", "192.168.1.10", "8080", "", "x", " http://192.168.1.10:8080/ _blank false true"},
+		{"IP address", "192.168.1.10", "8080", "", "", "http://192.168.1.10:8080/ http://192.168.1.10:8080/ _top false true"},
+		{"IPv6 address", "[fd12::1]", "8080", "", "", "http://[fd12::1]:8080/ http://[fd12::1]:8080/ _top false true"},
+		{"homeassistant.local", "homeassistant.local", "443", "", "", "http://homeassistant.local:443/ http://homeassistant.local:443/ _top false true"},
+		{"localhost", "localhost", "8080", "", "", "http://localhost:8080/ http://localhost:8080/ _top false true"},
+		{"Nabu Casa", "abc.ui.nabu.casa", "8080", "", "", "  _top true false"},
+		{"a proxy", "ha.example.com", "8080", "", "", "  _top true false"},
+		{"an address in a foreign name", "192.168.1.10.evil.example", "8080", "", "", "  _top true false"},
+		{"a name without a dot", "homeassistant", "8080", "", "", "  _top true false"},
+	} {
+		out, err := exec.Command(node, "-e", run, c.host, c.port, c.href, c.blocked).CombinedOutput()
+		if got := strings.TrimRight(string(out), "\n"); err != nil || got != c.want {
+			t.Errorf("%s: got %q, want %q (%v)", c.name, got, c.want, err)
 		}
 	}
 }

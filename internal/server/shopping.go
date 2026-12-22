@@ -186,7 +186,8 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 			ticked[n] = true
 		}
 	}
-	list := homeassistant.List{Recipe: recipe.Title, URL: "https://" + s.Domain + recipeAddress(recipe.ID)}
+	// hostCheck has accepted r.Host. Unlike the domain, it has the port.
+	list := homeassistant.List{Recipe: recipe.Title, URL: s.scheme() + "://" + r.Host + recipeAddress(recipe.ID)}
 	for k := range items {
 		items[k].Checked = ticked[k]
 		if ticked[k] {

@@ -7,6 +7,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -156,13 +157,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	if cfg.TLS {
-		tlsCfg, err := tlsserve.Config(ctx, tlsserve.Options{
-			Domain:          cfg.Domain,
-			Email:           cfg.ACMEEmail,
-			CloudflareToken: cfg.CloudflareToken.Reveal(),
-			DataDir:         cfg.DataDir,
-			Logger:          logger,
-		})
+		tlsCfg, err := newTLS(ctx, cfg, logger)
 		if err != nil {
 			return fmt.Errorf("setting up HTTPS: %w", err)
 		}
@@ -206,7 +201,11 @@ func run(logger *slog.Logger) error {
 		scheme = "https"
 		ln = tlsserve.RedirectPlain(ln, cfg.Domain)
 	}
-	logger.Info("dogear listening", "address", cfg.Listen, "url", scheme+"://"+cfg.Domain)
+	if cfg.BrowserOnly() {
+		logger.Info("dogear listening in browser-only mode, without HTTPS. Open it at http://, this computer's address and the published port, such as http://192.168.1.10:8080", "address", cfg.Listen)
+	} else {
+		logger.Info("dogear listening", "address", cfg.Listen, "url", scheme+"://"+cfg.Domain)
+	}
 
 	// Home Assistant gives a token to every app that it runs.
 	if token := os.Getenv("SUPERVISOR_TOKEN"); token != "" {
@@ -241,6 +240,30 @@ func run(logger *slog.Logger) error {
 	return nil
 }
 
+// newTLS returns the built-in HTTPS with the certificate that the settings
+// choose: the user's own files, or one through the domain's DNS service.
+func newTLS(ctx context.Context, cfg config.Config, logger *slog.Logger) (*tls.Config, error) {
+	if cfg.OwnCert() {
+		return tlsserve.Files(tlsserve.FileOptions{
+			Domain: cfg.Domain, CertFile: cfg.CertFile, KeyFile: cfg.KeyFile, Logger: logger,
+			Check: func(keyFile string) error {
+				// Outside the image, yt-dlp runs as the same user anyway.
+				if os.Geteuid() != 0 {
+					return nil
+				}
+				return social.CheckKey(ctx, keyFile)
+			},
+		})
+	}
+	dns := tlsserve.Cloudflare(cfg.CloudflareToken.Reveal())
+	if cfg.DuckDNSToken != "" {
+		dns = tlsserve.DuckDNS(cfg.DuckDNSToken.Reveal())
+	}
+	return tlsserve.Config(ctx, tlsserve.Options{
+		Domain: cfg.Domain, Email: cfg.ACMEEmail, DNS: dns, DataDir: cfg.DataDir, Logger: logger,
+	})
+}
+
 // startPanel serves the page behind the button in Home Assistant. Dogear works
 // without it, so an error is only noted.
 func startPanel(ctx context.Context, cfg config.Config, tr *i18n.Translator, token string, logger *slog.Logger) (stop func()) {
@@ -248,7 +271,7 @@ func startPanel(ctx context.Context, cfg config.Config, tr *i18n.Translator, tok
 	srv := &http.Server{
 		Handler: hapanel.Handler(hapanel.Options{
 			Domain: cfg.Domain, HTTPS: cfg.TLS, Port: port, API: hapanel.SupervisorAPI, Token: token,
-			Lang: tr.Lang(), Text: tr.T("panel_open"), Logger: logger,
+			Lang: tr.Lang(), Text: tr.T("panel_open"), Elsewhere: tr.T("panel_elsewhere"), Logger: logger,
 		}),
 		ReadTimeout:    10 * time.Second,
 		WriteTimeout:   10 * time.Second,

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/url"
@@ -38,6 +39,38 @@ const (
 	// read Dogear's data folder or its environment.
 	nobody = 65534
 )
+
+// CheckKey returns an error if yt-dlp could read a private key. Only root can
+// ask.
+func CheckKey(ctx context.Context, path string) error {
+	return checkKey(path, func(file string) bool { return canRead(ctx, file) })
+}
+
+// checkKey tries the file that the links in path lead to. A closed folder
+// around a link doesn't protect a file that is somewhere else.
+func checkKey(path string, canRead func(file string) bool) error {
+	file, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return fmt.Errorf("finding the private key %s: %w", path, err)
+	}
+	if !canRead(file) {
+		return nil
+	}
+	if file != filepath.Clean(path) {
+		path += " (a link to " + file + ")"
+	}
+	return fmt.Errorf("yt-dlp could read the private key %s. Mount the folder that holds the key inside /private, which is closed to yt-dlp, such as /private/tls", path)
+}
+
+// canRead tries a file as the user that yt-dlp runs as. The image can't rely
+// on the file's permissions, because files from outside may be readable for
+// everyone.
+func canRead(ctx context.Context, path string) bool {
+	cmd := exec.CommandContext(ctx, "head", "-c", "1", "--", path) //nolint:gosec // no shell, and the path is from the settings
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH")}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: nobody, Gid: nobody}}
+	return cmd.Run() == nil
+}
 
 // Web follows short links, and lets yt-dlp reach public addresses only.
 type Web interface {

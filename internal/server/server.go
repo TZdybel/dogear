@@ -12,7 +12,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -69,8 +71,8 @@ type Pictures interface {
 
 // Options configures the server.
 type Options struct {
-	Domain     string
-	HTTPS      bool // built-in HTTPS is on: send HSTS
+	Domain     string // "" for browser-only mode: opened at the computer's address
+	HTTPS      bool   // built-in HTTPS is on: send HSTS
 	Store      Store
 	Pictures   Pictures
 	Videos     Videos
@@ -195,17 +197,66 @@ func parseTemplates(tr *i18n.Translator, version string) (*template.Template, er
 	}).ParseFS(web.Templates, "templates/*.html")
 }
 
-// hostCheck rejects requests for any host name but the configured one.
-// This stops DNS-rebinding attacks, where another website points its own
-// name at this server's address.
+// browserOnly reports whether Dogear has no domain and no HTTPS.
+func (s *server) browserOnly() bool { return s.Domain == "" }
+
+// scheme is how people reach Dogear, which behind a reverse proxy is not how
+// the request arrived. Nobody has a certificate for a home address.
+func (s *server) scheme() string {
+	if !s.HTTPS && (s.browserOnly() || net.ParseIP(s.Domain) != nil) {
+		return "http"
+	}
+	return "https"
+}
+
+// homeHost reports whether a Host header can only mean a device at home: an
+// IP address, localhost, or a name ending in .local. A DNS-rebinding attack
+// needs a name that the attacker owns, and none of these can be owned.
+func homeHost(host string) bool {
+	if _, err := netip.ParseAddrPort(host); err == nil {
+		return true
+	}
+	if ip, ok := strings.CutPrefix(host, "["); ok {
+		addr, err := netip.ParseAddr(strings.TrimSuffix(ip, "]"))
+		return err == nil && addr.Is6() && strings.HasSuffix(ip, "]")
+	}
+	if addr, err := netip.ParseAddr(host); err == nil {
+		return addr.Is4() // IPv6 only in brackets, as browsers write it
+	}
+	name := host
+	if h, port, err := net.SplitHostPort(host); err == nil {
+		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+			return false
+		}
+		name = h
+	}
+	name = strings.TrimSuffix(strings.ToLower(name), ".")
+	return name == "localhost" || len(name) > len(".local") && strings.HasSuffix(name, ".local")
+}
+
+// hostCheck rejects requests for any host name but the configured one, or in
+// browser-only mode for any that isn't surely at home. This stops
+// DNS-rebinding attacks, where another website points its own name at this
+// server's address.
 func (s *server) hostCheck(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.browserOnly() {
+			if !homeHost(r.Host) {
+				s.Logger.Warn("rejected request for unexpected host. To use a name, set DOGEAR_DOMAIN", "host", r.Host, "path", r.URL.Path)
+				http.Error(w, s.Translator.T("error_wrong_host_browser_only"), http.StatusMisdirectedRequest)
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h
 		}
 		host = strings.TrimSuffix(strings.ToLower(host), ".")
 		if host != s.Domain && s.toOwnAddress(r) {
+			// Once is normal. Behind a proxy that hides the name, it never ends.
+			s.Logger.Warn("sent a browser on to the domain. If pages never open, the reverse proxy must pass on the original host name in the Host header", "host", r.Host, "domain", s.Domain)
 			http.Redirect(w, r, "https://"+s.Domain+"/", http.StatusFound)
 			return
 		}
@@ -254,7 +305,7 @@ func cacheStatic(next http.Handler) http.Handler {
 // page fills in what every page needs. An error counting links is not worth
 // failing the page for.
 func (s *server) page(r *http.Request, tab, title string) page {
-	p := page{Lang: s.Translator.Lang(), Version: s.Version, Tab: tab, PageTitle: title}
+	p := page{Lang: s.Translator.Lang(), Version: s.Version, BrowserOnly: s.browserOnly(), Tab: tab, PageTitle: title}
 	if c, err := r.Cookie("theme"); err == nil && (c.Value == "light" || c.Value == "dark") {
 		p.Theme = c.Value
 	}

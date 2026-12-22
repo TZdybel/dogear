@@ -247,6 +247,11 @@ nutrition_how_text = "Składniki całego przepisu, przed gotowaniem. Przyprawy �
 
 # Settings: export and what runs by itself
 settings_title = "Ustawienia"
+browser_only_title = "Tryb tylko w przeglądarce"
+browser_only_note = "Tryb tylko w przeglądarce: na telefonie nie można jeszcze zainstalować Dogear ani mu udostępniać."
+browser_only_more = "Dlaczego i jak to zmienić"
+browser_only_text = "Dogear działa bez HTTPS. Książka kucharska działa w przeglądarce. HTTPS jest potrzebny do instalacji Dogear na telefonie, udostępniania mu linków z innych aplikacji, udostępniania lub kopiowania listy zakupów i niewygaszania ekranu."
+browser_only_guide = "Jak włączyć HTTPS"
 corgi_title = "Corgi"
 corgi_text = "Wybierz corgi, który zagląda na strony. Wybór jest zapamiętany tylko na tym telefonie."
 corgi_tori = "Tori"
@@ -273,6 +278,7 @@ snapshots_title = "Codzienne kopie bazy"
 snapshots_last = "Ostatnia: {{.Time}}. Dogear trzyma siedem ostatnich w swoim folderze z danymi."
 snapshots_none = "Jeszcze żadnej. Pierwsza powstanie w ciągu godziny."
 panel_open = "Otwórz Dogear"
+panel_elsewhere = "Dogear nie ma jeszcze domeny, więc ten przycisk działa tylko wtedy, gdy Home Assistant jest otwarty pod swoim domowym adresem, na przykład http://homeassistant.local:8123."
 versions_title = "Wersje"
 
 # Appearance and trash
@@ -284,6 +290,7 @@ trash_empty = "Kosz jest pusty."
 error_not_found = "Nie ma takiej strony. Być może przepis został usunięty."
 error_forbidden = "To żądanie przyszło z innej strony i zostało zablokowane."
 error_wrong_host = "Zły adres. Otwórz Dogear pod jego własnym adresem."
+error_wrong_host_browser_only = "Dogear nie ma jeszcze domeny, więc otwiera się tylko pod adresem tego komputera, na przykład http://192.168.1.10:8080, albo pod nazwą z końcówką .local. Aby używać tej nazwy, ustaw DOGEAR_DOMAIN."
 error_generic = "Coś poszło nie tak. Spróbuj ponownie."
 error_offline = "Nie ma połączenia z Dogear. Sprawdź, czy jesteś w domowej sieci."
 error_too_large = "Wysłana treść jest za duża."

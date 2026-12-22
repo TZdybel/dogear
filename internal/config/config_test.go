@@ -93,7 +93,7 @@ func TestTLSOffNeedsNoToken(t *testing.T) {
 
 func TestLoadErrors(t *testing.T) {
 	tests := map[string]map[string]string{
-		"missing domain":   {"DOGEAR_TLS": "false"},
+		"missing domain":   {"DOGEAR_TLS": "true"},
 		"domain with port": {"DOGEAR_DOMAIN": "dogear.example.com:443", "DOGEAR_TLS": "false"},
 		"domain with url":  {"DOGEAR_DOMAIN": "https://dogear.example.com", "DOGEAR_TLS": "false"},
 		"single label":     {"DOGEAR_DOMAIN": "localhost", "DOGEAR_TLS": "false"},
@@ -109,6 +109,112 @@ func TestLoadErrors(t *testing.T) {
 				t.Error("expected an error")
 			}
 		})
+	}
+}
+
+const duckToken = "6a5b4c3d-0000-4000-8000-1234567890ab"
+
+// TestBrowserOnly: Dogear runs without a domain only if nothing asks for
+// HTTPS.
+func TestBrowserOnly(t *testing.T) {
+	load := func(e map[string]string, options string) (Config, error) {
+		if options != "" {
+			e["DOGEAR_OPTIONS_FILE"] = "/data/options.json"
+		}
+		return Load(env(e), files(map[string]string{"/data/options.json": options, "/empty": "\n", "/token": duckToken}))
+	}
+	for name, c := range map[string]struct {
+		env     map[string]string
+		options string
+	}{
+		"nothing set": {env: map[string]string{}},
+		"TLS off":     {env: map[string]string{"DOGEAR_TLS": "false"}},
+		"defaults in Home Assistant": {env: map[string]string{},
+			options: `{"domain":"","builtin_https":true,"cloudflare_api_token":"","gemini_api_key":"","language":"en","shopping_list_button":true}`},
+		"empty new options": {env: map[string]string{}, options: `{"domain":"","builtin_https":true,"duckdns_token":"","certfile":"","keyfile":""}`},
+	} {
+		cfg, err := load(c.env, c.options)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if !cfg.BrowserOnly() || cfg.TLS {
+			t.Errorf("%s: browser only %v, TLS %v", name, cfg.BrowserOnly(), cfg.TLS)
+		}
+	}
+	for name, c := range map[string]struct {
+		env     map[string]string
+		options string
+	}{
+		"TLS on":                  {env: map[string]string{"DOGEAR_TLS": "true"}},
+		"Cloudflare":              {env: map[string]string{"DOGEAR_CLOUDFLARE_API_TOKEN": fakeToken}},
+		"Cloudflare, TLS off":     {env: map[string]string{"DOGEAR_CLOUDFLARE_API_TOKEN": fakeToken, "DOGEAR_TLS": "false"}},
+		"Cloudflare in the file":  {env: map[string]string{"DOGEAR_CLOUDFLARE_API_TOKEN_FILE": "/token"}},
+		"Cloudflare file empty":   {env: map[string]string{"DOGEAR_CLOUDFLARE_API_TOKEN_FILE": "/empty"}},
+		"DuckDNS":                 {env: map[string]string{"DOGEAR_DUCKDNS_TOKEN": duckToken}},
+		"DuckDNS in a file":       {env: map[string]string{"DOGEAR_DUCKDNS_TOKEN_FILE": "/token"}},
+		"DuckDNS file empty":      {env: map[string]string{"DOGEAR_DUCKDNS_TOKEN_FILE": "/empty"}},
+		"certificate files":       {env: map[string]string{"DOGEAR_TLS_CERT_FILE": "/c", "DOGEAR_TLS_KEY_FILE": "/k"}},
+		"only a certificate":      {env: map[string]string{"DOGEAR_TLS_CERT_FILE": "/c"}},
+		"only a key":              {env: map[string]string{"DOGEAR_TLS_KEY_FILE": "/k"}},
+		"Cloudflare in HA":        {env: map[string]string{}, options: `{"domain":"","builtin_https":true,"cloudflare_api_token":"` + fakeToken + `"}`},
+		"DuckDNS in HA":           {env: map[string]string{}, options: `{"domain":"","duckdns_token":"` + duckToken + `"}`},
+		"certificate files in HA": {env: map[string]string{}, options: `{"domain":"","certfile":"c.pem","keyfile":"k.pem"}`},
+	} {
+		if _, err := load(c.env, c.options); err == nil || !strings.Contains(err.Error(), "domain is required") {
+			t.Errorf("%s: got %v, want an error about the domain", name, err)
+		}
+	}
+}
+
+// TestCertificateSource: exactly one source, and errors that name the conflict.
+func TestCertificateSource(t *testing.T) {
+	const certs, key = "/certs/fullchain.pem", "/certs/privkey.pem"
+	for name, c := range map[string]struct {
+		env     map[string]string
+		options string
+		want    string // in the error, or "" if it loads
+	}{
+		"own files":             {env: map[string]string{"DOGEAR_TLS_CERT_FILE": certs, "DOGEAR_TLS_KEY_FILE": key}},
+		"own files, TLS on":     {env: map[string]string{"DOGEAR_TLS_CERT_FILE": certs, "DOGEAR_TLS_KEY_FILE": key, "DOGEAR_TLS": "true"}},
+		"own files, TLS off":    {env: map[string]string{"DOGEAR_TLS_CERT_FILE": certs, "DOGEAR_TLS_KEY_FILE": key, "DOGEAR_TLS": "false"}, want: "HTTPS is off"},
+		"own files, HTTPS off":  {options: `,"builtin_https":false,"certfile":"c.pem","keyfile":"k.pem"`, want: "HTTPS is off"},
+		"no key":                {env: map[string]string{"DOGEAR_TLS_CERT_FILE": certs}, want: "DOGEAR_TLS_KEY_FILE"},
+		"no certificate":        {env: map[string]string{"DOGEAR_TLS_KEY_FILE": key}, want: "DOGEAR_TLS_CERT_FILE"},
+		"files and Cloudflare":  {env: map[string]string{"DOGEAR_TLS_CERT_FILE": certs, "DOGEAR_TLS_KEY_FILE": key, "DOGEAR_CLOUDFLARE_API_TOKEN": fakeToken}, want: "Cloudflare"},
+		"files and DuckDNS":     {env: map[string]string{"DOGEAR_TLS_CERT_FILE": certs, "DOGEAR_TLS_KEY_FILE": key, "DOGEAR_DUCKDNS_TOKEN": duckToken}, want: "DuckDNS"},
+		"two tokens":            {env: map[string]string{"DOGEAR_CLOUDFLARE_API_TOKEN": fakeToken, "DOGEAR_DUCKDNS_TOKEN": duckToken}, want: "both Cloudflare and DuckDNS"},
+		"nothing":               {want: "needs a certificate"},
+		"Cloudflare":            {env: map[string]string{"DOGEAR_CLOUDFLARE_API_TOKEN": fakeToken}},
+		"token left, TLS off":   {env: map[string]string{"DOGEAR_CLOUDFLARE_API_TOKEN": fakeToken, "DOGEAR_TLS": "false"}},
+		"DuckDNS, other domain": {env: map[string]string{"DOGEAR_DUCKDNS_TOKEN": duckToken}, want: ".duckdns.org"},
+		"DuckDNS, short name":   {env: map[string]string{"DOGEAR_DUCKDNS_TOKEN": duckToken, "DOGEAR_DOMAIN": "dogear"}, want: "dogear.duckdns.org"},
+		"DuckDNS":               {env: map[string]string{"DOGEAR_DUCKDNS_TOKEN": duckToken, "DOGEAR_DOMAIN": "dogear.duckdns.org"}},
+		"DuckDNS in HA":         {options: `,"domain":"dogear.duckdns.org","duckdns_token":"` + duckToken + `"`},
+		"files in HA":           {options: `,"certfile":"live/fullchain.pem","keyfile":"privkey.pem"`},
+		"leads out of ssl":      {options: `,"certfile":"fullchain.pem","keyfile":"../data/privkey.pem"`, want: "keyfile"},
+		"absolute path in HA":   {options: `,"certfile":"/ssl/fullchain.pem","keyfile":"privkey.pem"`, want: "certfile"},
+	} {
+		e := map[string]string{"DOGEAR_OPTIONS_FILE": "/o.json"}
+		for k, v := range c.env {
+			e[k] = v
+		}
+		cfg, err := Load(env(e), files(map[string]string{"/o.json": `{"domain":"dogear.example.com"` + c.options + `}`}))
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%s: %v", name, err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+			t.Errorf("%s: got %v, want an error with %q", name, err, c.want)
+		case err != nil && (strings.Contains(err.Error(), fakeToken) || strings.Contains(err.Error(), duckToken)):
+			t.Errorf("%s: the error shows a token", name)
+		case name == "files in HA" && (cfg.CertFile != "/private/ssl/live/fullchain.pem" || cfg.KeyFile != "/private/ssl/privkey.pem"):
+			t.Errorf("%s: %q %q", name, cfg.CertFile, cfg.KeyFile)
+		case strings.HasPrefix(name, "DuckDNS") && err == nil && cfg.DuckDNSToken.Reveal() != duckToken:
+			t.Errorf("%s: token not loaded", name)
+		}
+		if shown := fmt.Sprintf("%+v %#v %v", cfg, cfg, cfg.LogAttrs()); strings.Contains(shown, duckToken) {
+			t.Errorf("%s: the token is visible", name)
+		}
 	}
 }
 

@@ -16,14 +16,19 @@ Only the latest version gets fixes.
 
 - **Other websites** can't send it anything or read from it: requests from other
   origins and for any host name but its own are rejected, and pages allow no
-  foreign scripts.
+  foreign scripts. In browser-only mode, without a domain, Dogear accepts IP
+  addresses, `localhost` and names ending in `.local`, and nothing else. Another
+  website could point its own name at your server, but it can't own any of these.
 - **Links** can't reach devices in your home network: private addresses are
   blocked, also after redirects. Downloads have size and time limits.
 - **yt-dlp** is a large program that talks to other people's servers. It gets
   only addresses of TikTok and Instagram posts, runs without a shell and in the
   image as a separate user who can't read Dogear's data or keys. Its connections
   go through a small proxy with the same address checks. A new version is taken
-  over only if yt-dlp's authors signed it and it is three days old.
+  over only if yt-dlp's authors signed it and it is three days old. Files that you
+  mount into the container may be readable for it, so mount those with keys inside
+  `/private`, a folder that is closed to it. If yt-dlp could read the private key
+  of your own certificate, Dogear refuses to start.
 - **Descriptions, web pages, videos and AI answers** are untrusted. Answers must
   fit a fixed format, are checked, and are shown as plain text. Uploaded videos
   are never opened by Dogear itself, only stored and passed on. Uploaded pictures
@@ -46,7 +51,10 @@ Only the latest version gets fixes.
 - Anyone on your home network can read, change and delete everything, and send
   shopping lists to Home Assistant. The trash
   and the daily copies help after that.
-- Backups of the data folder hold both keys and the private key of the
-  certificate. Treat them as secrets.
+- Without HTTPS, as in browser-only mode, others on your home network could also
+  read along.
+- Backups of the data folder hold the private key of a certificate that Dogear got
+  by itself, and in Home Assistant all keys from the settings. Treat them as
+  secrets.
 
 Dogear comes [without any warranty](README.md#disclaimer).

@@ -1,8 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -214,7 +216,7 @@ func TestOwnAddress(t *testing.T) {
 		{"127.0.0.1", "GET", "/", false, false},
 		{"localhost", "GET", "/", false, false},
 	} {
-		s := &server{Options: Options{Domain: c.domain, HTTPS: c.https}}
+		s := &server{Options: Options{Domain: c.domain, HTTPS: c.https, Logger: slog.New(slog.DiscardHandler)}}
 		if got := s.toOwnAddress(httptest.NewRequest(c.method, c.path, nil)); got != c.want {
 			t.Errorf("%+v: got %v", c, got)
 		}
@@ -225,6 +227,132 @@ func TestOwnAddress(t *testing.T) {
 		s.hostCheck(http.NotFoundHandler()).ServeHTTP(rec, httptest.NewRequest(c.method, "http://homeassistant.local:8443/", nil))
 		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "https://dogear.example.com/" {
 			t.Errorf("%d %s", rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
+// TestHiddenHostIsLogged: a reverse proxy that doesn't pass on the host name
+// makes the browser go round in circles, so the log must say why.
+func TestHiddenHostIsLogged(t *testing.T) {
+	var log bytes.Buffer
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "dogear.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	h := newTestServerOptions(t, st, func(o *Options) {
+		o.HTTPS, o.Logger = false, slog.New(slog.NewTextHandler(&log, nil))
+	})
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Host = "dogear_upstream:8443"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if rec.Code != http.StatusFound || !strings.Contains(log.String(), "level=WARN") ||
+		!strings.Contains(log.String(), "host=dogear_upstream:8443") || !strings.Contains(log.String(), "must pass on the original host name") {
+		t.Errorf("%d, log: %s", rec.Code, &log)
+	}
+}
+
+func newBrowserOnlyServer(t *testing.T, change func(*Options)) http.Handler {
+	t.Helper()
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "dogear.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return newTestServerOptions(t, st, func(o *Options) {
+		o.Domain, o.HTTPS = "", false
+		if change != nil {
+			change(o)
+		}
+	})
+}
+
+func TestBrowserOnlyHosts(t *testing.T) {
+	h := newBrowserOnlyServer(t, nil)
+	get := func(path, host string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Host = host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec
+	}
+	for _, host := range []string{
+		"192.168.1.10", "192.168.1.10:8080", "127.0.0.1:8080", "[::1]", "[::1]:8080", "[fd12:3456::1]:8080",
+		"localhost", "localhost:8080", "LOCALHOST", "x.local", "x.local:8080", "HomeAssistant.Local.:8080",
+	} {
+		for _, path := range []string{"/", "/settings"} {
+			if rec := get(path, host); rec.Code != http.StatusOK {
+				t.Errorf("%s at %q: got %d, want 200", path, host, rec.Code)
+			}
+		}
+	}
+	for _, host := range []string{
+		"", "evil.example", "evil.example:8080", "192.168.1.10.evil.example", "192.168.1.10.evil.example:8080",
+		"x.local.evil.example", "localhost.evil.example", "notlocalhost", "xlocal", ".local", "local", "homeassistant",
+		"::1", "[::1", "[evil.example]", "[192.168.1.10]", "192.168.1.10:x", "x.local:x", ":8080", domain,
+	} {
+		for _, path := range []string{"/", "/settings"} {
+			rec := get(path, host)
+			if rec.Code != http.StatusMisdirectedRequest || !strings.Contains(rec.Body.String(), "DOGEAR_DOMAIN") {
+				t.Errorf("%s at %q: got %d %q, want 421 that names DOGEAR_DOMAIN", path, host, rec.Code, rec.Header().Get("Location"))
+			}
+		}
+	}
+}
+
+// TestBrowserOnlyForms: other websites are still kept out without a domain.
+func TestBrowserOnlyForms(t *testing.T) {
+	h := newBrowserOnlyServer(t, nil)
+	for origin, want := range map[string]int{
+		"http://192.168.1.10:8080": http.StatusSeeOther,
+		"http://192.168.1.10:9999": http.StatusForbidden,
+		"http://evil.example":      http.StatusForbidden,
+		"null":                     http.StatusForbidden,
+	} {
+		r := httptest.NewRequest("POST", "/recipes", strings.NewReader("title=x"))
+		r.Host = "192.168.1.10:8080"
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if rec.Code != want {
+			t.Errorf("origin %s: got %d, want %d", origin, rec.Code, want)
+		}
+	}
+}
+
+func TestBrowserOnlyPages(t *testing.T) {
+	const manifestLink, guide = `rel="manifest"`, "https://github.com/TZdybel/dogear/blob/master/docs/https.md"
+	for _, lang := range i18n.Supported {
+		tr, err := i18n.New(lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		note, title := template.HTMLEscapeString(tr.T("browser_only_note")), template.HTMLEscapeString(tr.T("browser_only_title"))
+		h := newBrowserOnlyServer(t, func(o *Options) { o.Translator = tr })
+		page := func(path string) (string, http.Header) {
+			r := httptest.NewRequest("GET", path, nil)
+			r.Host = "192.168.1.10:8080"
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, r)
+			return rec.Body.String(), rec.Header()
+		}
+		home, header := page("/")
+		if !strings.Contains(home, note) || strings.Contains(home, manifestLink) || header.Get("Strict-Transport-Security") != "" {
+			t.Errorf("%s: home page: note %v, manifest %v", lang, strings.Contains(home, note), strings.Contains(home, manifestLink))
+		}
+		settings, _ := page("/settings")
+		if !strings.Contains(settings, title) || !strings.Contains(settings, `href="`+guide+`"`) || strings.Contains(settings, manifestLink) {
+			t.Errorf("%s: settings page: %s", lang, settings)
+		}
+	}
+
+	h := newTestServer(t)
+	for _, path := range []string{"/", "/settings"} {
+		body := do(h, "GET", path, nil, nil).Body.String()
+		if !strings.Contains(body, manifestLink) || strings.Contains(body, "Browser-only mode") {
+			t.Errorf("%s with a domain: the manifest is missing, or the note is there", path)
 		}
 	}
 }

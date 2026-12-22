@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -22,6 +23,11 @@ import (
 type Secret string
 
 const redacted = "[redacted]"
+
+// certFolder is where the image expects Home Assistant's folder for
+// certificates. The folder above it is closed to other users, so that yt-dlp
+// can't read a private key in it, whatever the file's own permissions are.
+const certFolder = "/private/ssl"
 
 // Reveal returns the secret value. Use it only where the value is needed.
 func (s Secret) Reveal() string { return string(s) }
@@ -46,12 +52,19 @@ func (s Secret) MarshalJSON() ([]byte, error) { return json.Marshal(s.String()) 
 // Config is the validated configuration of one Dogear instance.
 type Config struct {
 	// Domain is the public host name, used for the certificate and as the
-	// only accepted Host header.
+	// only accepted Host header. It is empty in browser-only mode: Dogear is
+	// then opened at the computer's address, without HTTPS.
 	Domain string
-	// TLS turns on the built-in HTTPS with a CertMagic certificate.
+	// TLS turns on the built-in HTTPS.
 	TLS bool
-	// CloudflareToken is the API token for the DNS-01 challenge.
+	// CloudflareToken or DuckDNSToken is the API token for the DNS-01
+	// challenge. At most one of them is set.
 	CloudflareToken Secret
+	DuckDNSToken    Secret
+	// CertFile and KeyFile are the user's own certificate with its full chain
+	// and its private key. Without them, CertMagic gets a certificate.
+	CertFile string
+	KeyFile  string
 	// ACMEEmail is an optional contact address for the ACME account.
 	ACMEEmail string
 	// GeminiKey is the key for the AI that reads recipes. Without it, links
@@ -84,6 +97,9 @@ type options struct {
 	Domain             *string `json:"domain"`
 	BuiltinHTTPS       *bool   `json:"builtin_https"`
 	CloudflareAPIToken *string `json:"cloudflare_api_token"`
+	DuckDNSToken       *string `json:"duckdns_token"`
+	CertFile           *string `json:"certfile"`
+	KeyFile            *string `json:"keyfile"`
 	ACMEEmail          *string `json:"acme_email"`
 	GeminiAPIKey       *string `json:"gemini_api_key"`
 	GeminiModel        *string `json:"gemini_model"`
@@ -132,7 +148,16 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		HomeAssistantURL: strings.TrimSpace(pick("DOGEAR_HA_URL", opts.HAURL, "")),
 	}
 
+	var err error
+	if cfg.CertFile, err = certPath(getenv, "DOGEAR_TLS_CERT_FILE", "certfile", opts.CertFile); err != nil {
+		return Config{}, err
+	}
+	if cfg.KeyFile, err = certPath(getenv, "DOGEAR_TLS_KEY_FILE", "keyfile", opts.KeyFile); err != nil {
+		return Config{}, err
+	}
+
 	cfg.TLS = true
+	askedForTLS := false
 	if opts.BuiltinHTTPS != nil {
 		cfg.TLS = *opts.BuiltinHTTPS
 	}
@@ -141,7 +166,7 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		if err != nil {
 			return Config{}, fmt.Errorf("DOGEAR_TLS must be true or false, got %q", v)
 		}
-		cfg.TLS = b
+		cfg.TLS, askedForTLS = b, b
 	}
 
 	cfg.ShoppingListButton = true
@@ -156,9 +181,21 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		cfg.ShoppingListButton = b
 	}
 
-	var err error
 	if cfg.CloudflareToken, err = loadSecret(getenv, readFile, "DOGEAR_CLOUDFLARE_API_TOKEN", opts.CloudflareAPIToken); err != nil {
 		return Config{}, err
+	}
+	if cfg.DuckDNSToken, err = loadSecret(getenv, readFile, "DOGEAR_DUCKDNS_TOKEN", opts.DuckDNSToken); err != nil {
+		return Config{}, err
+	}
+	// Without a domain, Dogear runs in browser-only mode, but only if nothing
+	// asks for HTTPS: an installation that loses its domain must not quietly
+	// go on without it. builtin_https doesn't count, because it is on by
+	// default in Home Assistant.
+	if cfg.Domain == "" && !askedForTLS && !cfg.hasCertSource() &&
+		getenv("DOGEAR_CLOUDFLARE_API_TOKEN_FILE") == "" && getenv("DOGEAR_DUCKDNS_TOKEN_FILE") == "" {
+		cfg.TLS = false
+	} else if cfg.Domain == "" {
+		return Config{}, errors.New("domain is required for HTTPS: set DOGEAR_DOMAIN or the domain option. To use Dogear only in a browser, without HTTPS, leave out every setting for certificates and DOGEAR_TLS")
 	}
 	if cfg.GeminiKey, err = loadSecret(getenv, readFile, "DOGEAR_GEMINI_API_KEY", opts.GeminiAPIKey); err != nil {
 		return Config{}, err
@@ -213,19 +250,42 @@ func loadSecret(getenv func(string) string, readFile func(string) ([]byte, error
 	return "", nil
 }
 
+// certPath reads the name of a certificate file. The option in Home Assistant
+// names a file in its folder for certificates, and must not lead out of it.
+func certPath(getenv func(string) string, env, option string, opt *string) (string, error) {
+	if v := strings.TrimSpace(getenv(env)); v != "" {
+		return v, nil
+	}
+	if opt == nil || strings.TrimSpace(*opt) == "" {
+		return "", nil
+	}
+	name := strings.TrimSpace(*opt)
+	if !filepath.IsLocal(name) {
+		return "", fmt.Errorf("%s %q must be the name of a file in Home Assistant's ssl folder, such as fullchain.pem", option, name)
+	}
+	return filepath.Join(certFolder, name), nil
+}
+
+// BrowserOnly reports whether Dogear runs without a domain and without HTTPS.
+func (c Config) BrowserOnly() bool { return c.Domain == "" }
+
+// OwnCert reports whether the certificate comes from the user's own files.
+func (c Config) OwnCert() bool { return c.CertFile != "" || c.KeyFile != "" }
+
+func (c Config) hasCertSource() bool {
+	return c.OwnCert() || c.CloudflareToken != "" || c.DuckDNSToken != ""
+}
+
 // modelName allows what names of models are made of, because the name
 // becomes part of an address.
 var modelName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
 func (c Config) validate() error {
-	if c.Domain == "" {
-		return errors.New("domain is required: set DOGEAR_DOMAIN or the domain option")
+	if err := c.validateCert(); err != nil {
+		return err
 	}
-	if !validHostname(c.Domain) {
+	if c.Domain != "" && !validHostname(c.Domain) {
 		return fmt.Errorf("domain %q must be a plain host name such as dogear.example.com, without scheme or port", c.Domain)
-	}
-	if c.TLS && c.CloudflareToken == "" {
-		return errors.New("built-in HTTPS needs a Cloudflare API token: set DOGEAR_CLOUDFLARE_API_TOKEN or the cloudflare_api_token option, or turn built-in HTTPS off")
 	}
 	if c.GeminiModel != "" && !modelName.MatchString(c.GeminiModel) {
 		return fmt.Errorf("gemini_model %q must be a model name such as gemini-3.5-flash-lite", c.GeminiModel)
@@ -261,6 +321,34 @@ func (c Config) validate() error {
 	return nil
 }
 
+// validateCert checks that there is exactly one source for the certificate.
+// A token that is left over while HTTPS is off does no harm.
+func (c Config) validateCert() error {
+	switch {
+	case c.CloudflareToken != "" && c.DuckDNSToken != "":
+		return errors.New("there are tokens for both Cloudflare and DuckDNS: keep only the one that manages the domain's DNS")
+	case c.OwnCert() && c.CloudflareToken != "":
+		return errors.New("there are both certificate files and a Cloudflare API token: keep only one of them")
+	case c.OwnCert() && c.DuckDNSToken != "":
+		return errors.New("there are both certificate files and a DuckDNS token: keep only one of them")
+	case c.OwnCert() && !c.TLS:
+		return errors.New("there are certificate files, but built-in HTTPS is off: remove DOGEAR_TLS=false or turn the builtin_https option on, or remove the certificate files")
+	case c.CertFile != "" && c.KeyFile == "":
+		return errors.New("the certificate needs its private key: set DOGEAR_TLS_KEY_FILE or the keyfile option")
+	case c.KeyFile != "" && c.CertFile == "":
+		return errors.New("the private key needs its certificate: set DOGEAR_TLS_CERT_FILE or the certfile option to the file with the full chain")
+	case c.TLS && c.DuckDNSToken != "" && !strings.HasSuffix(c.Domain, ".duckdns.org"):
+		return fmt.Errorf("a DuckDNS token needs the whole DuckDNS name as the domain, such as dogear.duckdns.org, not %q", c.Domain)
+	case c.TLS && !c.hasCertSource():
+		return errors.New("built-in HTTPS needs a certificate. Set one of these: " +
+			"a Cloudflare API token (DOGEAR_CLOUDFLARE_API_TOKEN or the cloudflare_api_token option), " +
+			"a DuckDNS token (DOGEAR_DUCKDNS_TOKEN or the duckdns_token option), " +
+			"or your own certificate files (DOGEAR_TLS_CERT_FILE and DOGEAR_TLS_KEY_FILE, or the certfile and keyfile options). " +
+			"If a reverse proxy handles HTTPS, set DOGEAR_TLS=false or turn the builtin_https option off")
+	}
+	return nil
+}
+
 // validHostname accepts DNS names made of letters, digits and hyphens,
 // with at least one dot, as required for a public certificate.
 func validHostname(h string) bool {
@@ -285,8 +373,12 @@ func validHostname(h string) bool {
 func (c Config) LogAttrs() []any {
 	return []any{
 		"domain", c.Domain,
+		"browser_only", c.BrowserOnly(),
 		"builtin_https", c.TLS,
 		"cloudflare_token_set", c.CloudflareToken != "",
+		"duckdns_token_set", c.DuckDNSToken != "",
+		"cert_file", c.CertFile,
+		"key_file", c.KeyFile,
 		"gemini_key_set", c.GeminiKey != "",
 		"language", c.Language,
 		"timezone", c.Location.String(),

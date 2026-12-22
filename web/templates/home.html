@@ -7,6 +7,7 @@
     <a class="round" href="/settings" aria-label="{{t "settings_title"}}">{{template "icon" "settings"}}</a>
   </header>
   {{template "flash" .}}
+  {{if .BrowserOnly}}<p class="mode-note">{{t "browser_only_note"}} <a href="/settings#https">{{t "browser_only_more"}}</a></p>{{end}}
   <form class="find" action="/" method="get" role="search"
         hx-get="/" hx-target="#results" hx-trigger="input delay:250ms from:#q, change, submit">
     <div class="search-row">

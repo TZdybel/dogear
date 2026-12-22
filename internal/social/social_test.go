@@ -226,3 +226,47 @@ func TestCleanTemp(t *testing.T) {
 		t.Errorf("left %v", left)
 	}
 }
+
+// TestCheckKey: what counts is the file itself, not where a link to it is.
+func TestCheckKey(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir()) // on a Mac it is behind a link
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(name string) string { return filepath.Join(dir, name) }
+	for _, folder := range []string{"open", "private/live/dogear", "private/archive/dogear", "private/tls/..2026"} {
+		if err := os.MkdirAll(at(folder), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"open/key.pem", "private/archive/dogear/privkey1.pem", "private/tls/..2026/tls.key"} {
+		if err := os.WriteFile(at(name), []byte("key"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for link, to := range map[string]string{
+		"private/leads-out":               at("open"),
+		"private/live/dogear/privkey.pem": "../../archive/dogear/privkey1.pem", // certbot
+		"private/tls/..data":              "..2026",                            // Kubernetes
+		"private/tls/tls.key":             "..data/tls.key",
+	} {
+		if err := os.Symlink(to, at(link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// As yt-dlp's user: nothing inside "private".
+	canRead := func(file string) bool { return !strings.HasPrefix(file, at("private")) }
+	for name, want := range map[string]string{
+		"private/archive/dogear/privkey1.pem": "",
+		"private/live/dogear/privkey.pem":     "",
+		"private/tls/tls.key":                 "",
+		"open/key.pem":                        "yt-dlp could read the private key " + at("open/key.pem") + ". ",
+		"private/leads-out/key.pem":           "(a link to " + at("open/key.pem") + ")",
+		"private/missing.pem":                 "finding the private key",
+	} {
+		err := checkKey(at(name), canRead)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: got %v, want %q", name, err, want)
+		}
+	}
+}

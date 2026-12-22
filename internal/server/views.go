@@ -20,6 +20,7 @@ const topRating = 8
 type page struct {
 	Lang        string
 	Version     string
+	BrowserOnly bool   // no domain and no HTTPS: phones can't install or share
 	Theme       string // "light", "dark" or "" to follow the device
 	Look        string // the corgi drawn on pages: "tori" or "dango"
 	PageTitle   string

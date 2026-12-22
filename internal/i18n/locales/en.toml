@@ -247,6 +247,11 @@ nutrition_how_text = "Ingredients of the whole recipe, before cooking. Seasoning
 
 # Settings: export and what runs by itself
 settings_title = "Settings"
+browser_only_title = "Browser-only mode"
+browser_only_note = "Browser-only mode: phones can't install Dogear or share to it yet."
+browser_only_more = "Why, and how to change it"
+browser_only_text = "Dogear runs without HTTPS. The cookbook works in the browser. These need HTTPS: installing Dogear on a phone, sharing to it from other apps, sharing or copying a shopping list, and keeping the screen on."
+browser_only_guide = "How to set up HTTPS"
 corgi_title = "Corgi"
 corgi_text = "Pick the corgi that looks over the pages. The choice is kept on this phone only."
 corgi_tori = "Tori"
@@ -273,6 +278,7 @@ snapshots_title = "Daily database copies"
 snapshots_last = "Latest: {{.Time}}. Dogear keeps the last seven in its data folder."
 snapshots_none = "None yet. The first one is made within the hour."
 panel_open = "Open Dogear"
+panel_elsewhere = "Dogear has no domain yet, so this button works only if Home Assistant is open at its home address, such as http://homeassistant.local:8123."
 versions_title = "Versions"
 
 # Appearance and trash
@@ -284,6 +290,7 @@ trash_empty = "The trash is empty."
 error_not_found = "There is no such page. The recipe may have been deleted."
 error_forbidden = "This request came from another website and was blocked."
 error_wrong_host = "Wrong address. Open Dogear at its own address."
+error_wrong_host_browser_only = "Dogear has no domain yet, so it opens only at this computer's address, such as http://192.168.1.10:8080, or at a name ending in .local. To use this name, set DOGEAR_DOMAIN."
 error_generic = "Something went wrong. Please try again."
 error_offline = "Dogear can't be reached. Check that you are on your home network."
 error_too_large = "What was sent is too large."

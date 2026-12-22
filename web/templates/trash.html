@@ -18,6 +18,11 @@
   <header class="page-head"><h1>{{t "settings_title"}}</h1><a class="round" href="/" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
   {{template "flash" .}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
+  {{if .BrowserOnly}}<section class="card-box" id="https">
+    <h2>{{t "browser_only_title"}}</h2>
+    <p>{{t "browser_only_text"}}</p>
+    <a class="button" href="https://github.com/TZdybel/dogear/blob/master/docs/https.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "browser_only_guide"}}</a>
+  </section>{{end}}
   <section class="card-box">
     <h2>{{t "corgi_title"}}</h2>
     <p>{{t "corgi_text"}}</p>

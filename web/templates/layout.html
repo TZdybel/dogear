@@ -10,8 +10,8 @@
 {{else}}<meta name="theme-color" content="#e6efce" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#233012" media="(prefers-color-scheme: dark)">
 {{end}}<meta name="htmx-config" content='{"noSwap":[204,304,"4xx","5xx"]}'>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/corgi-v2-192.png">
+{{if not .BrowserOnly}}<link rel="manifest" href="/manifest.webmanifest">
+{{end}}<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/corgi-v2-192.png">
 <link rel="apple-touch-icon" href="/static/icons/corgi-v2-192.png">
 <link rel="preload" href="/static/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>

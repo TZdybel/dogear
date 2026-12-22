@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -153,6 +154,36 @@ func TestSendShopping(t *testing.T) {
 	rec = do(h, "POST", at+"/shopping", url.Values{"item": {"0"}}, map[string]string{"Sec-Fetch-Site": "cross-site"})
 	if rec.Code != http.StatusForbidden || len(ha.lists) != before {
 		t.Errorf("cross-site: %d, %d lists", rec.Code, len(ha.lists))
+	}
+}
+
+// TestShoppingAddress: Home Assistant gets the address that the recipe was
+// opened at, with its port.
+func TestShoppingAddress(t *testing.T) {
+	for _, c := range []struct {
+		domain string
+		https  bool
+		host   string
+		want   string
+	}{
+		{domain, true, domain + ":8443", "https://dogear.example.com:8443"},
+		{domain, true, domain, "https://dogear.example.com"},
+		{domain, false, domain + ":8443", "https://dogear.example.com:8443"}, // behind a proxy
+		{"192.168.1.10", false, "192.168.1.10:8080", "http://192.168.1.10:8080"},
+		{"", false, "192.168.1.10:8080", "http://192.168.1.10:8080"},
+		{"", false, "homeassistant.local:443", "http://homeassistant.local:443"},
+	} {
+		st, ha := openStore(t), &fakeHA{}
+		h := newTestServerOptions(t, st, func(o *Options) { o.Domain, o.HTTPS, o.HomeAssistant = c.domain, c.https, ha })
+		at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
+		r := httptest.NewRequest("POST", at+"/shopping", strings.NewReader("item=0"))
+		r.Host = c.host
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if len(ha.lists) != 1 || ha.lists[0].URL != c.want+at {
+			t.Errorf("%+v: %d %+v", c, rec.Code, ha.lists)
+		}
 	}
 }
 

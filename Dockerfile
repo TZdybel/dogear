@@ -43,7 +43,7 @@ RUN apt-get update \
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base
 # Debian security fixes released since the base image was built, and CA
-# certificates for Let's Encrypt and the Cloudflare API.
+# certificates for Let's Encrypt and the APIs of the DNS services.
 RUN apt-get update \
  && apt-get -y upgrade \
  && apt-get -y install --no-install-recommends ca-certificates \
@@ -51,6 +51,9 @@ RUN apt-get update \
 COPY --from=ytdlp /out/yt-dlp /opt/yt-dlp
 RUN ln -s /opt/yt-dlp/yt-dlp /usr/local/bin/yt-dlp
 COPY --from=build /out/dogear /usr/local/bin/dogear
+# For certificates from outside: yt-dlp runs as another user and can't get in,
+# even if the files are readable for everyone.
+RUN mkdir -m 0700 /private
 ENV DOGEAR_DATA_DIR=/data \
     DOGEAR_LISTEN=:8443
 EXPOSE 8443

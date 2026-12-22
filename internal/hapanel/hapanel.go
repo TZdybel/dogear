@@ -4,10 +4,13 @@
 // address that Home Assistant itself was opened at. That may be a proxy or a
 // tunnel that knows nothing of Dogear. So the button opens this page instead,
 // through Home Assistant ("ingress"), and the page leads to Dogear's address.
+// Without a domain that is the address of Home Assistant itself with Dogear's
+// port, which only the page's script can find out.
 // Nothing else of Dogear can be reached this way.
 package hapanel
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -27,6 +30,8 @@ const (
 	supervisor = "172.30.32.2"
 	// SupervisorAPI answers questions about the app itself.
 	SupervisorAPI = "http://supervisor"
+	// usualPort is the one that the app definition suggests.
+	usualPort = 443
 )
 
 //go:embed panel.js
@@ -35,20 +40,25 @@ var script []byte
 var page = template.Must(template.New("").Parse(`<!DOCTYPE html>
 <html lang="{{.Lang}}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>Dogear</title></head>
-<body><p><a href="{{.Address}}" target="_top">{{.Text}}</a></p><script src="panel.js"></script></body>
+<body>{{if .Address}}<p><a href="{{.Address}}" target="_top">{{.Text}}</a></p>
+{{else}}<p><a data-port="{{.Port}}" target="_top">{{.Text}}</a></p><p id="elsewhere" hidden>{{.Elsewhere}}</p>
+{{end}}<script src="panel.js"></script></body>
 </html>
 `))
 
 // Options configures the page.
 type Options struct {
-	Domain string
+	Domain string // "" in browser-only mode
 	HTTPS  bool   // built-in HTTPS is on: phones reach Dogear's own port
 	Port   string // Dogear's port in the container, such as "8443"
 	API    string // SupervisorAPI, or another one in tests
 	Token  string // from Home Assistant, for its API
 	Lang   string
 	Text   string // of the link, in case the page can't go on by itself
-	Logger *slog.Logger
+	// Elsewhere is shown without a domain, if Home Assistant was opened at a
+	// name that doesn't lead to Dogear.
+	Elsewhere string
+	Logger    *slog.Logger
 }
 
 // Handler serves the page to Home Assistant and refuses everyone else.
@@ -56,7 +66,13 @@ func Handler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		err := page.Execute(w, map[string]string{"Lang": o.Lang, "Text": o.Text, "Address": o.address(r.Context())})
+		data := map[string]string{"Lang": o.Lang, "Text": o.Text, "Elsewhere": o.Elsewhere}
+		if o.Domain != "" {
+			data["Address"] = o.address(r.Context())
+		} else {
+			data["Port"] = strconv.Itoa(cmp.Or(o.hostPort(r.Context()), usualPort))
+		}
+		err := page.Execute(w, data)
 		if err != nil {
 			o.Logger.Warn("page for Home Assistant", "err", err)
 		}
@@ -83,18 +99,24 @@ func Handler(o Options) http.Handler {
 func (o Options) address(ctx context.Context) string {
 	address := "https://" + o.Domain
 	if o.HTTPS {
-		port, err := o.hostPort(ctx)
-		if err != nil {
-			o.Logger.Warn("asking Home Assistant for the port", "err", err)
-		}
-		if port != 0 && port != 443 {
+		if port := o.hostPort(ctx); port != 0 && port != usualPort {
 			address += ":" + strconv.Itoa(port)
 		}
 	}
 	return address + "/"
 }
 
-func (o Options) hostPort(ctx context.Context) (int, error) {
+// hostPort asks Home Assistant which of the computer's ports leads to Dogear.
+// It returns 0 if there is none, or no answer.
+func (o Options) hostPort(ctx context.Context) int {
+	port, err := o.askPort(ctx)
+	if err != nil {
+		o.Logger.Warn("asking Home Assistant for the port", "err", err)
+	}
+	return port
+}
+
+func (o Options) askPort(ctx context.Context) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, o.API+"/addons/self/info", nil)

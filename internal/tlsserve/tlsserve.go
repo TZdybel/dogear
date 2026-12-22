@@ -1,6 +1,8 @@
-// Package tlsserve gets and renews a trusted certificate with CertMagic,
-// proving control of the domain through a TXT record written in Cloudflare
-// (ACME DNS-01). The server never has to be reachable from the internet.
+// Package tlsserve provides the certificate for the built-in HTTPS. It gets
+// and renews a trusted one with CertMagic, proving control of the domain
+// through a TXT record at the domain's DNS service (ACME DNS-01), so that the
+// server never has to be reachable from the internet. Or it serves one from
+// the user's own files.
 package tlsserve
 
 import (
@@ -11,17 +13,16 @@ import (
 	"path/filepath"
 
 	"github.com/caddyserver/certmagic"
-	"github.com/libdns/cloudflare"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
 
 // Options configures certificate management.
 type Options struct {
-	Domain          string
-	Email           string
-	CloudflareToken string
-	DataDir         string
+	Domain  string
+	Email   string
+	DNS     DNS
+	DataDir string
 	// CA is the ACME directory URL; empty means Let's Encrypt production.
 	CA     string
 	Logger *slog.Logger
@@ -50,7 +51,7 @@ func Config(ctx context.Context, opts Options) (*tls.Config, error) {
 			case "cert_obtained":
 				opts.Logger.Info("certificate obtained", "domain", opts.Domain)
 			case "cert_failed":
-				opts.Logger.Error("getting the certificate failed; retrying later. Check the Cloudflare token and the domain", "domain", opts.Domain)
+				opts.Logger.Error("getting the certificate failed; retrying later. Check the "+opts.DNS.name+" token and the domain", "domain", opts.Domain)
 			}
 			return nil
 		},
@@ -63,7 +64,7 @@ func Config(ctx context.Context, opts Options) (*tls.Config, error) {
 		DisableTLSALPNChallenge: true,
 		DNS01Solver: &certmagic.DNS01Solver{
 			DNSManager: certmagic.DNSManager{
-				DNSProvider: &cloudflare.Provider{APIToken: opts.CloudflareToken},
+				DNSProvider: opts.DNS.provider,
 				Logger:      zl,
 			},
 		},
