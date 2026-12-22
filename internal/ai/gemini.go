@@ -93,14 +93,15 @@ var videoRules string
 // Gemini asks a model of Google.
 type Gemini struct {
 	client *genai.Client
-	model  string
+	model  func() string
 	key    string
 	now    func() time.Time
 	sleep  func(context.Context, time.Duration) // for tests
 }
 
-// NewGemini prepares the client. baseURL is "" except in tests.
-func NewGemini(ctx context.Context, key, model, baseURL string) (*Gemini, error) {
+// NewGemini prepares the client. model is asked before each request, because it
+// can change meanwhile. baseURL is "" except in tests.
+func NewGemini(ctx context.Context, key string, model func() string, baseURL string) (*Gemini, error) {
 	timeout := textTime
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
 		APIKey: key, Backend: genai.BackendGeminiAPI,
@@ -129,7 +130,7 @@ func (g *Gemini) Extract(ctx context.Context, s Source) (*Answer, Usage, error) 
 func (g *Gemini) Watch(ctx context.Context, s Source, v Video) (*Answer, Usage, error) {
 	file, err := g.copyOf(ctx, v)
 	if err != nil {
-		return nil, Usage{Model: g.model}, err
+		return nil, Usage{Model: g.model()}, err
 	}
 	s.Kind = "video"
 	parts := []*genai.Part{{FileData: &genai.FileData{FileURI: file.URI, MIMEType: file.MIMEType}}, {Text: prompt(s)}}
@@ -204,8 +205,8 @@ func (g *Gemini) ask(ctx context.Context, contents []*genai.Content, rules strin
 
 // send makes one request and returns the JSON of the answer.
 func (g *Gemini) send(ctx context.Context, contents []*genai.Content, rules string, schema map[string]any, limit time.Duration) (string, Usage, error) {
-	used := Usage{Model: g.model}
-	resp, err := g.client.Models.GenerateContent(ctx, g.model, contents, &genai.GenerateContentConfig{
+	used := Usage{Model: g.model()}
+	resp, err := g.client.Models.GenerateContent(ctx, used.Model, contents, &genai.GenerateContentConfig{
 		HTTPOptions:        &genai.HTTPOptions{Timeout: &limit},
 		SystemInstruction:  genai.NewContentFromText(rules, genai.RoleUser),
 		ResponseMIMEType:   "application/json",

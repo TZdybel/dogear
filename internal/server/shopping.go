@@ -17,12 +17,6 @@ import (
 // write timeout, so that the person still gets an answer.
 const sendTime = 25 * time.Second
 
-// HomeAssistant is where a shopping list can be sent.
-type HomeAssistant interface {
-	Entity() string // the script or to-do list, for the log
-	Send(ctx context.Context, list homeassistant.List) (sent int, err error)
-}
-
 // shoppingItem is one line of a recipe's shopping list.
 type shoppingItem struct {
 	homeassistant.Item
@@ -125,14 +119,14 @@ func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scal
 }
 
 func (s *server) shoppingPage(r *http.Request, recipe *store.Recipe, sc scale, items []shoppingItem) shoppingPage {
-	t := s.Translator
+	t := s.tr()
 	p := shoppingPage{
 		page:          s.page(r, "", t.T("shopping_title")),
 		ID:            recipe.ID,
 		RecipeTitle:   recipe.Title,
 		Back:          recipeAddress(recipe.ID) + sc.query(),
 		Items:         items,
-		HomeAssistant: s.HomeAssistant != nil,
+		HomeAssistant: s.set.HomeAssistant != nil,
 	}
 	switch {
 	case sc.stated > 0:
@@ -150,7 +144,7 @@ func (s *server) shoppingPage(r *http.Request, recipe *store.Recipe, sc scale, i
 }
 
 func (s *server) handleShopping(w http.ResponseWriter, r *http.Request) {
-	if !s.ShoppingLists {
+	if !s.set.ShoppingListButton {
 		s.notFound(w, r)
 		return
 	}
@@ -166,7 +160,8 @@ func (s *server) handleShopping(w http.ResponseWriter, r *http.Request) {
 // only which lines are ticked; the items are built again from the recipe, so
 // nothing else a request holds reaches Home Assistant.
 func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
-	if !s.ShoppingLists || s.HomeAssistant == nil {
+	ha := s.set.HomeAssistant
+	if !s.set.ShoppingListButton || ha == nil {
 		s.notFound(w, r)
 		return
 	}
@@ -177,7 +172,7 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 	if recipe == nil {
 		return
 	}
-	t := s.Translator
+	t := s.tr()
 	sc := readScale(r.PostForm, recipe.Servings)
 	items := s.shoppingList(r.Context(), recipe, sc)
 	ticked := map[int]bool{}
@@ -200,7 +195,7 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 		status = flash{Kind: "warn", Text: t.T("shopping_nothing")}
 	} else {
 		ctx, cancel := context.WithTimeout(r.Context(), sendTime)
-		sent, err := s.HomeAssistant.Send(ctx, list)
+		sent, err := ha.Send(ctx, list)
 		cancel()
 		if err == nil {
 			status = flash{Kind: "ok", Text: t.Plural("shopping_sent", sent)}
@@ -209,8 +204,8 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 			if e := (*homeassistant.Error)(nil); errors.As(err, &e) {
 				reason = e.Reason
 			}
-			s.Logger.Warn("sending a shopping list to Home Assistant", "entity", s.HomeAssistant.Entity(), "recipe", recipe.ID, "err", err)
-			status = flash{Kind: "warn", Text: t.T("shopping_error_"+string(reason), "Entity", s.HomeAssistant.Entity())}
+			s.Logger.Warn("sending a shopping list to Home Assistant", "entity", ha.Entity(), "recipe", recipe.ID, "err", err)
+			status = flash{Kind: "warn", Text: t.T("shopping_error_"+string(reason), "Entity", ha.Entity())}
 			if sent > 0 {
 				status.Text += " " + t.Plural("shopping_sent_before", sent)
 			}

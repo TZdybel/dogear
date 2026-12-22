@@ -12,6 +12,7 @@ import (
 	"github.com/TZdybel/dogear/internal/homeassistant"
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -22,6 +23,16 @@ type fakeHA struct {
 }
 
 func (f *fakeHA) Entity() string { return "script.dogear_shopping" }
+
+// withHA are settings that lead to a Home Assistant.
+func withHA(t *testing.T, st *store.Store, ha *fakeHA) *settings.Settings {
+	t.Helper()
+	return openSettings(t, st, settings.Options{
+		UsualHomeAssistant: homeassistant.AppURL,
+		Connect:            func(string, string) (settings.HomeAssistant, error) { return ha, nil },
+		Start:              map[settings.Key]string{settings.ShoppingList: ha.Entity()},
+	})
+}
 
 func (f *fakeHA) Send(_ context.Context, l homeassistant.List) (int, error) {
 	f.lists = append(f.lists, l)
@@ -100,7 +111,7 @@ func TestShoppingPage(t *testing.T) {
 func TestSendShopping(t *testing.T) {
 	st := openStore(t)
 	ha := &fakeHA{}
-	h := newTestServerOptions(t, st, func(o *Options) { o.HomeAssistant = ha })
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = withHA(t, st, ha) })
 	id := saveShoppingRecipe(t, st, ptr(4))
 	at := recipeAddress(id)
 
@@ -174,7 +185,7 @@ func TestShoppingAddress(t *testing.T) {
 		{"", false, "homeassistant.local:443", "http://homeassistant.local:443"},
 	} {
 		st, ha := openStore(t), &fakeHA{}
-		h := newTestServerOptions(t, st, func(o *Options) { o.Domain, o.HTTPS, o.HomeAssistant = c.domain, c.https, ha })
+		h := newTestServerOptions(t, st, func(o *Options) { o.Domain, o.HTTPS, o.Settings = c.domain, c.https, withHA(t, st, ha) })
 		at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
 		r := httptest.NewRequest("POST", at+"/shopping", strings.NewReader("item=0"))
 		r.Host = c.host
@@ -204,7 +215,11 @@ func TestShoppingReasonsTranslated(t *testing.T) {
 func TestShoppingListsOff(t *testing.T) {
 	st := openStore(t)
 	ha := &fakeHA{}
-	h := newTestServerOptions(t, st, func(o *Options) { o.ShoppingLists, o.HomeAssistant = false, ha })
+	set := withHA(t, st, ha)
+	if err := set.Save(context.Background(), map[settings.Key]string{settings.ShoppingListButton: "false"}); err != nil {
+		t.Fatal(err)
+	}
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = set })
 	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
 	if page := body(t, h, at, nil); strings.Contains(page, "/shopping") || strings.Contains(page, "Add to shopping list") {
 		t.Error("the recipe page offers the shopping list")

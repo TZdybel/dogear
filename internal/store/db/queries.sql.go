@@ -1032,6 +1032,33 @@ func (q *Queries) ListSections(ctx context.Context, recipeID int64) ([]Ingredien
 	return items, nil
 }
 
+const listSettings = `-- name: ListSettings :many
+SELECT "key", value FROM settings
+`
+
+func (q *Queries) ListSettings(ctx context.Context) ([]Setting, error) {
+	rows, err := q.db.QueryContext(ctx, listSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Setting
+	for rows.Next() {
+		var i Setting
+		if err := rows.Scan(&i.Key, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSteps = `-- name: ListSteps :many
 SELECT id, text, guessed, from_video FROM steps WHERE recipe_id = ? ORDER BY position
 `
@@ -1519,6 +1546,21 @@ func (q *Queries) SaveNameForm(ctx context.Context, arg SaveNameFormParams) erro
 		arg.AiModel,
 		arg.CreatedAt,
 	)
+	return err
+}
+
+const saveSetting = `-- name: SaveSetting :exec
+INSERT INTO settings (key, value) VALUES (?, ?)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value
+`
+
+type SaveSettingParams struct {
+	Key   string
+	Value string
+}
+
+func (q *Queries) SaveSetting(ctx context.Context, arg SaveSettingParams) error {
+	_, err := q.db.ExecContext(ctx, saveSetting, arg.Key, arg.Value)
 	return err
 }
 

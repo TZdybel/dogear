@@ -28,7 +28,7 @@ const (
 // handleReview shows the imports. htmx asks for the same address to refresh
 // only the list.
 func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
-	t := s.Translator
+	t := s.tr()
 	p := reviewPage{page: s.page(r, "review", t.T("nav_review")), ImportsOff: s.Wake == nil}
 	q := r.URL.Query()
 	for _, done := range []struct{ name, kind, text string }{
@@ -78,11 +78,11 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 
 // linkView says where an import stands and what can be done about it.
 func (s *server) linkView(i *store.Import) linkView {
-	t := s.Translator
+	t := s.tr()
 	v := linkView{
 		ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, Cover: smallCover(i.Cover), State: string(i.Status), RecipeID: i.RecipeID, TrashedID: i.TrashedID,
 		CreatedAtISO:   i.CreatedAt.Format(time.RFC3339),
-		CreatedAtLocal: i.CreatedAt.In(s.Location).Format("2006-01-02 15:04"),
+		CreatedAtLocal: i.CreatedAt.In(s.zone()).Format("2006-01-02 15:04"),
 		CanPaste:       s.Wake != nil, CanWrite: true,
 	}
 	if u, err := url.Parse(i.URL()); err == nil && u.Hostname() != "" {
@@ -160,8 +160,8 @@ func (s *server) linkView(i *store.Import) linkView {
 
 // when shows a time of today as "14:05" and any other with its date.
 func (s *server) when(at time.Time) string {
-	at = at.In(s.Location)
-	if at.Format(time.DateOnly) == s.Now().In(s.Location).Format(time.DateOnly) {
+	at = at.In(s.zone())
+	if at.Format(time.DateOnly) == s.Now().In(s.zone()).Format(time.DateOnly) {
 		return at.Format("15:04")
 	}
 	return at.Format("2006-01-02 15:04")
@@ -175,12 +175,12 @@ func (s *server) missing(d *store.Draft) string {
 	}
 	names := make([]string, len(d.Missing))
 	for i, c := range d.Missing {
-		names[i] = s.Translator.T("missing_" + c)
+		names[i] = s.tr().T("missing_" + c)
 		if about := d.Where[c]; len(about) > 0 {
 			names[i] += " (" + strings.Join(about, ", ") + ")"
 		}
 	}
-	return s.Translator.T("import_missing", "What", strings.Join(names, ", "))
+	return s.tr().T("import_missing", "What", strings.Join(names, ", "))
 }
 
 // unchecked counts the marked values of a draft.
@@ -221,7 +221,7 @@ func (s *server) handleAdd(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) addPage(r *http.Request) addPage {
-	return addPage{page: s.page(r, "add", s.Translator.T("nav_add")), uploadView: uploadView{Action: "/videos", Limit: video.Limit}, ImportsOff: s.Wake == nil}
+	return addPage{page: s.page(r, "add", s.tr().T("nav_add")), uploadView: uploadView{Action: "/videos", Limit: video.Limit}, ImportsOff: s.Wake == nil}
 }
 
 // handlePaste saves what was pasted on the "Add" page: a link, perhaps with
@@ -240,11 +240,11 @@ func (s *server) handlePaste(w http.ResponseWriter, r *http.Request) {
 	p.Text = typed
 	switch {
 	case utf8.RuneCountInString(n.Text) > maxText:
-		p.Error = s.Translator.T("error_text_long", "Limit", maxText)
+		p.Error = s.tr().T("error_text_long", "Limit", maxText)
 	case !hasLink && utf8.RuneCountInString(n.Text) < minText:
-		p.Error = s.Translator.T("error_nothing_pasted")
+		p.Error = s.tr().T("error_nothing_pasted")
 	case n.Text != "" && s.Wake == nil:
-		p.Error = s.Translator.T("imports_off")
+		p.Error = s.tr().T("imports_off")
 	default:
 		s.addImport(w, r, "paste", n)
 		return
@@ -408,7 +408,7 @@ func (s *server) handleText(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) textPage(r *http.Request, i *store.Import) textPage {
-	p := textPage{page: s.page(r, "", s.Translator.T("text_title")), ID: i.ID, Title: i.Title, SourceURL: i.SourceURL}
+	p := textPage{page: s.page(r, "", s.tr().T("text_title")), ID: i.ID, Title: i.Title, SourceURL: i.SourceURL}
 	if i.Status == store.NeedsVideo && i.Draft != nil {
 		p.Hint = s.missing(i.Draft)
 	}
@@ -427,11 +427,11 @@ func (s *server) handleSaveText(w http.ResponseWriter, r *http.Request) {
 	message := ""
 	switch n := utf8.RuneCountInString(text); {
 	case s.Wake == nil:
-		message = s.Translator.T("imports_off")
+		message = s.tr().T("imports_off")
 	case n > maxText:
-		message = s.Translator.T("error_text_long", "Limit", maxText)
+		message = s.tr().T("error_text_long", "Limit", maxText)
 	case n < minText:
-		message = s.Translator.T("error_text_short")
+		message = s.tr().T("error_text_short")
 	}
 	if message != "" {
 		p := s.textPage(r, i)
@@ -461,13 +461,13 @@ func draftRecipe(i *store.Import) *store.Recipe {
 
 func (s *server) draftPage(r *http.Request, i *store.Import, recipe *store.Recipe) formPage {
 	p := s.formPage(r, recipe)
-	p.PageTitle = s.Translator.T("form_review")
+	p.PageTitle = s.tr().T("form_review")
 	p.Action, p.Cancel = importAddress(i.ID), "/review?highlight="+strconv.FormatInt(i.ID, 10)
 	if i.Draft != nil && i.Status != store.NoRecipe {
 		p.Note = s.missing(i.Draft)
 	}
 	if i.Status == store.Ready && i.Reason != "" {
-		p.Note = strings.TrimSpace(s.Translator.T("import_not_watched", "Reason", s.Translator.T("reason_"+i.Reason)) + " " + p.Note)
+		p.Note = strings.TrimSpace(s.tr().T("import_not_watched", "Reason", s.tr().T("reason_"+i.Reason)) + " " + p.Note)
 	}
 	p.Ratings = ratingOptions(recipe.Rating)
 	return p
@@ -497,7 +497,7 @@ func (s *server) handleSaveDraft(w http.ResponseWriter, r *http.Request) {
 		recipe := draftRecipe(i)
 		recipe.Rating, _ = readRating(r.PostForm.Get("rating"))
 		p := s.draftPage(r, i, recipe)
-		p.Error = s.Translator.T("error_draft_changed")
+		p.Error = s.tr().T("error_draft_changed")
 		s.render(w, http.StatusConflict, "form", p)
 		return
 	}

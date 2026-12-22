@@ -42,7 +42,7 @@ func (s *server) handleVideoPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) videoPage(r *http.Request, i *store.Import) videoPage {
-	return videoPage{page: s.page(r, "", s.Translator.T("video_title")), uploadView: uploadView{Action: importAddress(i.ID) + "/video", Limit: video.Limit},
+	return videoPage{page: s.page(r, "", s.tr().T("video_title")), uploadView: uploadView{Action: importAddress(i.ID) + "/video", Limit: video.Limit},
 		ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, ImportsOff: s.Wake == nil}
 }
 
@@ -112,7 +112,7 @@ func (s *server) dropVideo(name string) {
 // uploadError answers our script with the plain words, and a form that was
 // sent without it with the page.
 func (s *server) uploadError(w http.ResponseWriter, r *http.Request, template, message string, status int, page func(string) any) {
-	text := s.Translator.T(message)
+	text := s.tr().T(message)
 	if r.Header.Get("Accept") == "text/plain" {
 		http.Error(w, text, status)
 		return

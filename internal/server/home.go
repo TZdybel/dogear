@@ -88,7 +88,7 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	t := s.Translator
+	t := s.tr()
 	p := homePage{page: s.page(r, "home", ""), resultsView: results, Query: f.query}
 	if id, err := strconv.ParseInt(r.URL.Query().Get("trashed"), 10, 64); err == nil {
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_recipe_trashed"), Undo: recipeAddress(id) + "/restore"}
@@ -139,7 +139,7 @@ func (s *server) cardView(c store.Card, look string) cardView {
 func (s *server) categoryNames(codes []string) string {
 	names := make([]string, len(codes))
 	for i, c := range codes {
-		names[i] = s.Translator.T("category_" + c)
+		names[i] = s.tr().T("category_" + c)
 		if i > 0 {
 			names[i] = strings.ToLower(names[i])
 		}

@@ -110,6 +110,11 @@ type RecipeCategory struct {
 	Category string
 }
 
+type Setting struct {
+	Key   string
+	Value string
+}
+
 type Step struct {
 	ID        int64
 	RecipeID  int64

@@ -1,7 +1,8 @@
 // Command dogear runs the Dogear web app.
 //
-// All settings come from environment variables (or the options file named
-// by DOGEAR_OPTIONS_FILE); see the README.
+// What it needs to start, and its keys, come from environment variables (or the
+// options file named by DOGEAR_OPTIONS_FILE); see the README. The rest is set on
+// the Settings page.
 package main
 
 import (
@@ -33,6 +34,7 @@ import (
 	"github.com/TZdybel/dogear/internal/importer"
 	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/server"
+	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/snapshot"
 	"github.com/TZdybel/dogear/internal/social"
 	"github.com/TZdybel/dogear/internal/store"
@@ -58,11 +60,6 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("dogear starting", append([]any{"version", version}, cfg.LogAttrs()...)...)
 
-	tr, err := i18n.New(cfg.Language)
-	if err != nil {
-		return fmt.Errorf("configuration: %w", err)
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -81,6 +78,11 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	defer func() { _ = st.Close() }()
+	set, err := openSettings(ctx, cfg, st, logger)
+	if err != nil {
+		return err
+	}
+	logger.Info("settings of the app", set.Current().LogAttrs()...)
 	pictures, err := picture.Open(filepath.Join(cfg.DataDir, "pictures"))
 	if err != nil {
 		return err
@@ -101,7 +103,7 @@ func run(logger *slog.Logger) error {
 	var wake func()
 	sweepVideos := func(context.Context, time.Time) {}
 	if cfg.GeminiKey != "" {
-		worker, err := newWorker(ctx, cfg, st, pictures, videos, logger)
+		worker, err := newWorker(ctx, cfg, set, st, pictures, videos, logger)
 		if err != nil {
 			return err
 		}
@@ -114,32 +116,18 @@ func run(logger *slog.Logger) error {
 		defer stop()
 	}
 
-	// A typed nil would look like a Home Assistant that is set up.
-	var shopping server.HomeAssistant
-	if cfg.ShoppingList != "" {
-		ha, err := homeassistant.New(cfg.HomeAssistantURL, cfg.HomeAssistantToken.Reveal(), cfg.ShoppingList)
-		if err != nil {
-			return fmt.Errorf("configuration: %w", err)
-		}
-		shopping = ha
-	}
-
 	handler, err := server.New(server.Options{
-		Domain:     cfg.Domain,
-		HTTPS:      cfg.TLS,
-		Store:      st,
-		Pictures:   pictures,
-		Videos:     videos,
-		Snapshots:  snapshots,
-		YTDLP:      ytdlpVersion(),
-		Translator: tr,
-		Location:   cfg.Location,
-		Logger:     logger,
-		Version:    version,
-		Wake:       wake,
-
-		ShoppingLists: cfg.ShoppingListButton,
-		HomeAssistant: shopping,
+		Domain:    cfg.Domain,
+		HTTPS:     cfg.TLS,
+		Store:     st,
+		Settings:  set,
+		Pictures:  pictures,
+		Videos:    videos,
+		Snapshots: snapshots,
+		YTDLP:     ytdlpVersion(),
+		Logger:    logger,
+		Version:   version,
+		Wake:      wake,
 	})
 	if err != nil {
 		return err
@@ -171,7 +159,7 @@ func run(logger *slog.Logger) error {
 				return
 			}
 			// The copy comes before anything is deleted for good.
-			if made, err := snapshots.Daily(ctx, time.Now().In(cfg.Location)); err != nil {
+			if made, err := snapshots.Daily(ctx, time.Now().In(set.Current().Location)); err != nil {
 				logger.Error("daily copy of the database", "err", err)
 			} else if made {
 				logger.Info("daily copy of the database made")
@@ -209,7 +197,7 @@ func run(logger *slog.Logger) error {
 
 	// Home Assistant gives a token to every app that it runs.
 	if token := os.Getenv("SUPERVISOR_TOKEN"); token != "" {
-		closePanel := startPanel(ctx, cfg, tr, token, logger)
+		closePanel := startPanel(ctx, cfg, set, token, logger)
 		defer closePanel()
 	}
 
@@ -240,6 +228,18 @@ func run(logger *slog.Logger) error {
 	return nil
 }
 
+// openSettings loads what is set in the app. The token stays here: package
+// settings only gets a way to use it.
+func openSettings(ctx context.Context, cfg config.Config, st *store.Store, logger *slog.Logger) (*settings.Settings, error) {
+	o := settings.Options{Start: cfg.Start, TimeZone: cfg.TimeZone, UsualHomeAssistant: cfg.UsualHomeAssistant, Logger: logger}
+	if cfg.HomeAssistantToken != "" {
+		o.Connect = func(address, entity string) (settings.HomeAssistant, error) {
+			return homeassistant.New(address, cfg.HomeAssistantToken.Reveal(), entity)
+		}
+	}
+	return settings.Open(ctx, st, o)
+}
+
 // newTLS returns the built-in HTTPS with the certificate that the settings
 // choose: the user's own files, or one through the domain's DNS service.
 func newTLS(ctx context.Context, cfg config.Config, logger *slog.Logger) (*tls.Config, error) {
@@ -266,12 +266,12 @@ func newTLS(ctx context.Context, cfg config.Config, logger *slog.Logger) (*tls.C
 
 // startPanel serves the page behind the button in Home Assistant. Dogear works
 // without it, so an error is only noted.
-func startPanel(ctx context.Context, cfg config.Config, tr *i18n.Translator, token string, logger *slog.Logger) (stop func()) {
+func startPanel(ctx context.Context, cfg config.Config, set *settings.Settings, token string, logger *slog.Logger) (stop func()) {
 	_, port, _ := net.SplitHostPort(cfg.Listen)
 	srv := &http.Server{
 		Handler: hapanel.Handler(hapanel.Options{
 			Domain: cfg.Domain, HTTPS: cfg.TLS, Port: port, API: hapanel.SupervisorAPI, Token: token,
-			Lang: tr.Lang(), Text: tr.T("panel_open"), Elsewhere: tr.T("panel_elsewhere"), Logger: logger,
+			Translator: func() *i18n.Translator { return set.Current().Translator }, Logger: logger,
 		}),
 		ReadTimeout:    10 * time.Second,
 		WriteTimeout:   10 * time.Second,
@@ -310,8 +310,9 @@ func ytdlpVersion() string {
 	return strings.TrimSpace(string(version))
 }
 
-func newWorker(ctx context.Context, cfg config.Config, st *store.Store, pictures *picture.Folder, videos *video.Folder, logger *slog.Logger) (*importer.Worker, error) {
-	gemini, err := ai.NewGemini(ctx, cfg.GeminiKey.Reveal(), cmp.Or(cfg.GeminiModel, ai.DefaultModel), "")
+func newWorker(ctx context.Context, cfg config.Config, set *settings.Settings, st *store.Store, pictures *picture.Folder, videos *video.Folder, logger *slog.Logger) (*importer.Worker, error) {
+	model := func() string { return cmp.Or(set.Current().GeminiModel, ai.DefaultModel) }
+	gemini, err := ai.NewGemini(ctx, cfg.GeminiKey.Reveal(), model, "")
 	if err != nil {
 		return nil, err
 	}

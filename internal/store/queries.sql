@@ -328,3 +328,10 @@ FROM ingredients i
 JOIN ingredient_sections s ON s.id = i.section_id
 JOIN recipes r ON r.id = s.recipe_id
 WHERE r.deleted_at IS NULL AND i.unit = '' AND i.amount IS NOT NULL AND i.name_after_amount <> '';
+
+-- name: ListSettings :many
+SELECT * FROM settings;
+
+-- name: SaveSetting :exec
+INSERT INTO settings (key, value) VALUES (?, ?)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value;

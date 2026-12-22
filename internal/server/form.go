@@ -42,7 +42,7 @@ func (s *server) handleEdit(w http.ResponseWriter, r *http.Request) {
 
 // formPage shows a recipe in the form. A recipe without a number is new.
 func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
-	t := s.Translator
+	t := s.tr()
 	p := formPage{
 		page:        s.page(r, "", t.T("form_new")),
 		Action:      "/recipes",
@@ -163,7 +163,7 @@ func (s *server) formError(w http.ResponseWriter, r *http.Request, recipe *store
 }
 
 func (s *server) renderError(w http.ResponseWriter, r *http.Request, p formPage, message string) {
-	p.Error = s.Translator.T(message)
+	p.Error = s.tr().T(message)
 	p.Agreed, p.AgreedSteps = r.PostForm["agreed"], r.PostForm["agreed_step"]
 	// Show numbers as typed, also when they are the problem.
 	p.Servings, p.Prep, p.Cook = r.PostForm.Get("servings"), r.PostForm.Get("prep"), r.PostForm.Get("cook")
@@ -292,7 +292,7 @@ func readSteps(f url.Values, current *store.Recipe) []store.Step {
 func (s *server) recipeLanguage(lines []string, preferred string) string {
 	best := preferred
 	if s.ingredients[best] == nil {
-		best = s.Translator.Lang()
+		best = s.tr().Lang()
 	}
 	most := s.ingredients[best].Reads(lines)
 	for _, lang := range i18n.Supported {
@@ -341,14 +341,14 @@ func (s *server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	var tooBig *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooBig), errors.Is(err, picture.ErrTooLarge):
-		http.Error(w, s.Translator.T("error_picture_size"), http.StatusRequestEntityTooLarge)
+		http.Error(w, s.tr().T("error_picture_size"), http.StatusRequestEntityTooLarge)
 		return
 	case errors.Is(err, picture.ErrFormat):
 		s.Logger.Info("rejected a picture", "bytes", len(data), "looks_like", http.DetectContentType(data))
-		http.Error(w, s.Translator.T("error_picture_type"), http.StatusUnsupportedMediaType)
+		http.Error(w, s.tr().T("error_picture_type"), http.StatusUnsupportedMediaType)
 		return
 	case errors.Is(err, errNoFile):
-		http.Error(w, s.Translator.T("cover_failed"), http.StatusBadRequest)
+		http.Error(w, s.tr().T("cover_failed"), http.StatusBadRequest)
 		return
 	case err != nil:
 		s.fail(w, "storing picture", err)

@@ -10,7 +10,18 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/TZdybel/dogear/internal/i18n"
 )
+
+func in(t *testing.T, lang string) func() *i18n.Translator {
+	t.Helper()
+	tr, err := i18n.New(lang)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() *i18n.Translator { return tr }
+}
 
 func get(h http.Handler, path, from string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest("GET", path, nil)
@@ -31,7 +42,7 @@ func TestHandler(t *testing.T) {
 	}))
 	defer api.Close()
 	var log bytes.Buffer
-	o := Options{Domain: "dogear.example.com", HTTPS: true, Port: "8443", API: api.URL, Token: "token", Lang: "pl", Text: "Otwórz Dogear", Logger: slog.New(slog.NewTextHandler(&log, nil))}
+	o := Options{Domain: "dogear.example.com", HTTPS: true, Port: "8443", API: api.URL, Token: "token", Translator: in(t, "pl"), Logger: slog.New(slog.NewTextHandler(&log, nil))}
 	for _, c := range []struct {
 		name, answer string
 		status       int
@@ -81,7 +92,7 @@ func TestWithoutDomain(t *testing.T) {
 		_, _ = io.WriteString(w, answer)
 	}))
 	defer api.Close()
-	o := Options{Port: "8443", API: api.URL, Token: "token", Lang: "en", Text: "Open Dogear", Elsewhere: "Open it at home", Logger: slog.New(slog.DiscardHandler)}
+	o := Options{Port: "8443", API: api.URL, Token: "token", Translator: in(t, "en"), Logger: slog.New(slog.DiscardHandler)}
 	for _, c := range []struct {
 		name, answer string
 		status       int
@@ -94,8 +105,25 @@ func TestWithoutDomain(t *testing.T) {
 	} {
 		answer, status = c.answer, c.status
 		body := get(Handler(o), "/", supervisor+":1").Body.String()
-		if !strings.Contains(body, `data-port="`+c.port+`"`) || !strings.Contains(body, `<p id="elsewhere" hidden>Open it at home</p>`) || strings.Contains(body, "href=") {
+		if !strings.Contains(body, `data-port="`+c.port+`"`) || !strings.Contains(body, `<p id="elsewhere" hidden>Dogear has no domain yet`) || strings.Contains(body, "href=") {
 			t.Errorf("%s: %s", c.name, body)
+		}
+	}
+}
+
+// TestLanguage: the button follows the language when it changes.
+func TestLanguage(t *testing.T) {
+	now := in(t, "en")
+	h := Handler(Options{Port: "8443", API: "http://127.0.0.1:1", Translator: func() *i18n.Translator { return now() }, Logger: slog.New(slog.DiscardHandler)})
+	for _, c := range []struct{ lang, text, elsewhere string }{
+		{"en", "Open Dogear", "Dogear has no domain yet"}, {"pl", "Otwórz Dogear", "Dogear nie ma jeszcze domeny"},
+	} {
+		now = in(t, c.lang)
+		body := get(h, "/", supervisor+":1").Body.String()
+		for _, want := range []string{`<html lang="` + c.lang + `">`, c.text, c.elsewhere} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: lacks %q: %s", c.lang, want, body)
+			}
 		}
 	}
 }

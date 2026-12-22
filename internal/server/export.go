@@ -95,11 +95,11 @@ type (
 // being sent, one recipe and one picture at a time.
 func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-		http.Error(w, s.Translator.T("error_forbidden"), http.StatusForbidden)
+		http.Error(w, s.tr().T("error_forbidden"), http.StatusForbidden)
 		return
 	}
 	if !s.exporting.TryLock() {
-		http.Error(w, s.Translator.T("error_export_busy"), http.StatusServiceUnavailable)
+		http.Error(w, s.tr().T("error_export_busy"), http.StatusServiceUnavailable)
 		return
 	}
 	defer s.exporting.Unlock()
@@ -109,7 +109,7 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(uploadTime))
-	now := s.Now().In(s.Location)
+	now := s.Now().In(s.zone())
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Disposition", `attachment; filename="dogear-`+now.Format(time.DateOnly)+`.zip"`)

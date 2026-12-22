@@ -4,8 +4,8 @@
 // Home Assistant lives on the home network, which internal/fetch refuses on
 // purpose. So this package has its own connection, which reaches only the
 // address in the settings, and it can run only the one entity named there.
-// Nothing a person sends to Dogear can choose another address, action or
-// entity.
+// Anyone at home can change both on the Settings page. Nothing else in a
+// request can choose another address, action or entity.
 package homeassistant
 
 import (

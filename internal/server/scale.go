@@ -72,7 +72,7 @@ type timesView struct {
 }
 
 func (s *server) servingsView(id int64, sc scale, sections []store.Section) servingsView {
-	t := s.Translator
+	t := s.tr()
 	address := recipeAddress(id)
 	v := servingsView{Stated: sc.stated, Address: address}
 	for _, sec := range sections {

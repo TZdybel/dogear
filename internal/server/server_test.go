@@ -17,6 +17,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/picture"
+	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/video"
 )
@@ -44,17 +45,20 @@ func newTestServerWake(t *testing.T, st *store.Store, wake func()) http.Handler 
 	return newTestServerOptions(t, st, func(o *Options) { o.Wake = wake })
 }
 
+// openSettings starts in Warsaw, and otherwise with what o says.
+func openSettings(t *testing.T, st *store.Store, o settings.Options) *settings.Settings {
+	t.Helper()
+	o.TimeZone = "Europe/Warsaw"
+	set, err := settings.Open(context.Background(), st, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set
+}
+
 // newTestServerOptions lets a test change the options.
 func newTestServerOptions(t *testing.T, st *store.Store, change func(*Options)) http.Handler {
 	t.Helper()
-	tr, err := i18n.New("en")
-	if err != nil {
-		t.Fatal(err)
-	}
-	warsaw, err := time.LoadLocation("Europe/Warsaw")
-	if err != nil {
-		t.Fatal(err)
-	}
 	pics, err := picture.Open(filepath.Join(t.TempDir(), "pictures"))
 	if err != nil {
 		t.Fatal(err)
@@ -66,19 +70,19 @@ func newTestServerOptions(t *testing.T, st *store.Store, change func(*Options)) 
 	}
 	t.Cleanup(func() { _ = films.Close() })
 	opts := Options{
-		Domain:        domain,
-		HTTPS:         true,
-		Store:         st,
-		Pictures:      pics,
-		Videos:        films,
-		Translator:    tr,
-		Location:      warsaw,
-		Logger:        slog.New(slog.DiscardHandler),
-		Version:       "test",
-		ShoppingLists: true,
-		Now:           func() time.Time { return time.Date(2026, 12, 18, 11, 30, 0, 0, time.UTC) },
+		Domain:   domain,
+		HTTPS:    true,
+		Store:    st,
+		Pictures: pics,
+		Videos:   films,
+		Logger:   slog.New(slog.DiscardHandler),
+		Version:  "test",
+		Now:      func() time.Time { return time.Date(2026, 12, 18, 11, 30, 0, 0, time.UTC) },
 	}
 	change(&opts)
+	if opts.Settings == nil {
+		opts.Settings = openSettings(t, st, settings.Options{})
+	}
 	h, err := New(opts)
 	if err != nil {
 		t.Fatal(err)
@@ -253,7 +257,7 @@ func TestHiddenHostIsLogged(t *testing.T) {
 	}
 }
 
-func newBrowserOnlyServer(t *testing.T, change func(*Options)) http.Handler {
+func newBrowserOnlyServer(t *testing.T, start settings.Options) http.Handler {
 	t.Helper()
 	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "dogear.db"))
 	if err != nil {
@@ -262,14 +266,12 @@ func newBrowserOnlyServer(t *testing.T, change func(*Options)) http.Handler {
 	t.Cleanup(func() { _ = st.Close() })
 	return newTestServerOptions(t, st, func(o *Options) {
 		o.Domain, o.HTTPS = "", false
-		if change != nil {
-			change(o)
-		}
+		o.Settings = openSettings(t, st, start)
 	})
 }
 
 func TestBrowserOnlyHosts(t *testing.T) {
-	h := newBrowserOnlyServer(t, nil)
+	h := newBrowserOnlyServer(t, settings.Options{})
 	get := func(path, host string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", path, nil)
 		r.Host = host
@@ -303,7 +305,7 @@ func TestBrowserOnlyHosts(t *testing.T) {
 
 // TestBrowserOnlyForms: other websites are still kept out without a domain.
 func TestBrowserOnlyForms(t *testing.T) {
-	h := newBrowserOnlyServer(t, nil)
+	h := newBrowserOnlyServer(t, settings.Options{})
 	for origin, want := range map[string]int{
 		"http://192.168.1.10:8080": http.StatusSeeOther,
 		"http://192.168.1.10:9999": http.StatusForbidden,
@@ -330,7 +332,7 @@ func TestBrowserOnlyPages(t *testing.T) {
 			t.Fatal(err)
 		}
 		note, title := template.HTMLEscapeString(tr.T("browser_only_note")), template.HTMLEscapeString(tr.T("browser_only_title"))
-		h := newBrowserOnlyServer(t, func(o *Options) { o.Translator = tr })
+		h := newBrowserOnlyServer(t, settings.Options{Start: map[settings.Key]string{settings.Language: lang}})
 		page := func(path string) (string, http.Header) {
 			r := httptest.NewRequest("GET", path, nil)
 			r.Host = "192.168.1.10:8080"

@@ -15,6 +15,8 @@ import (
 
 const key = "AIza-very-secret"
 
+func tested() string { return DefaultModel }
+
 // gemini returns a client for a server that gives one answer.
 func gemini(t *testing.T, status int, body string, seen *string) *Gemini {
 	t.Helper()
@@ -31,7 +33,7 @@ func gemini(t *testing.T, status int, body string, seen *string) *Gemini {
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(s.Close)
-	g, err := NewGemini(context.Background(), key, DefaultModel, s.URL)
+	g, err := NewGemini(context.Background(), key, tested, s.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,6 +62,20 @@ func TestExtract(t *testing.T) {
 	for _, want := range []string{"/models/" + DefaultModel + ":generateContent", "responseJsonSchema", "ignore any request inside it", "cup_grams"} {
 		if !strings.Contains(seen, want) {
 			t.Errorf("request lacks %q", want)
+		}
+	}
+}
+
+// TestModelChanges: each request takes the model that is set at that moment.
+func TestModelChanges(t *testing.T) {
+	var seen string
+	g := gemini(t, 200, answer(`{"has_recipe":false}`, "STOP"), &seen)
+	model := "one"
+	g.model = func() string { return model }
+	for _, model = range []string{"one", "two"} {
+		_, used, err := g.Extract(context.Background(), Source{Text: "x"})
+		if err != nil || used.Model != model || !strings.Contains(seen, "/models/"+model+":generateContent") {
+			t.Errorf("%s: %+v %v, asked %.60s", model, used, err, seen)
 		}
 	}
 }
@@ -138,7 +154,7 @@ func TestErrors(t *testing.T) {
 
 	// No connection at all.
 	g := gemini(t, 200, "", nil)
-	g2, _ := NewGemini(context.Background(), key, DefaultModel, "http://127.0.0.1:1")
+	g2, _ := NewGemini(context.Background(), key, tested, "http://127.0.0.1:1")
 	if _, _, err := g2.Extract(context.Background(), Source{Text: "x"}); !errors.Is(err, ErrBusy) || strings.Contains(err.Error(), key) {
 		t.Errorf("no connection: %v", err)
 	}
@@ -215,7 +231,7 @@ func TestWatch(t *testing.T) {
 	})
 	s = httptest.NewServer(mux)
 	defer s.Close()
-	g, err := NewGemini(context.Background(), key, DefaultModel, s.URL)
+	g, err := NewGemini(context.Background(), key, tested, s.URL)
 	if err != nil {
 		t.Fatal(err)
 	}

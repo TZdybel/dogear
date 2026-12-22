@@ -1,6 +1,7 @@
-// Package config loads Dogear's settings from environment variables and,
-// optionally, from a JSON options file (Home Assistant writes one to
-// /data/options.json). Environment variables win over the file.
+// Package config loads what Dogear needs to start, and its keys, from
+// environment variables and, optionally, from a JSON options file (Home
+// Assistant writes one to /data/options.json). Environment variables win over
+// the file. Everything else is in package settings.
 package config
 
 import (
@@ -10,12 +11,11 @@ import (
 	"log/slog"
 	"net"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/TZdybel/dogear/internal/homeassistant"
+	"github.com/TZdybel/dogear/internal/settings"
 )
 
 // Secret holds a value that must never appear in logs or error messages.
@@ -70,29 +70,27 @@ type Config struct {
 	// GeminiKey is the key for the AI that reads recipes. Without it, links
 	// are only saved.
 	GeminiKey Secret
-	// GeminiModel is the AI model, or "" for the one Dogear was tested with.
-	GeminiModel string
-	// Language is the interface language code, such as "en" or "pl".
-	Language string
-	// Location is the time zone used to show times.
-	Location *time.Location
 	// Listen is the address the server listens on, such as ":8443".
 	Listen string
 	// DataDir is the one folder where Dogear stores everything.
 	DataDir string
-	// ShoppingListButton shows the shopping list under a recipe's
-	// ingredients. Off, there is neither the button nor the page.
-	ShoppingListButton bool
-	// ShoppingList is the script or to-do list in Home Assistant that
-	// ingredients can be sent to, such as todo.shopping_list, or "".
-	ShoppingList string
-	// HomeAssistantURL and HomeAssistantToken reach Home Assistant's API.
-	// The token is always one that the user made and gave to Dogear.
-	HomeAssistantURL   string
+	// HomeAssistantToken reaches Home Assistant's API. It is always one that
+	// the user made and gave to Dogear.
 	HomeAssistantToken Secret
+	// UsualHomeAssistant is Home Assistant's address while none is set, or ""
+	// outside Home Assistant.
+	UsualHomeAssistant string
+	// TimeZone is the default time zone. Nobody has checked it: $TZ can hold
+	// more than names, which matters only if no other time zone is set.
+	TimeZone string
+	// Start has the settings that the environment gives. They count only
+	// until Dogear has stored them; see package settings.
+	Start map[settings.Key]string
 }
 
 // options mirrors the JSON options file. Pointers tell "unset" from "empty".
+// Files from older versions can name settings that are in the app now, such
+// as "language". Those are ignored.
 type options struct {
 	Domain             *string `json:"domain"`
 	BuiltinHTTPS       *bool   `json:"builtin_https"`
@@ -102,12 +100,6 @@ type options struct {
 	KeyFile            *string `json:"keyfile"`
 	ACMEEmail          *string `json:"acme_email"`
 	GeminiAPIKey       *string `json:"gemini_api_key"`
-	GeminiModel        *string `json:"gemini_model"`
-	Language           *string `json:"language"`
-	Timezone           *string `json:"timezone"`
-	ShoppingList       *string `json:"shopping_list"`
-	ShoppingListButton *bool   `json:"shopping_list_button"`
-	HAURL              *string `json:"ha_url"`
 	HAToken            *string `json:"ha_token"`
 }
 
@@ -137,15 +129,12 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 	}
 
 	cfg := Config{
-		GeminiModel: strings.TrimSpace(pick("DOGEAR_GEMINI_MODEL", opts.GeminiModel, "")),
-		Domain:      strings.ToLower(strings.TrimSpace(pick("DOGEAR_DOMAIN", opts.Domain, ""))),
-		ACMEEmail:   strings.TrimSpace(pick("DOGEAR_ACME_EMAIL", opts.ACMEEmail, "")),
-		Language:    strings.ToLower(strings.TrimSpace(pick("DOGEAR_LANGUAGE", opts.Language, "en"))),
-		Listen:      pick("DOGEAR_LISTEN", nil, ":8443"),
-		DataDir:     pick("DOGEAR_DATA_DIR", nil, "/data"),
-
-		ShoppingList:     strings.TrimSpace(pick("DOGEAR_SHOPPING_LIST", opts.ShoppingList, "")),
-		HomeAssistantURL: strings.TrimSpace(pick("DOGEAR_HA_URL", opts.HAURL, "")),
+		Domain:    strings.ToLower(strings.TrimSpace(pick("DOGEAR_DOMAIN", opts.Domain, ""))),
+		ACMEEmail: strings.TrimSpace(pick("DOGEAR_ACME_EMAIL", opts.ACMEEmail, "")),
+		Listen:    pick("DOGEAR_LISTEN", nil, ":8443"),
+		DataDir:   pick("DOGEAR_DATA_DIR", nil, "/data"),
+		TimeZone:  pick("TZ", nil, "UTC"),
+		Start:     map[settings.Key]string{},
 	}
 
 	var err error
@@ -167,18 +156,6 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 			return Config{}, fmt.Errorf("DOGEAR_TLS must be true or false, got %q", v)
 		}
 		cfg.TLS, askedForTLS = b, b
-	}
-
-	cfg.ShoppingListButton = true
-	if opts.ShoppingListButton != nil {
-		cfg.ShoppingListButton = *opts.ShoppingListButton
-	}
-	if v, ok := lookup(getenv, "DOGEAR_SHOPPING_LIST_BUTTON"); ok {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return Config{}, fmt.Errorf("DOGEAR_SHOPPING_LIST_BUTTON must be true or false, got %q", v)
-		}
-		cfg.ShoppingListButton = b
 	}
 
 	if cfg.CloudflareToken, err = loadSecret(getenv, readFile, "DOGEAR_CLOUDFLARE_API_TOKEN", opts.CloudflareAPIToken); err != nil {
@@ -206,19 +183,17 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 	// The Supervisor's own token is never used for this: Dogear's app doesn't
 	// ask for Home Assistant's API, so that nothing reaches it unless the
 	// user makes a token. Inside Home Assistant, its address is known.
-	if cfg.HomeAssistantToken != "" && cfg.HomeAssistantURL == "" && getenv("SUPERVISOR_TOKEN") != "" {
-		cfg.HomeAssistantURL = homeassistant.AppURL
+	if getenv("SUPERVISOR_TOKEN") != "" {
+		cfg.UsualHomeAssistant = homeassistant.AppURL
 	}
 
-	tz := pick("DOGEAR_TIMEZONE", opts.Timezone, getenv("TZ"))
-	if tz == "" {
-		tz = "UTC"
+	for _, d := range settings.All {
+		if v := strings.TrimSpace(getenv(d.Variable)); v != "" {
+			if cfg.Start[d.Key], err = settings.Check(d.Key, v); err != nil {
+				return Config{}, fmt.Errorf("%s: %w", d.Variable, err)
+			}
+		}
 	}
-	loc, err := time.LoadLocation(tz)
-	if err != nil {
-		return Config{}, fmt.Errorf("unknown time zone %q", tz)
-	}
-	cfg.Location = loc
 
 	if err := cfg.validate(); err != nil {
 		return Config{}, err
@@ -276,19 +251,12 @@ func (c Config) hasCertSource() bool {
 	return c.OwnCert() || c.CloudflareToken != "" || c.DuckDNSToken != ""
 }
 
-// modelName allows what names of models are made of, because the name
-// becomes part of an address.
-var modelName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
-
 func (c Config) validate() error {
 	if err := c.validateCert(); err != nil {
 		return err
 	}
 	if c.Domain != "" && !validHostname(c.Domain) {
 		return fmt.Errorf("domain %q must be a plain host name such as dogear.example.com, without scheme or port", c.Domain)
-	}
-	if c.GeminiModel != "" && !modelName.MatchString(c.GeminiModel) {
-		return fmt.Errorf("gemini_model %q must be a model name such as gemini-3.5-flash-lite", c.GeminiModel)
 	}
 	if c.Listen == "" {
 		return errors.New("DOGEAR_LISTEN must not be empty")
@@ -298,25 +266,6 @@ func (c Config) validate() error {
 	}
 	if c.DataDir == "" {
 		return errors.New("DOGEAR_DATA_DIR must not be empty")
-	}
-	if c.HomeAssistantURL != "" {
-		if err := homeassistant.CheckURL(c.HomeAssistantURL); err != nil {
-			return fmt.Errorf("DOGEAR_HA_URL %w", err)
-		}
-		if c.HomeAssistantToken == "" {
-			return errors.New("DOGEAR_HA_URL needs a token: set DOGEAR_HA_TOKEN or the ha_token option to a long-lived access token from Home Assistant")
-		}
-	}
-	if c.ShoppingList != "" {
-		if !homeassistant.ValidEntity(c.ShoppingList) {
-			return fmt.Errorf("shopping list %q must be script.<name> or todo.<name>, as Home Assistant shows it", c.ShoppingList)
-		}
-		if !c.ShoppingListButton {
-			return errors.New("a shopping list in Home Assistant needs the shopping list button: turn DOGEAR_SHOPPING_LIST_BUTTON or the shopping_list_button option on, or leave the shopping list empty")
-		}
-		if c.HomeAssistantURL == "" {
-			return errors.New("a shopping list needs a token from Home Assistant: set DOGEAR_HA_TOKEN or the ha_token option, and DOGEAR_HA_URL outside Home Assistant")
-		}
 	}
 	return nil
 }
@@ -380,13 +329,8 @@ func (c Config) LogAttrs() []any {
 		"cert_file", c.CertFile,
 		"key_file", c.KeyFile,
 		"gemini_key_set", c.GeminiKey != "",
-		"language", c.Language,
-		"timezone", c.Location.String(),
 		"listen", c.Listen,
 		"data_dir", c.DataDir,
-		"shopping_list_button", c.ShoppingListButton,
-		"shopping_list", c.ShoppingList,
-		"home_assistant", c.HomeAssistantURL,
 		"home_assistant_token_set", c.HomeAssistantToken != "",
 	}
 }

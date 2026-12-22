@@ -27,8 +27,10 @@ Only the latest version gets fixes.
   go through a small proxy with the same address checks. A new version is taken
   over only if yt-dlp's authors signed it and it is three days old. Files that you
   mount into the container may be readable for it, so mount those with keys inside
-  `/private`, a folder that is closed to it. If yt-dlp could read the private key
-  of your own certificate, Dogear refuses to start.
+  `/private`, a folder that is closed to it. Unless you run the container as another
+  user than root, Dogear refuses to start if yt-dlp could read the private key file
+  of your own certificate. It doesn't check other files, such as those with tokens,
+  and it can't notice a second copy of the key that you mount somewhere else.
 - **Descriptions, web pages, videos and AI answers** are untrusted. Answers must
   fit a fixed format, are checked, and are shown as plain text. Uploaded videos
   are never opened by Dogear itself, only stored and passed on. Uploaded pictures
@@ -38,19 +40,27 @@ Only the latest version gets fixes.
   counted, such as eggs, to learn how they change with the number when a recipe
   is scaled. Without a key for the AI, nothing is sent.
 - **Home Assistant**, if you set up a shopping list, is reached through a
-  connection of its own. It reaches only the address in the settings and follows
-  no redirects. Dogear runs only the one script or adds to the one to-do list from
-  the settings, and sends only lines it builds from the recipe itself: nothing in
-  a request can choose another action. Dogear has no access to Home Assistant
-  until you make a token for it; the Home Assistant app doesn't ask for any.
-- **Keys** come from the settings only. They are never in logs, pages or the
-  export. They are in backups of the data folder.
+  connection of its own. It reaches only the address on the *Settings* page and
+  follows no redirects. Dogear runs only the one script or adds to the one to-do
+  list named there, and sends only lines it builds from the recipe itself: a
+  request to send a list can't choose another address or action. Other websites
+  can't change these settings, because their requests are rejected like all others.
+  People at home can, see below. Dogear has no access to Home Assistant until you
+  make a token for it; the Home Assistant app doesn't ask for any.
+- **Keys** are set only outside the app: in environment variables, files or the
+  Home Assistant app's configuration. No page shows or changes them. They are
+  never in logs, pages or the export. In Home Assistant, backups of the data
+  folder hold them.
 
 ## What it does not protect against
 
 - Anyone on your home network can read, change and delete everything, and send
-  shopping lists to Home Assistant. The trash
-  and the daily copies help after that.
+  shopping lists to Home Assistant. The trash and the daily copies help after that.
+- Anyone on your home network can also change what is on the *Settings* page, for
+  everyone. With a token for Home Assistant, that includes the address it is sent
+  to and the script or to-do list it is used for. So they could run any script, or
+  have the token sent to a device of their own and then do everything its user can.
+  If you don't trust everyone on your network that far, don't give Dogear a token.
 - Without HTTPS, as in browser-only mode, others on your home network could also
   read along.
 - Backups of the data folder hold the private key of a certificate that Dogear got

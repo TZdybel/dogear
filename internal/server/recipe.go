@@ -57,7 +57,7 @@ func (s *server) lines(lang string) *ingredient.Language {
 	if l, ok := s.ingredients[lang]; ok {
 		return l
 	}
-	return s.ingredients[s.Translator.Lang()]
+	return s.ingredients[s.tr().Lang()]
 }
 
 func (s *server) failRecipe(w http.ResponseWriter, r *http.Request, what string, err error) {
@@ -73,7 +73,7 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	if recipe == nil {
 		return
 	}
-	t := s.Translator
+	t := s.tr()
 	p := recipePage{
 		page:        s.page(r, "", recipe.Title),
 		ID:          recipe.ID,
@@ -111,7 +111,7 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	if recipe.CookMinutes != nil {
 		p.Facts = append(p.Facts, factView{t.T("cook_time"), s.duration(*recipe.CookMinutes)})
 	}
-	if s.ShoppingLists {
+	if s.set.ShoppingListButton {
 		p.Shopping = shoppingAddress(recipe.ID, sc)
 	}
 	forms := s.nameForms(r.Context(), recipe, sc)
@@ -147,11 +147,11 @@ func (s *server) duration(minutes int) string {
 	h, m := minutes/60, minutes%60
 	switch {
 	case h == 0:
-		return s.Translator.T("minutes", "Minutes", m)
+		return s.tr().T("minutes", "Minutes", m)
 	case m == 0:
-		return s.Translator.T("hours", "Hours", h)
+		return s.tr().T("hours", "Hours", h)
 	default:
-		return s.Translator.T("hours_minutes", "Hours", h, "Minutes", m)
+		return s.tr().T("hours_minutes", "Hours", h, "Minutes", m)
 	}
 }
 
@@ -167,7 +167,7 @@ func (s *server) handleRating(w http.ResponseWriter, r *http.Request) {
 	}
 	rating, ok := readRating(r.PostForm.Get("rating"))
 	if !ok || !r.PostForm.Has("rating") {
-		http.Error(w, s.Translator.T("error_generic"), http.StatusBadRequest)
+		http.Error(w, s.tr().T("error_generic"), http.StatusBadRequest)
 		return
 	}
 	if err := s.Store.SetRating(r.Context(), id, rating); err != nil {
@@ -237,7 +237,7 @@ func (s *server) handleTrashList(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "loading trash", err)
 		return
 	}
-	t := s.Translator
+	t := s.tr()
 	p := trashPage{page: s.page(r, "", t.T("trash_title")), Hint: t.Plural("trash_hint", store.TrashDays)}
 	for _, i := range items {
 		left := store.TrashDays - int(s.Now().Sub(i.DeletedAt)/(24*time.Hour))

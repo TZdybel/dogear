@@ -21,6 +21,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/TZdybel/dogear/internal/i18n"
 )
 
 const (
@@ -53,12 +55,9 @@ type Options struct {
 	Port   string // Dogear's port in the container, such as "8443"
 	API    string // SupervisorAPI, or another one in tests
 	Token  string // from Home Assistant, for its API
-	Lang   string
-	Text   string // of the link, in case the page can't go on by itself
-	// Elsewhere is shown without a domain, if Home Assistant was opened at a
-	// name that doesn't lead to Dogear.
-	Elsewhere string
-	Logger    *slog.Logger
+	// Translator returns the one for the language that counts now.
+	Translator func() *i18n.Translator
+	Logger     *slog.Logger
 }
 
 // Handler serves the page to Home Assistant and refuses everyone else.
@@ -66,7 +65,15 @@ func Handler(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		data := map[string]string{"Lang": o.Lang, "Text": o.Text, "Elsewhere": o.Elsewhere}
+		tr := o.Translator()
+		data := map[string]string{
+			"Lang": tr.Lang(),
+			// The link, in case the page can't go on by itself.
+			"Text": tr.T("panel_open"),
+			// Shown without a domain, if Home Assistant was opened at a name
+			// that doesn't lead to Dogear.
+			"Elsewhere": tr.T("panel_elsewhere"),
+		}
 		if o.Domain != "" {
 			data["Address"] = o.address(r.Context())
 		} else {

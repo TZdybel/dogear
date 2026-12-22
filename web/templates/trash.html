@@ -23,13 +23,57 @@
     <p>{{t "browser_only_text"}}</p>
     <a class="button" href="https://github.com/TZdybel/dogear/blob/master/docs/https.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "browser_only_guide"}}</a>
   </section>{{end}}
+  <section class="card-box" id="region">
+    <h2>{{t "region_title"}}</h2>
+    {{if eq .Saved "region"}}{{template "setting-saved"}}{{end}}
+    <form method="post" action="/settings#region" autocomplete="off" data-choice>
+      <fieldset class="field"><legend>{{t "language_label"}}</legend>
+        <p class="hint">{{t "language_text"}}</p>
+        <div class="pills">{{range .Languages}}
+          <label class="pill"><input class="sr-only" type="radio" name="language" value="{{.Value}}"{{if .On}} checked{{end}}><span lang="{{.Value}}">{{.Text}}</span></label>{{end}}
+        </div>
+      </fieldset>
+      <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
+    </form>
+    <form method="post" action="/settings#region" autocomplete="off" data-zone>
+      {{template "setting" (dict "Label" (t "timezone_label") "Field" .TimeZone "List" "zones")}}
+      <datalist id="zones"></datalist>
+      <button class="text-button" type="button" data-zone-device="{{t "timezone_device"}}" hidden></button>
+      <button class="button button-small" type="submit">{{t "save"}}</button>
+    </form>
+  </section>
+  <section class="card-box" id="shopping-list">
+    <h2>{{t "shopping_title"}}</h2>
+    {{if eq .Saved "shopping-list"}}{{template "setting-saved"}}{{end}}
+    <form method="post" action="/settings#shopping-list" autocomplete="off" data-choice>
+      <input type="hidden" name="shopping_list_button" value="false">
+      <label class="switch"><span>{{t "shopping_button_label"}}</span><input type="checkbox" name="shopping_list_button" value="true"{{if .ShoppingButton}} checked{{end}}></label>
+      <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
+    </form>
+    <form method="post" action="/settings#shopping-list" autocomplete="off">
+      <h3>{{t "ha_title"}}</h3>
+      {{with .NotSent}}<p class="{{if $.Unfinished}}notice{{else}}hint{{end}}">{{.}}</p>{{end}}
+      {{template "setting" (dict "Label" (t "ha_entity_label") "Field" .ShoppingList)}}
+      {{template "setting" (dict "Label" (t "ha_url_label") "Field" .HomeAssistant)}}
+      <button class="button button-small" type="submit">{{t "save"}}</button>
+    </form>
+  </section>
+  <section class="card-box" id="imports">
+    <h2>{{t "imports_title"}}</h2>
+    {{if eq .Saved "imports"}}{{template "setting-saved"}}{{end}}
+    {{if .ImportsOff}}<p class="hint">{{t "imports_off"}}</p>{{end}}
+    <form method="post" action="/settings#imports" autocomplete="off">
+      {{template "setting" (dict "Label" (t "model_label") "Field" .Model)}}
+      <button class="button button-small" type="submit">{{t "save"}}</button>
+    </form>
+  </section>
   <section class="card-box">
     <h2>{{t "corgi_title"}}</h2>
     <p>{{t "corgi_text"}}</p>
-    <form class="corgi-switch" method="post" action="/settings/corgi" data-corgi>
+    <form class="corgi-switch" method="post" action="/settings/corgi" data-choice>
       <label><input type="radio" name="corgi" value="tori"{{if eq .Look "tori"}} checked{{end}}><img src="{{asset "tori.svg"}}" alt="" width="72" height="80"><span>{{t "corgi_tori"}}</span></label>
       <label><input type="radio" name="corgi" value="dango"{{if eq .Look "dango"}} checked{{end}}><img src="{{asset "dango.svg"}}" alt="" width="72" height="80"><span>{{t "corgi_dango"}}</span></label>
-      <button class="button button-small" type="submit" data-corgi-save>{{t "save"}}</button>
+      <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
     </form>
   </section>
   <section class="card-box">
@@ -56,6 +100,13 @@
   </section>
 </main>
 {{template "foot" .}}{{end}}
+
+{{define "setting-saved"}}<p class="setting-saved" role="status">{{template "icon" "check"}}{{t "setting_saved"}}</p>{{end}}
+
+{{/* One setting that is typed: a label, a field and what to know about it. */}}
+{{define "setting"}}{{$list := .List}}<div class="field"><label for="set-{{.Field.Name}}">{{.Label}}</label>{{with .Field}}
+  <input id="set-{{.Name}}" name="{{.Name}}" type="text" value="{{.Value}}" placeholder="{{.Placeholder}}" maxlength="300" autocapitalize="none" autocorrect="off" spellcheck="false"{{with $list}} list="{{.}}"{{end}} aria-describedby="about-{{.Name}}"{{if .Error}} aria-invalid="true"{{end}}>
+  <p class="hint{{if .Error}} danger{{end}}" id="about-{{.Name}}"{{if .Error}} role="alert"{{end}}>{{if .Error}}{{.Error}}{{else}}{{.Hint}}{{end}}</p>{{end}}</div>{{end}}
 
 {{define "message"}}{{template "head" .}}
 <main class="wrap">

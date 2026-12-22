@@ -1,19 +1,61 @@
 package server
 
 import (
+	"cmp"
+	"errors"
 	"net/http"
 	"strconv"
+
+	"github.com/TZdybel/dogear/internal/ai"
+	"github.com/TZdybel/dogear/internal/settings"
 )
 
-// handleSettings shows what is needed now and then: the export, and what
-// Dogear does by itself.
+// The parts of the settings page that a saved form leads back to.
+const (
+	regionPart   = "region"
+	shoppingPart = "shopping-list"
+	importsPart  = "imports"
+)
+
+// partOf tells which part of the page holds a setting.
+var partOf = map[settings.Key]string{
+	settings.Language: regionPart, settings.TimeZone: regionPart,
+	settings.ShoppingListButton: shoppingPart, settings.ShoppingList: shoppingPart, settings.HomeAssistantURL: shoppingPart,
+	settings.GeminiModel: importsPart,
+}
+
+// handleSettings shows what can be changed while Dogear runs, the export, and
+// what Dogear does by itself.
 func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "settings", s.settingsPage(r))
 }
 
 func (s *server) settingsPage(r *http.Request) settingsPage {
-	t := s.Translator
-	p := settingsPage{page: s.page(r, "", t.T("settings_title")), uploadView: uploadView{Action: "/settings/copy", Limit: maxCopy}, YTDLP: s.YTDLP}
+	set, usual := s.set, s.Settings.UsualHomeAssistant
+	t := set.Translator
+	p := settingsPage{
+		page: s.page(r, "", t.T("settings_title")), uploadView: uploadView{Action: "/settings/copy", Limit: maxCopy}, YTDLP: s.YTDLP,
+		Saved:          r.URL.Query().Get("saved"),
+		TimeZone:       fieldView{Name: string(settings.TimeZone), Value: set.TimeZone, Hint: t.T("timezone_hint")},
+		ShoppingButton: set.ShoppingListButton,
+		ShoppingList:   fieldView{Name: string(settings.ShoppingList), Value: set.ShoppingList, Hint: t.T("ha_entity_hint"), Placeholder: "todo.shopping_list"},
+		HomeAssistant:  fieldView{Name: string(settings.HomeAssistantURL), Value: set.HomeAssistantURL, Hint: t.T("ha_url_hint"), Placeholder: cmp.Or(usual, "http://192.168.1.10:8123")},
+		ImportsOff:     s.Wake == nil,
+		Model:          fieldView{Name: string(settings.GeminiModel), Value: set.GeminiModel, Hint: t.T("model_hint", "Model", ai.DefaultModel), Placeholder: ai.DefaultModel},
+	}
+	for _, l := range s.languages {
+		l.On = l.Value == set.Language
+		p.Languages = append(p.Languages, l)
+	}
+	if usual != "" {
+		p.HomeAssistant.Hint = t.T("ha_url_usual", "Address", usual)
+	}
+	switch {
+	case s.Settings.Connect == nil:
+		p.NotSent, p.Unfinished = t.T("ha_no_token"), set.ShoppingList != "" || set.HomeAssistantURL != ""
+	case set.ShoppingList != "" && set.HomeAssistant == nil:
+		p.NotSent, p.Unfinished = t.T("ha_no_address"), true
+	}
 	if q := r.URL.Query(); q.Has("loaded") {
 		n := func(name string) int { n, _ := strconv.Atoi(q.Get(name)); return n }
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_copy", "Recipes", n("loaded"), "Links", n("links"))}
@@ -31,6 +73,52 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 		}
 	}
 	return p
+}
+
+// handleSaveSettings changes settings for everyone at home. A form sends one
+// or more of them, and those that it leaves out stay as they are.
+func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	values, part := map[settings.Key]string{}, ""
+	for _, d := range settings.All {
+		// The last one counts: a switch that is off sends nothing, so its
+		// form sends "false" before it.
+		if v := r.PostForm[string(d.Key)]; len(v) > 0 {
+			values[d.Key], part = v[len(v)-1], partOf[d.Key]
+		}
+	}
+	if len(values) == 0 {
+		http.Error(w, s.tr().T("error_generic"), http.StatusBadRequest)
+		return
+	}
+	err := s.Settings.Save(r.Context(), values)
+	var refused settings.Refused
+	switch {
+	case errors.As(err, &refused) && (refused[settings.Language] != nil || refused[settings.ShoppingListButton] != nil):
+		// The page offers only what can be chosen.
+		http.Error(w, s.tr().T("error_generic"), http.StatusBadRequest)
+	case refused != nil:
+		p := s.settingsPage(r)
+		for _, f := range []*fieldView{&p.TimeZone, &p.ShoppingList, &p.HomeAssistant, &p.Model} {
+			key := settings.Key(f.Name)
+			if v, ok := values[key]; ok {
+				f.Value = v // what was typed, also next to the one that is refused
+			}
+			switch why := refused[key]; {
+			case errors.Is(why, settings.ErrLong):
+				f.Error = s.tr().T("refused_long", "Limit", settings.MaxLength)
+			case why != nil:
+				f.Error = s.tr().T("refused_" + f.Name)
+			}
+		}
+		s.render(w, http.StatusUnprocessableEntity, "settings", p)
+	case err != nil:
+		s.fail(w, "saving settings", err)
+	default:
+		http.Redirect(w, r, "/settings?saved="+part+"#"+part, http.StatusSeeOther)
+	}
 }
 
 // corgiLook returns the corgi drawn on pages: Tori, unless the person picked

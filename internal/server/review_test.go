@@ -397,7 +397,7 @@ func TestWithoutKey(t *testing.T) {
 	h := newTestServerWith(t, st)
 	do(h, "POST", "/share", url.Values{"text": {"https://e.com/a"}}, nil)
 	page := body(t, h, "/review", nil)
-	wantText(t, page, "set the Gemini API key", `href="/review/1"`)
+	wantText(t, page, "Dogear needs a Gemini API key", `href="/review/1"`)
 	if strings.Contains(page, "/import") || strings.Contains(page, "/text") {
 		t.Error("an import is offered without a key")
 	}

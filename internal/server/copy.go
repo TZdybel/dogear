@@ -253,7 +253,7 @@ func (s *server) copiedRecipe(e *exportRecipe) store.Recipe {
 		SourceURL: address(e.SourceURL), Original: e.Original, Calories: e.Calories,
 	}
 	if s.ingredients[r.Language] == nil {
-		r.Language = s.Translator.Lang()
+		r.Language = s.tr().Lang()
 	}
 	for _, c := range store.Categories {
 		if slices.Contains(e.Categories, c) {
@@ -372,7 +372,7 @@ func (s *server) copiedImport(e *exportImport) (i store.Import, ok bool) {
 	return i, true
 }
 
-func (s *server) translated(id string) bool { return s.Translator.T(id) != id }
+func (s *server) translated(id string) bool { return s.tr().T(id) != id }
 
 func within(n *int, low, high int) *int {
 	if n == nil || *n < low || *n > high {

@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
+
+	"github.com/TZdybel/dogear/internal/settings"
 )
 
 const fakeToken = "cf-test-token-1234567890"
@@ -35,8 +38,8 @@ func TestLoadFromEnv(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Domain != "dogear.example.com" || !cfg.TLS || cfg.Language != "pl" ||
-		cfg.Location.String() != "Europe/Warsaw" || cfg.Listen != ":8443" || cfg.DataDir != "/data" {
+	if cfg.Domain != "dogear.example.com" || !cfg.TLS || cfg.Start[settings.Language] != "pl" ||
+		cfg.Start[settings.TimeZone] != "Europe/Warsaw" || cfg.Listen != ":8443" || cfg.DataDir != "/data" {
 		t.Errorf("unexpected config: %+v", cfg)
 	}
 	if cfg.CloudflareToken.Reveal() != fakeToken {
@@ -45,11 +48,10 @@ func TestLoadFromEnv(t *testing.T) {
 }
 
 func TestOptionsFileAndEnvPrecedence(t *testing.T) {
-	opts := `{"domain":"from-file.example.com","builtin_https":true,"cloudflare_api_token":"` + fakeToken + `","language":"pl","timezone":"Europe/Warsaw","acme_email":""}`
+	opts := `{"domain":"from-file.example.com","builtin_https":true,"cloudflare_api_token":"` + fakeToken + `","acme_email":"file@example.com"}`
 	cfg, err := Load(env(map[string]string{
 		"DOGEAR_OPTIONS_FILE": "/data/options.json",
-		"DOGEAR_LANGUAGE":     "en", // env wins
-		"TZ":                  "UTC",
+		"DOGEAR_ACME_EMAIL":   "env@example.com",
 	}), files(map[string]string{"/data/options.json": opts}))
 	if err != nil {
 		t.Fatal(err)
@@ -57,11 +59,63 @@ func TestOptionsFileAndEnvPrecedence(t *testing.T) {
 	if cfg.Domain != "from-file.example.com" {
 		t.Errorf("domain = %q", cfg.Domain)
 	}
-	if cfg.Language != "en" {
-		t.Errorf("env should win over file, language = %q", cfg.Language)
+	if cfg.ACMEEmail != "env@example.com" {
+		t.Errorf("env should win over file, e-mail = %q", cfg.ACMEEmail)
 	}
-	if cfg.Location.String() != "Europe/Warsaw" {
-		t.Errorf("file timezone should win over TZ, got %q", cfg.Location)
+}
+
+// TestOldOptionsFile: an options file from before the settings moved into the
+// app still loads. What moved is ignored, whatever it holds.
+func TestOldOptionsFile(t *testing.T) {
+	for _, moved := range []string{
+		`"gemini_model":"gemini-x","language":"pl","timezone":"Europe/Warsaw","shopping_list_button":true,"shopping_list":"todo.list","ha_url":"http://192.168.1.10:8123"`,
+		`"gemini_model":"","language":"xx","timezone":"Mars/Base","shopping_list_button":false,"shopping_list":"light.kitchen","ha_url":"ha.local"`,
+		`"gemini_model":null,"language":5,"shopping_list_button":"maybe"`,
+	} {
+		cfg, err := Load(env(map[string]string{"DOGEAR_OPTIONS_FILE": "/o.json", "TZ": "Europe/Berlin"}),
+			files(map[string]string{"/o.json": `{"domain":"dogear.example.com","builtin_https":false,"ha_token":"ha-token",` + moved + `}`}))
+		if err != nil {
+			t.Errorf("%s: %v", moved, err)
+			continue
+		}
+		if cfg.Domain != "dogear.example.com" || cfg.HomeAssistantToken.Reveal() != "ha-token" || len(cfg.Start) != 0 || cfg.TimeZone != "Europe/Berlin" {
+			t.Errorf("%s: %+v", moved, cfg)
+		}
+	}
+}
+
+// TestStartValues: the environment gives the settings of the app their first
+// values, checked and in the form in which they are stored.
+func TestStartValues(t *testing.T) {
+	cfg, err := Load(env(map[string]string{
+		"DOGEAR_LANGUAGE": " PL ", "DOGEAR_TIMEZONE": "Europe/Warsaw", "DOGEAR_GEMINI_MODEL": "gemini-x", "TZ": "Asia/Tokyo",
+		"DOGEAR_SHOPPING_LIST_BUTTON": "0", "DOGEAR_SHOPPING_LIST": "script.list", "DOGEAR_HA_URL": "http://ha.local:8123",
+	}), files(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[settings.Key]string{
+		settings.Language: "pl", settings.TimeZone: "Europe/Warsaw", settings.GeminiModel: "gemini-x",
+		settings.ShoppingListButton: "false", settings.ShoppingList: "script.list", settings.HomeAssistantURL: "http://ha.local:8123",
+	}
+	if !maps.Equal(cfg.Start, want) || cfg.TimeZone != "Asia/Tokyo" {
+		t.Errorf("%+v", cfg)
+	}
+	cfg, err = Load(env(map[string]string{"DOGEAR_LANGUAGE": "", "DOGEAR_GEMINI_MODEL": " "}), files(nil))
+	if err != nil || len(cfg.Start) != 0 || cfg.TimeZone != "UTC" {
+		t.Errorf("without variables: %+v %v", cfg, err)
+	}
+	for variable, value := range map[string]string{
+		"DOGEAR_LANGUAGE": "xx", "DOGEAR_TIMEZONE": "Mars/Base", "DOGEAR_GEMINI_MODEL": "../other?x",
+		"DOGEAR_SHOPPING_LIST_BUTTON": "maybe", "DOGEAR_SHOPPING_LIST": "light.kitchen", "DOGEAR_HA_URL": "http://me:pass-word@ha.local",
+	} {
+		if _, err := Load(env(map[string]string{variable: strings.Repeat("a", 60_000)}), files(nil)); err == nil || !strings.HasPrefix(err.Error(), variable+": longer than 300") {
+			t.Errorf("a long %s: %.200v", variable, err)
+		}
+		_, err := Load(env(map[string]string{variable: value}), files(nil))
+		if err == nil || !strings.Contains(err.Error(), variable) || strings.Contains(err.Error(), "pass-word") {
+			t.Errorf("%s=%s: %v", variable, value, err)
+		}
 	}
 }
 
@@ -86,8 +140,8 @@ func TestTLSOffNeedsNoToken(t *testing.T) {
 	if cfg.TLS {
 		t.Error("TLS should be off")
 	}
-	if cfg.Location.String() != "UTC" {
-		t.Errorf("default time zone = %q", cfg.Location)
+	if cfg.TimeZone != "UTC" {
+		t.Errorf("default time zone = %q", cfg.TimeZone)
 	}
 }
 
@@ -255,7 +309,7 @@ func TestTokenNeverPrinted(t *testing.T) {
 }
 
 func TestGeminiSettings(t *testing.T) {
-	files := map[string]string{"/key": " from-file\n", "/options": `{"domain":"a.example.com","builtin_https":false,"gemini_api_key":"from-options","gemini_model":""}`}
+	files := map[string]string{"/key": " from-file\n", "/options": `{"domain":"a.example.com","builtin_https":false,"gemini_api_key":"from-options"}`}
 	read := func(name string) ([]byte, error) { return []byte(files[name]), nil }
 	load := func(env map[string]string) (Config, error) {
 		env["DOGEAR_DOMAIN"], env["DOGEAR_TLS"] = "a.example.com", "false"
@@ -275,86 +329,38 @@ func TestGeminiSettings(t *testing.T) {
 			t.Errorf("the key is visible: %s", shown)
 		}
 	}
-	if _, err := load(map[string]string{"DOGEAR_GEMINI_MODEL": "../other?x"}); err == nil {
-		t.Error("a model name that changes the address was accepted")
-	}
 }
 
-func TestShoppingList(t *testing.T) {
-	const haToken = "ha-test-token-0987654321"
-	base := func(m map[string]string) map[string]string {
-		m["DOGEAR_DOMAIN"], m["DOGEAR_TLS"] = "dogear.example.com", "false"
-		return m
-	}
-	cfg, err := Load(env(base(map[string]string{
-		"DOGEAR_SHOPPING_LIST": "todo.shopping_list", "DOGEAR_HA_URL": "http://192.168.1.10:8123", "DOGEAR_HA_TOKEN": haToken,
-	})), files(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.ShoppingList != "todo.shopping_list" || cfg.HomeAssistantURL != "http://192.168.1.10:8123" || cfg.HomeAssistantToken.Reveal() != haToken {
-		t.Errorf("unexpected config: %+v", cfg)
+// TestHomeAssistant: the token is the user's own, and the usual address is
+// known only inside Home Assistant.
+func TestHomeAssistant(t *testing.T) {
+	const haToken, supervisorToken = "ha-test-token-0987654321", "supervisor-token-never-used"
+	cfg, err := Load(env(map[string]string{"DOGEAR_HA_TOKEN": haToken}), files(nil))
+	if err != nil || cfg.HomeAssistantToken.Reveal() != haToken || cfg.UsualHomeAssistant != "" {
+		t.Fatalf("%+v %v", cfg, err)
 	}
 	var log bytes.Buffer
 	slog.New(slog.NewTextHandler(&log, nil)).Info("start", cfg.LogAttrs()...)
 	if strings.Contains(log.String(), haToken) || strings.Contains(fmt.Sprintf("%+v %#v", cfg, cfg), haToken) {
 		t.Error("the Home Assistant token was printed")
 	}
-
-	// Inside Home Assistant, the user's token is enough: the address is known.
-	const supervisorToken = "supervisor-token-never-used"
-	app := func(opts string) (Config, error) {
-		return Load(env(map[string]string{"DOGEAR_OPTIONS_FILE": "/data/options.json", "SUPERVISOR_TOKEN": supervisorToken}),
-			files(map[string]string{"/data/options.json": `{"domain":"dogear.example.com","builtin_https":false` + opts + `}`}))
+	for options, want := range map[string]string{`{"ha_token":"` + haToken + `"}`: haToken, `{}`: ""} {
+		cfg, err = Load(env(map[string]string{"DOGEAR_OPTIONS_FILE": "/o.json", "SUPERVISOR_TOKEN": supervisorToken}), files(map[string]string{"/o.json": options}))
+		if err != nil || cfg.UsualHomeAssistant != "http://homeassistant:8123" || cfg.HomeAssistantToken.Reveal() != want {
+			t.Errorf("inside Home Assistant with %s: %+v %v", options, cfg, err)
+		}
 	}
-	cfg, err = app(`,"shopping_list":"script.dogear","ha_token":"` + haToken + `"`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.ShoppingList != "script.dogear" || cfg.HomeAssistantURL != "http://homeassistant:8123" || cfg.HomeAssistantToken.Reveal() != haToken {
-		t.Errorf("inside Home Assistant: %+v", cfg)
-	}
-	cfg, err = app(`,"shopping_list":"todo.list","ha_token":"` + haToken + `","ha_url":"https://ha.example.com"`)
-	if err != nil || cfg.HomeAssistantURL != "https://ha.example.com" {
-		t.Errorf("inside Home Assistant, own address: %+v %v", cfg, err)
-	}
-	// Without the user's token, the Supervisor's is never taken instead.
-	cfg, err = app(``)
-	if err != nil || cfg.HomeAssistantURL != "" || cfg.HomeAssistantToken != "" {
-		t.Errorf("no token: %+v %v", cfg, err)
-	}
-	if _, err := app(`,"shopping_list":"todo.list"`); err == nil {
-		t.Error("a shopping list without a token was accepted")
-	}
-
-	if !cfg.ShoppingListButton {
-		t.Error("the button should be on by default")
-	}
-	cfg, err = Load(env(base(map[string]string{"DOGEAR_SHOPPING_LIST_BUTTON": "false"})), files(nil))
-	if err != nil || cfg.ShoppingListButton {
-		t.Errorf("button off: %+v %v", cfg, err)
-	}
-	cfg, err = app(`,"shopping_list_button":false`)
-	if err != nil || cfg.ShoppingListButton {
-		t.Errorf("button off in Home Assistant: %+v %v", cfg, err)
-	}
-
+	// These say something only together, and in the app they can change one by
+	// one. So none of them stops Dogear.
 	for name, e := range map[string]map[string]string{
-		"button off":        {"DOGEAR_SHOPPING_LIST_BUTTON": "false", "DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_URL": "http://ha.local:8123", "DOGEAR_HA_TOKEN": haToken},
-		"bad button":        {"DOGEAR_SHOPPING_LIST_BUTTON": "maybe"},
-		"not an entity":     {"DOGEAR_SHOPPING_LIST": "light.kitchen", "DOGEAR_HA_URL": "http://ha.local:8123", "DOGEAR_HA_TOKEN": haToken},
-		"no Home Assistant": {"DOGEAR_SHOPPING_LIST": "todo.list"},
-		"no token":          {"DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_URL": "http://ha.local:8123"},
-		"bad address":       {"DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_URL": "ha.local:8123", "DOGEAR_HA_TOKEN": haToken},
+		"button off":          {"DOGEAR_SHOPPING_LIST_BUTTON": "false", "DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_URL": "http://ha.local:8123", "DOGEAR_HA_TOKEN": haToken},
+		"only a list":         {"DOGEAR_SHOPPING_LIST": "todo.list"},
+		"only an address":     {"DOGEAR_HA_URL": "http://ha.local:8123"},
+		"no token":            {"DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_URL": "http://ha.local:8123"},
+		"a token, no address": {"DOGEAR_SHOPPING_LIST": "todo.list", "DOGEAR_HA_TOKEN": haToken},
 	} {
-		t.Run(name, func(t *testing.T) {
-			_, err := Load(env(base(e)), files(nil))
-			if err == nil {
-				t.Fatal("expected an error")
-			}
-			if strings.Contains(err.Error(), haToken) {
-				t.Error("the error shows the token")
-			}
-		})
+		if _, err := Load(env(e), files(nil)); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

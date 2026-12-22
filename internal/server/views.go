@@ -211,11 +211,11 @@ type ratingView struct {
 }
 
 func (s *server) ratingView(id int64, rating *int) ratingView {
-	v := ratingView{ID: id, Text: s.Translator.T("rating_none")}
+	v := ratingView{ID: id, Text: s.tr().T("rating_none")}
 	if rating != nil {
 		v.Value = strconv.Itoa(*rating)
 		v.Top = *rating >= topRating
-		v.Text = s.Translator.T("rating_out_of_ten", "Rating", v.Value)
+		v.Text = s.tr().T("rating_out_of_ten", "Rating", v.Value)
 	}
 	v.Options = ratingOptions(rating)[1:]
 	return v
@@ -361,6 +361,26 @@ type settingsPage struct {
 	Error      string
 	Snapshot   string // when the last daily copy was made, or ""
 	YTDLP      string // its version, or ""
+
+	Saved          string // the part of the page whose form was just saved
+	Languages      []option
+	TimeZone       fieldView
+	ShoppingButton bool
+	ShoppingList   fieldView
+	HomeAssistant  fieldView // its address
+	NotSent        string    // why lists don't go to Home Assistant, or ""
+	Unfinished     bool      // someone wants them to
+	ImportsOff     bool      // there is no key for the AI
+	Model          fieldView
+}
+
+// fieldView is a setting that people type.
+type fieldView struct {
+	Name        string
+	Value       string
+	Hint        string
+	Placeholder string
+	Error       string // why the value was refused
 }
 
 type messagePage struct {

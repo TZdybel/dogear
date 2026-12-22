@@ -70,12 +70,31 @@ function setUpWakeLock() {
   }
 }
 
-// Picking a corgi submits the form at once, so the next page shows it.
-function setUpCorgi() {
-  const form = $("[data-corgi]");
+// Picking something in the settings, such as a corgi, submits the form at
+// once, so the next page shows it. Without this script there is a button.
+function setUpChoices() {
+  for (const form of document.querySelectorAll("[data-choice]")) {
+    $("[data-choice-save]", form).hidden = true;
+    form.addEventListener("change", () => form.requestSubmit());
+  }
+}
+
+// The browser knows the names of all time zones and its own one. A list shows
+// only what fits the text in the field, so its own one gets a button.
+function setUpZones() {
+  const form = $("[data-zone]");
   if (!form) return;
-  form.querySelector("[data-corgi-save]").hidden = true;
-  form.addEventListener("change", () => form.requestSubmit());
+  const field = $("input", form), own = $("[data-zone-device]", form);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const all = Intl.supportedValuesOf?.("timeZone") ?? [];
+  $("datalist", form).replaceChildren(...all.map((name) => new Option(name, name)));
+  if (!zone || zone === field.value) return;
+  own.textContent = own.dataset.zoneDevice + " " + zone;
+  own.hidden = false;
+  own.addEventListener("click", () => {
+    field.value = zone;
+    form.requestSubmit();
+  });
 }
 
 // The theme follows the phone until someone picks the other one. The choice
@@ -577,7 +596,8 @@ function tidyAddress() {
 if ($("[data-recipe]")) finishSave();
 tidyAddress();
 setUpTheme();
-setUpCorgi();
+setUpChoices();
+setUpZones();
 setUpWakeLock();
 setUpBackLink();
 setUpForm();
