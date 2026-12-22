@@ -1,5 +1,6 @@
 // Command icons draws Dogear's two corgis, whose folded ear looks like the
-// folded corner of a page: Dango, the first one, and Tori. Run from the
+// folded corner of a page: Tori, and Dango, the first one, drawn the same way
+// in other colours. Run from the
 // repository root:
 //
 //	go run ./tools/icons
@@ -39,108 +40,6 @@ var green = color.RGBA{0x56, 0x80, 0x0a, 0xff}
 type shape struct {
 	fill string
 	path string
-}
-
-// corgi and the pictures made from it are Dango, the first corgi, as the
-// app's first versions drew it.
-var corgi = []shape{
-	// Upright ear.
-	{"#d9853b", "M46 100 C35 66 32 38 41 20 C45 12 53 12 60 19 C77 36 93 54 99 72 Z"},
-	{"#f6cfae", "M56 82 C48 61 45 43 49 32 C62 43 75 56 82 69 Z"},
-	// Flopped ear: its base, behind the head.
-	{"#d9853b", "M101 72 C108 59 117 49 128 42 L164 60 C164 74 159 88 154 100 Z"},
-	// Head.
-	{"#d9853b", "M100 59 C135 57 159 80 165 108 C169 130 153 144 140 154 C127 166 114 175 100 175 C86 175 73 166 60 154 C47 144 31 130 35 108 C41 80 65 57 100 59 Z"},
-	// White blaze and cheeks.
-	{"#fffaf0", "M100 60 C107 70 108 88 111 101 C116 113 139 116 148 136 C142 153 121 175 100 175 C79 175 58 153 52 136 C61 116 84 113 89 101 C92 88 93 70 100 60 Z"},
-	// The fold: the ear's tip hangs over the front, lighter along the crease.
-	{"#a9571f", "M125 43 C141 38 160 45 169 59 C178 74 179 93 171 110 C153 99 134 73 125 43 Z"},
-	{"#c9702c", "M125 43 C141 38 160 45 169 59 C158 51 141 47 125 43 Z"},
-	// Eyes.
-	{"#2a1a10", circle(73, 108, 7.8)},
-	{"#2a1a10", circle(127, 108, 7.8)},
-	{"#ffffff", circle(75.6, 105.2, 2.5)},
-	{"#ffffff", circle(129.6, 105.2, 2.5)},
-	// Tongue, mouth, nose.
-	{"#e8808a", "M92.500 152 C92.500 170 107.500 170 107.500 152 Z"},
-	{"#2a1a10", "M98.200 139 L98.200 148 C95 154 86 154 83 148 C81.500 145.500 78 147 79 149.500 C82 159 96 160 100 152 C104 160 118 159 121 149.500 C122 147 118.500 145.500 117 148 C114 154 105 154 101.800 148 L101.800 139 Z"},
-	{"#2a1a10", "M86.500 129 C86.500 120.500 113.500 120.500 113.500 129 C113.500 137.500 105 142.500 100 142.500 C95 142.500 86.500 137.500 86.500 129 Z"},
-}
-
-// sadCorgi has both ears down, worried brows and a tear.
-var sadCorgi = []shape{
-	{"#d9853b", "M99 72 C92 59 83 49 72 42 L36 60 C36 74 41 88 46 100 Z"},
-	corgi[2], corgi[3], corgi[4],
-	{"#a9571f", "M75 43 C59 38 40 45 31 59 C22 74 21 93 29 110 C47 99 66 73 75 43 Z"},
-	{"#c9702c", "M75 43 C59 38 40 45 31 59 C42 51 59 47 75 43 Z"},
-	corgi[5], corgi[6],
-	// Brows, raised in the middle.
-	{"#8a4516", "M59 97 C64 89 72 85 81 83.500 C85 83 86 87.500 82 88.500 C74 90.500 68 94 63 99.500 C60.500 102 57 100 59 97 Z"},
-	{"#8a4516", "M141 97 C136 89 128 85 119 83.500 C115 83 114 87.500 118 88.500 C126 90.500 132 94 137 99.500 C139.500 102 143 100 141 97 Z"},
-	// Eyes, looking up.
-	{"#2a1a10", circle(74, 110, 8.6)},
-	{"#2a1a10", circle(126, 110, 8.6)},
-	{"#ffffff", circle(76.5, 106.4, 3.2)},
-	{"#ffffff", circle(128.5, 106.4, 3.2)},
-	{"#ffffff", circle(71.2, 112.6, 1.5)},
-	{"#ffffff", circle(123.2, 112.6, 1.5)},
-	{"#6cb8e0", "M69 121 C74 128 76 131 76 134.500 C76 138.500 73 141 69 141 C65 141 62 138.500 62 134.500 C62 131 64 128 69 121 Z"},
-	// Mouth turned down, nose.
-	{"#2a1a10", "M98.200 139 L98.200 147.500 C91 148 84.500 151 81.500 157 C80 160 83.500 161.500 85 159 C88 154 94 151.500 100 151.500 C106 151.500 112 154 115 159 C116.500 161.500 120 160 118.500 157 C115.500 151 109 148 101.800 147.500 L101.800 139 Z"},
-	corgi[len(corgi)-1],
-}
-
-// happyCorgi, for a 9, squints with joy and blushes.
-var happyCorgi = withEyes(
-	// Cheeks, then eyes closed in an upward curve.
-	shape{"#f3a3a0", ellipse(60, 127, 8, 5)},
-	shape{"#f3a3a0", ellipse(140, 127, 8, 5)},
-	shape{"#2a1a10", squint(73, 108)},
-	shape{"#2a1a10", squint(127, 108)},
-)
-
-// starryCorgi, for a 10, has stars in its eyes.
-var starryCorgi = withEyes(
-	shape{"#2a1a10", star(73, 108, 16)},
-	shape{"#2a1a10", star(127, 108, 16)},
-	shape{"#ffc531", star(73, 108.7, 11.8)},
-	shape{"#ffc531", star(127, 108.7, 11.8)},
-)
-
-// postmanCorgi, for sharing a shopping list, wears a postman's cap and
-// carries a letter in its mouth instead of showing its tongue.
-var postmanCorgi = func() []shape {
-	tongue := len(corgi) - 3               // then the mouth and the nose
-	out := append([]shape{}, corgi[:7]...) // ears, head, blaze and fold
-	out = append(out,
-		// Cap: the crown, wider at the top, its band and the black visor.
-		shape{"#2d4f9e", "M52 52 C66 33 134 33 148 52 L138 74 L62 74 Z"},
-		shape{"#1d3570", "M61 66 L139 66 L137 79 L63 79 Z"},
-		shape{"#ffc531", "M91 45 L109 45 L109 58 L91 58 Z"},
-		shape{"#c98f00", "M91 45 L100 53 L109 45 L109 47.500 L100 55.500 L91 47.500 Z"},
-		shape{"#1b1b24", "M60 77 C82 71 118 71 140 77 C135 89 65 89 60 77 Z"},
-	)
-	out = append(out, corgi[7:tongue]...) // eyes
-	out = append(out,
-		// The mouth is busy: only the line under the nose shows.
-		shape{"#2a1a10", "M98.200 139 L101.800 139 L101.800 152 L98.200 152 Z"},
-		corgi[len(corgi)-1], // nose
-	)
-	return append(out,
-		// The letter, a little tilted, with its flap and a stamp.
-		shape{"#8a6a44", "M71 151 L127 146 L130 179 L74 184 Z"},
-		shape{"#fffaf0", "M73.500 153.200 L125.200 148.600 L127.700 176.800 L76 181.400 Z"},
-		shape{"#d8cbb2", "M73.500 153.200 L125.200 148.600 L101.500 167 Z"},
-		shape{"#d2431c", "M112 152 L121.500 151.200 L122.300 160.200 L112.800 161 Z"},
-	)
-}()
-
-// withEyes is the corgi with other eyes, drawn where its own were.
-func withEyes(eyes ...shape) []shape {
-	const first, count = 7, 4 // the eyes and their shine in corgi
-	out := append([]shape{}, corgi[:first]...)
-	out = append(out, eyes...)
-	return append(out, corgi[first+count:]...)
 }
 
 // circle returns a circle as four curves.
@@ -197,6 +96,7 @@ const (
 	toriDark     = "#3a3736"
 	toriGinger   = "#d99a5b"
 	toriBrow     = "#dfab76"
+	toriCrease   = "#5a524e" // along the fold of the ear
 	toriWhite    = "#fffaf2"
 	toriEar      = "#2e2b2a"
 	toriEarPink  = "#e3a3a6"
@@ -222,9 +122,10 @@ var (
 		{"#ebe4dc", "M100 103 C103.6 103 106 111 108.5 124 L91.5 124 C94 111 96.4 103 100 103 Z"},
 		{toriDark, toriBand},
 		{toriDark, mirror(toriBand)},
-		// The blaze, from the top of the head down between the eyes, widening
-		// towards the muzzle.
-		{toriWhite, "M100 57 C102 57 103 66 103.5 76 C104 86 106 96 110 104 C106 106 103 107 100 107 C97 107 94 106 90 104 C94 96 96 86 96.5 76 C97 66 98 57 100 57 Z"},
+		// The blaze, a thin stripe from the top of the head that narrows to a
+		// tip between the eyes, so the colour round the eyes fades without an
+		// edge.
+		{toriWhite, "M100 57 C102 57 103 66 103.5 76 C104 86 104.5 94 102.5 101 C101.6 103.6 98.4 103.6 97.5 101 C95.5 94 96 86 96.5 76 C97 66 98 57 100 57 Z"},
 	}
 )
 
@@ -269,7 +170,7 @@ var (
 		{toriEarInner, "M50.5 89 C44.5 78 41 67 40.5 58 L62.5 51.5 C67 56.5 70.5 61 73 66 Z"},
 		toriEarBase,
 		{toriEar, toriFlapOut},
-		{"#5a524e", "M75 38 C60 37 42 43 30 52.5 C29.4 55.5 29 58 29 60.5 C41.5 51 57 45 72.5 43 Z"},
+		{toriCrease, "M75 38 C60 37 42 43 30 52.5 C29.4 55.5 29 58 29 60.5 C41.5 51 57 45 72.5 43 Z"},
 	})
 )
 
@@ -369,6 +270,38 @@ var (
 	}, toriNoseParts)
 )
 
+// Dango is the first corgi, a red one, drawn now like Tori: the same head,
+// ears and faces, in a red coat with white blaze, muzzle and chin. Her eyes
+// sit in red, which fades to white on the cheeks.
+const (
+	dangoRed    = "#d9853b"
+	dangoEar    = "#cf7a33"
+	dangoCrease = "#eba565"
+	dangoBrow   = "#8a4516" // the sad brows, which would not show in tan
+)
+
+// dangoColours swaps Tori's colours for Dango's.
+var dangoColours = map[string]string{
+	toriDark:        dangoRed,
+	toriEar:         dangoEar,
+	toriCrease:      dangoCrease,
+	toriBrow:        dangoBrow,
+	"url(#gingerL)": "url(#redL)",
+	"url(#gingerR)": "url(#redR)",
+}
+
+// dango is a picture of Tori in Dango's colours.
+func dango(tori []shape) []shape {
+	out := make([]shape, len(tori))
+	for i, s := range tori {
+		if c, ok := dangoColours[s.fill]; ok {
+			s.fill = c
+		}
+		out[i] = s
+	}
+	return out
+}
+
 // scale grows a path by k around cx, cy.
 func scale(path string, cx, cy, k float64) string {
 	f := strings.Fields(strings.NewReplacer("M", " M ", "C", " C ", "L", " L ", "Z", " Z ").Replace(path))
@@ -435,6 +368,8 @@ type radial struct {
 var blends = map[string]radial{
 	"gingerL": {cx: 72, cy: 113, r: 27, solid: 0.42, color: toriGinger},
 	"gingerR": {cx: 128, cy: 113, r: 27, solid: 0.42, color: toriGinger},
+	"redL":    {cx: 72, cy: 113, r: 28, solid: 0.6, color: dangoRed},
+	"redR":    {cx: 128, cy: 113, r: 28, solid: 0.6, color: dangoRed},
 }
 
 // alpha is how opaque the gradient is at a point of the drawing.
@@ -484,12 +419,11 @@ func main() {
 	}
 	write(filepath.Join("dogear", "icon.png"), icon(tori, 128, 0.92))
 
-	// Dango's pictures are those of the app's first versions.
-	writeSVG(filepath.Join(static, "dango.svg"), "26 6 152 172", corgi)
-	writeSVG(filepath.Join(static, "dango-sad.svg"), "18 18 164 164", sadCorgi)
-	writeSVG(filepath.Join(static, "dango-happy.svg"), "26 6 152 172", happyCorgi)
-	writeSVG(filepath.Join(static, "dango-starry.svg"), "26 6 152 172", starryCorgi)
-	writeSVG(filepath.Join(static, "dango-postman.svg"), "26 6 152 182", postmanCorgi)
+	writeSVG(filepath.Join(static, "dango.svg"), "26 6 152 172", dango(tori))
+	writeSVG(filepath.Join(static, "dango-sad.svg"), "18 18 164 164", dango(toriSad))
+	writeSVG(filepath.Join(static, "dango-happy.svg"), "26 6 152 172", dango(toriHappy))
+	writeSVG(filepath.Join(static, "dango-starry.svg"), "26 6 152 172", dango(toriStarry))
+	writeSVG(filepath.Join(static, "dango-postman.svg"), "26 6 152 182", dango(toriPostman))
 
 	writeSVG(filepath.Join(static, "tori.svg"), "26 6 152 172", tori)
 	writeSVG(filepath.Join(static, "tori-sad.svg"), "18 18 164 164", toriSad)
