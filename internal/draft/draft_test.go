@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/TZdybel/dogear/internal/ai"
-	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -58,11 +58,8 @@ cały zaczyn (z powyżej)|zaczyn|zaczynu|1|piece| → 1 zaczyn|stated
 `
 
 func TestIngredients(t *testing.T) {
-	tr, err := i18n.New("pl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lang := ingredient.New(tr)
+	words := lang.Get("pl")
+	lines := ingredient.New(words)
 	for row := range strings.Lines(strings.TrimSpace(cases)) {
 		given, want, _ := strings.Cut(strings.TrimSpace(row), " → ")
 		f := strings.Split(given, "|")
@@ -77,8 +74,8 @@ func TestIngredients(t *testing.T) {
 		if f[0] == "sugar" {
 			raw.AmountSource = ai.Guess
 		}
-		got, ok := (builder{source: readable("Przepis:\n" + f[0] + "\nSmacznego! 12 porcji, 99 min"), words: tr}).ingredient(raw)
-		shown := strings.ReplaceAll(lang.String(got.Parts), "\u00a0", " ") + "|" + string(got.Source)
+		got, ok := (builder{source: readable("Przepis:\n" + f[0] + "\nSmacznego! 12 porcji, 99 min"), words: words}).ingredient(raw)
+		shown := strings.ReplaceAll(lines.String(got.Parts), "\u00a0", " ") + "|" + string(got.Source)
 		if !ok || shown != want {
 			t.Errorf("%s\n got %s\nwant %s", given, shown, want)
 		}
@@ -112,8 +109,8 @@ func answer() *ai.Answer {
 }
 
 func TestBuild(t *testing.T) {
-	tr, _ := i18n.New("pl")
-	d, ok := Build(answer(), "2 jajka", tr)
+	words := lang.Get("pl")
+	d, ok := Build(answer(), "2 jajka", words)
 	if !ok || !Complete(d) {
 		t.Fatalf("%v %+v", ok, d)
 	}
@@ -145,7 +142,7 @@ func TestBuild(t *testing.T) {
 	} {
 		a := answer()
 		c.change(a)
-		d, ok := Build(a, "2 jajka", tr)
+		d, ok := Build(a, "2 jajka", words)
 		if got := strings.Join(d.Missing, " "); got != c.missing || ok != c.ok {
 			t.Errorf("%s: missing %q, ok %v", name, got, ok)
 		}
@@ -166,13 +163,13 @@ func TestBuild(t *testing.T) {
 
 // TestAbsurdAnswers: nothing in an answer may break the draft.
 func TestAbsurdAnswers(t *testing.T) {
-	tr, _ := i18n.New("pl")
+	words := lang.Get("pl")
 	a := answer()
 	nan, inf, minus, huge := math.NaN(), math.Inf(1), -3.0, 1e12
 	for _, n := range []*float64{&nan, &inf, &minus, &huge} {
 		a.Servings, a.PrepMinutes, a.CookMinutes = n, n, n
 		a.Sections[0].Ingredients[0].Amount, a.Sections[0].Ingredients[0].AmountMax = n, n
-		d, _ := Build(a, "x", tr)
+		d, _ := Build(a, "x", words)
 		i := d.Recipe.Sections[0].Ingredients[0]
 		if d.Recipe.Servings != nil || d.Recipe.CookMinutes != nil || i.Amount != nil || i.AmountMax != nil {
 			t.Errorf("%v was accepted: %+v", *n, d.Recipe)
@@ -183,7 +180,7 @@ func TestAbsurdAnswers(t *testing.T) {
 		many.Sections[0].Ingredients = append(many.Sections[0].Ingredients, many.Sections[0].Ingredients[0])
 		many.Steps = append(many.Steps, ai.Step{Text: strings.Repeat("ż", 9000), Source: ai.FromText})
 	}
-	d, _ := Build(many, "2 jajka", tr)
+	d, _ := Build(many, "2 jajka", words)
 	if len(d.Recipe.Sections[0].Ingredients) > maxIngredients || len(d.Recipe.Steps) > maxSteps || len([]rune(d.Recipe.Steps[5].Text)) > 3000 {
 		t.Error("an endless answer was not cut")
 	}
@@ -191,7 +188,7 @@ func TestAbsurdAnswers(t *testing.T) {
 
 // TestTimesAndServings: these fields have no mark, so they must be in the text.
 func TestTimesAndServings(t *testing.T) {
-	tr, _ := i18n.New("pl")
+	words := lang.Get("pl")
 	for source, want := range map[string]string{
 		"2 jajka, dla 4 osób, 20 min pracy i 90 min pieczenia": "4 20 90",
 		"2 jajka, cztery porcje, praca 20 minut, piecz 1,5 h":  "4 20 90",
@@ -202,7 +199,7 @@ func TestTimesAndServings(t *testing.T) {
 	} {
 		a := answer()
 		a.Servings, a.PrepMinutes, a.CookMinutes = ptr(4), ptr(20), ptr(90)
-		d, _ := Build(a, source, tr)
+		d, _ := Build(a, source, words)
 		show := func(n *int) string {
 			if n == nil {
 				return "-"

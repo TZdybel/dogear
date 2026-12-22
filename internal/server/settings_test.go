@@ -20,6 +20,7 @@ import (
 	"github.com/TZdybel/dogear/internal/homeassistant"
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/importer"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/video"
@@ -236,7 +237,7 @@ func TestRefusedSettings(t *testing.T) {
 	if got := storedSettings(t, st); len(got) != 0 {
 		t.Errorf("stored %v", got)
 	}
-	for _, lang := range i18n.Supported {
+	for _, lang := range i18n.Languages() {
 		tr, err := i18n.New(lang)
 		if err != nil {
 			t.Fatal(err)
@@ -435,11 +436,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = films.Close() }()
-	words, err := i18n.New("pl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	worker := importer.New(importer.Worker{Store: st, AI: gemini, Videos: films, Words: words, Logger: slog.New(slog.DiscardHandler)})
+	worker := importer.New(importer.Worker{Store: st, AI: gemini, Videos: films, Words: lang.Get("pl"), Logger: slog.New(slog.DiscardHandler)})
 	h := newTestServerOptions(t, st, func(o *Options) { o.Settings, o.Wake = set, worker.Wake })
 	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
 
@@ -461,7 +458,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 		people.Go(func() {
 			for n := range rounds {
 				form := url.Values{
-					"language": {i18n.Supported[n%2]}, "gemini_model": {fmt.Sprint("model-", n%3)},
+					"language": {i18n.Languages()[n%2]}, "gemini_model": {fmt.Sprint("model-", n%3)},
 					"shopping_list_button": {fmt.Sprint(n%4 != 0)}, "shopping_list": {fmt.Sprintf("todo.list%d_%d", person, n%3)}, "ha_url": {ha.URL},
 				}
 				if rec := do(h, "POST", "/settings", form, nil); rec.Code != http.StatusSeeOther {

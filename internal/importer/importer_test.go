@@ -16,6 +16,7 @@ import (
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/fetch"
 	"github.com/TZdybel/dogear/internal/i18n"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/video"
 )
@@ -159,17 +160,13 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	tr, err := i18n.New("pl")
-	if err != nil {
-		t.Fatal(err)
-	}
 	w := &world{t: t, st: st, now: time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC), pages: map[string]string{}, film: film, dir: filepath.Join(t.TempDir(), "videos")}
 	if w.videos, err = video.Open(w.dir); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = w.videos.Close() })
 	w.w = New(Worker{
-		Store: st, Web: w, Social: w, AI: w, Pictures: pictures{}, Videos: w.videos, Words: tr, Logger: slog.New(slog.NewTextHandler(&w.log, nil)),
+		Store: st, Web: w, Social: w, AI: w, Pictures: pictures{}, Videos: w.videos, Words: lang.Get("pl"), Logger: slog.New(slog.NewTextHandler(&w.log, nil)),
 		Now:   func() time.Time { return w.now },
 		Sleep: func(_ context.Context, d time.Duration) bool { w.slept = append(w.slept, d); return true },
 	})
@@ -891,7 +888,7 @@ func TestRestartWhileWatching(t *testing.T) {
 
 // TestEveryReasonHasWords: nobody should ever read "reason_blocked".
 func TestEveryReasonHasWords(t *testing.T) {
-	for _, lang := range i18n.Supported {
+	for _, lang := range i18n.Languages() {
 		tr, err := i18n.New(lang)
 		if err != nil {
 			t.Fatal(err)

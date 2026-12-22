@@ -21,6 +21,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/web"
@@ -96,13 +97,13 @@ type Options struct {
 // the settings as they were when it came.
 type server struct {
 	Options
-	set         *settings.Values              // nil outside a request
-	languages   []option                      // the interface languages, each in its own words
-	tmpl        map[string]*template.Template // by language code, like the next one
-	ingredients map[string]*ingredient.Language
-	uploads     chan struct{} // videos that are arriving
-	exporting   *sync.Mutex   // one at a time is enough for the Pi
-	loading     *sync.Mutex   // the same for copies that are loaded
+	set         *settings.Values                // nil outside a request
+	languages   []option                        // the interface languages, each in its own words
+	tmpl        map[string]*template.Template   // by interface language
+	ingredients map[string]*ingredient.Language // by recipe language
+	uploads     chan struct{}                   // videos that are arriving
+	exporting   *sync.Mutex                     // one at a time is enough for the Pi
+	loading     *sync.Mutex                     // the same for copies that are loaded
 }
 
 // New returns the app's root handler with all protections applied.
@@ -116,16 +117,18 @@ func New(opts Options) (http.Handler, error) {
 	s := &server{Options: opts, tmpl: map[string]*template.Template{}, ingredients: map[string]*ingredient.Language{}, uploads: make(chan struct{}, maxUploads), exporting: &sync.Mutex{}, loading: &sync.Mutex{}}
 	// The language can change while Dogear runs, and recipes may be written in
 	// another one than the interface.
-	for _, lang := range i18n.Supported {
-		tr, err := i18n.New(lang)
+	for _, code := range i18n.Languages() {
+		tr, err := i18n.New(code)
 		if err != nil {
 			return nil, err
 		}
-		s.ingredients[lang] = ingredient.New(tr)
-		if s.tmpl[lang], err = parseTemplates(tr, opts.Version); err != nil {
+		if s.tmpl[code], err = parseTemplates(tr, opts.Version); err != nil {
 			return nil, err
 		}
-		s.languages = append(s.languages, option{Value: lang, Text: tr.T("language_name")})
+		s.languages = append(s.languages, option{Value: code, Text: tr.T("language_name")})
+	}
+	for _, code := range lang.Codes() {
+		s.ingredients[code] = ingredient.New(lang.Get(code))
 	}
 
 	static, err := fs.Sub(web.Static, "static")
@@ -202,6 +205,9 @@ func (s *server) now() *server {
 
 // tr writes in the language of this request.
 func (s *server) tr() *i18n.Translator { return s.set.Translator }
+
+// newLanguage is the language of a new recipe, unless its lines tell another.
+func (s *server) newLanguage() string { return lang.Of(s.set.Language).Code }
 
 // zone is the time zone for the times that people see.
 func (s *server) zone() *time.Location { return s.Zone }

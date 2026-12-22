@@ -1,6 +1,6 @@
 // Package ingredient splits a typed line such as "2 łyżki masła" into an
 // amount, a unit and a name, and builds the line again from those parts.
-// The words for units and numbers come from the translation files.
+// The words for units and numbers come from package lang.
 //
 // A line that is not understood is never guessed at: it becomes a name
 // without an amount, and reads exactly as it was typed.
@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/TZdybel/dogear/internal/lang"
 )
 
 // Units without a number.
@@ -21,9 +23,8 @@ const (
 )
 
 // units lists the unit codes that follow a number. A code must never change
-// its meaning, because recipes are stored with it. Each has a translation
-// "unit_<code>" with plural forms and may have "unit_<code>_also" with more
-// spellings of the same word.
+// its meaning, because recipes are stored with it. Every language has words
+// for each of them.
 var units = []string{
 	"g", "dag", "kg", "ml", "l", "cm",
 	"tsp", "tbsp", "cup_250", "pinch", "handful",
@@ -53,78 +54,32 @@ type Parts struct {
 	Original        string `json:"original"` // the wording the parts came from
 }
 
-// Words is the part of the translations this package needs.
-type Words interface {
-	T(id string, kv ...any) string
-	Plural(id string, count any, kv ...any) string
-}
-
 // Language splits and builds lines in one language.
 type Language struct {
-	words   Words
-	units   map[string]string  // any form of a unit's name → code
-	numbers map[string]float64 // "pół" → 0.5
-	decimal string
-	toTaste string
-	some    string
-	about   map[string]bool
-	ranges  map[string]bool // "lub" in "1 lub 2"
-	staples []string        // "sól": most kitchens have it
-	joiners []string        // "i" in "sól i pieprz"
+	pack  *lang.Pack
+	units map[string]string // any form of a unit's name → code
 
 	leading, trailing *regexp.Regexp
 }
 
 // New prepares the words of one language.
-func New(w Words) *Language {
-	l := &Language{
-		words:   w,
-		units:   map[string]string{},
-		numbers: map[string]float64{},
-		about:   map[string]bool{},
-		ranges:  map[string]bool{},
-		decimal: w.T("decimal_separator"),
-		toTaste: w.T("unit_to_taste"),
-		some:    w.T("unit_some"),
-		staples: list(w.T("staple_words")),
-		joiners: list(w.T("staple_joiners")),
-	}
+func New(pack *lang.Pack) *Language {
+	l := &Language{pack: pack, units: map[string]string{}}
 	for _, code := range units {
-		for _, count := range []any{1, 2, 5, "1.5"} {
-			l.units[strings.ToLower(w.Plural("unit_"+code, count))] = code
+		unit := pack.Units[code]
+		for _, form := range append([]string{unit.One, unit.Few, unit.Many, unit.Other}, unit.Also...) {
+			if form != "" {
+				l.units[strings.ToLower(form)] = code
+			}
 		}
-		for _, form := range list(w.T("unit_" + code + "_also")) {
-			l.units[form] = code
-		}
-	}
-	for _, pair := range list(w.T("number_words")) {
-		word, value, _ := strings.Cut(pair, "=")
-		if n, err := strconv.ParseFloat(value, 64); err == nil {
-			l.numbers[word] = n
-		}
-	}
-	for _, word := range list(w.T("about_words")) {
-		l.about[word] = true
 	}
 	between := `\s*[-–—]\s*`
-	for _, word := range list(w.T("range_words")) {
-		l.ranges[word] = true
+	for _, word := range pack.Ranges {
 		between += `|\s+(?i:` + regexp.QuoteMeta(word) + `)\s+`
 	}
 	l.leading = regexp.MustCompile(`^(` + number + `)(?:(?:` + between + `)(` + number + `))?`)
 	l.trailing = regexp.MustCompile(`^(.*?\pL.*?)(\s*[:–—]\s*|\s+-\s*|,?\s+)(` + number + `(?:(?:` + between + `)` + number + `)?)\s*(\pL+\.?)?$`)
 	return l
-}
-
-// list splits a comma-separated translation. "-" stands for an empty list.
-func list(s string) []string {
-	var out []string
-	for item := range strings.SplitSeq(s, ",") {
-		if item = strings.ToLower(strings.TrimSpace(item)); item != "" && item != "-" {
-			out = append(out, item)
-		}
-	}
-	return out
 }
 
 // number matches "2", "1,5", "1/2", "1 1/2" and "1½". A space groups
@@ -159,17 +114,17 @@ func (l *Language) Parse(line string) Parts {
 		text = strings.TrimSpace(text[:m[0]] + text[m[1]:])
 	}
 
-	if rest, ok := cutSuffixFold(text, l.toTaste); ok {
+	if rest, ok := cutSuffixFold(text, l.pack.ToTaste); ok {
 		p.Unit, p.Name = ToTaste, strings.TrimRight(rest, " ,-–:")
 		return orWhole(p, whole)
 	}
-	if rest, ok := cutPrefixFold(text, l.some); ok {
+	if rest, ok := cutPrefixFold(text, l.pack.Some); ok {
 		p.Unit, p.NameAfterAmount = Some, rest
 		return orWhole(p, whole)
 	}
 
 	// "ok. 200 g mąki"
-	if first, rest, ok := strings.Cut(text, " "); ok && l.about[strings.ToLower(first)] {
+	if first, rest, ok := strings.Cut(text, " "); ok && slices.Contains(l.pack.About, strings.ToLower(first)) {
 		if p.Remark == "" {
 			p.Remark = strings.ToLower(first)
 			text = strings.TrimSpace(rest)
@@ -262,12 +217,12 @@ func (l *Language) inDigits(s string) string {
 		return s
 	}
 	digits := func(i int) {
-		if n, ok := l.numbers[strings.ToLower(words[i])]; ok {
+		if n, ok := l.pack.Numbers[strings.ToLower(words[i])]; ok {
 			words[i] = strconv.FormatFloat(n, 'f', -1, 64)
 		}
 	}
 	digits(0)
-	if len(words) > 3 && l.ranges[strings.ToLower(words[1])] {
+	if len(words) > 3 && slices.Contains(l.pack.Ranges, strings.ToLower(words[1])) {
 		digits(2)
 	}
 	return strings.Join(words, " ")
@@ -371,20 +326,20 @@ func (l *Language) String(p Parts) string {
 func (l *Language) amount(p Parts) string {
 	switch {
 	case p.Unit == ToTaste:
-		return l.toTaste
+		return l.pack.ToTaste
 	case p.Unit == Some:
-		return l.some
+		return l.pack.Some
 	case p.Amount == nil:
 		return ""
 	}
-	text, counted := l.number(*p.Amount, p.Unit), *p.Amount
+	text := l.number(*p.Amount, p.Unit)
 	if p.AmountMax != nil {
-		text, counted = text+"–"+l.number(*p.AmountMax, p.Unit), *p.AmountMax
+		text += "–" + l.number(*p.AmountMax, p.Unit)
 	}
 	if p.Unit == "" {
 		return text
 	}
-	return text + "\u00a0" + l.words.Plural("unit_"+p.Unit, pluralCount(counted))
+	return text + "\u00a0" + l.pack.Unit(p.Unit, counted(p))
 }
 
 func (l *Language) number(n float64, unit string) string {
@@ -400,5 +355,5 @@ func (l *Language) number(n float64, unit string) string {
 		}
 	}
 	s := strconv.FormatFloat(math.Round(n*1000)/1000, 'f', -1, 64)
-	return strings.Replace(s, ".", l.decimal, 1)
+	return strings.Replace(s, ".", l.pack.Decimal, 1)
 }

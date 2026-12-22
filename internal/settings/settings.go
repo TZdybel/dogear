@@ -72,10 +72,12 @@ func Check(key Key, value string) (string, error) {
 	}
 	switch key {
 	case Language:
-		value = strings.ToLower(value)
-		if !slices.Contains(i18n.Supported, value) {
-			return "", fmt.Errorf("unsupported language %q, choose one of %v", value, i18n.Supported)
+		known := i18n.Languages()
+		at := slices.IndexFunc(known, func(l string) bool { return strings.EqualFold(l, value) })
+		if at < 0 {
+			return "", fmt.Errorf("unsupported language %q, choose one of %v", value, known)
 		}
+		value = known[at]
 	case GeminiModel:
 		if value != "" && !modelName.MatchString(value) {
 			return "", fmt.Errorf("%q must be a model name such as gemini-3.5-flash-lite", value)
@@ -169,7 +171,7 @@ func Open(ctx context.Context, st Store, o Options) (*Settings, error) {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Settings{Options: o, store: st, translators: map[string]*i18n.Translator{}, stored: map[Key]string{}}
-	for _, lang := range i18n.Supported {
+	for _, lang := range i18n.Languages() {
 		tr, err := i18n.New(lang)
 		if err != nil {
 			return nil, err

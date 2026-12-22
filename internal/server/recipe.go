@@ -57,7 +57,7 @@ func (s *server) lines(lang string) *ingredient.Language {
 	if l, ok := s.ingredients[lang]; ok {
 		return l
 	}
-	return s.ingredients[s.tr().Lang()]
+	return s.ingredients[s.newLanguage()]
 }
 
 func (s *server) failRecipe(w http.ResponseWriter, r *http.Request, what string, err error) {

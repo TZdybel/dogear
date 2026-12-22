@@ -199,7 +199,7 @@ func TestShoppingAddress(t *testing.T) {
 }
 
 func TestShoppingReasonsTranslated(t *testing.T) {
-	for _, lang := range i18n.Supported {
+	for _, lang := range i18n.Languages() {
 		tr, err := i18n.New(lang)
 		if err != nil {
 			t.Fatal(err)

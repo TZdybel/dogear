@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -11,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/store"
 )
@@ -64,8 +64,9 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 	}
 	for _, c := range store.Categories {
 		on := slices.Contains(recipe.Categories, c)
-		// Obiad is both lunch and dinner. A recipe that has lunch keeps it.
-		if c == "lunch" && t.Lang() == "pl" && !on {
+		// Some languages have one word for two categories. A recipe that has
+		// the category keeps it.
+		if !on && slices.Contains(strings.Fields(t.T("categories_not_offered")), c) {
 			continue
 		}
 		p.Categories = append(p.Categories, option{c, t.T("category_" + c), on})
@@ -293,16 +294,16 @@ func readSteps(f url.Values, current *store.Recipe) []store.Step {
 }
 
 // recipeLanguage is the language that knows the most units in the lines. If
-// it makes no difference, it is the preferred one, or that of the interface.
+// it makes no difference, it is the preferred one, or that of new recipes.
 func (s *server) recipeLanguage(lines []string, preferred string) string {
 	best := preferred
 	if s.ingredients[best] == nil {
-		best = s.tr().Lang()
+		best = s.newLanguage()
 	}
 	most := s.ingredients[best].Reads(lines)
-	for _, lang := range i18n.Supported {
-		if n := s.ingredients[lang].Reads(lines); n > most {
-			best, most = lang, n
+	for _, code := range slices.Sorted(maps.Keys(s.ingredients)) {
+		if n := s.ingredients[code].Reads(lines); n > most {
+			best, most = code, n
 		}
 	}
 	return best

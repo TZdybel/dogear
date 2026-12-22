@@ -1,21 +1,23 @@
 package ingredient
 
 import (
+	"cmp"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/TZdybel/dogear/internal/i18n"
+	"github.com/TZdybel/dogear/internal/lang"
 )
 
-func language(t *testing.T, lang string) *Language {
+func language(t *testing.T, code string) *Language {
 	t.Helper()
-	tr, err := i18n.New(lang)
-	if err != nil {
-		t.Fatal(err)
+	pack := lang.Get(code)
+	if pack == nil {
+		t.Fatalf("no language %q", code)
 	}
-	return New(tr)
+	return New(pack)
 }
 
 // Each case: typed line | amount | unit | name | name after amount | remark | shown as.
@@ -89,6 +91,8 @@ var english = `
 2 tablespoons butter|2|tbsp||butter||2 tbsp butter
 1.5 kg potatoes|1.5|kg||potatoes||=
 1 1/2 cups milk|1.5|cup_250||milk||1½ cups milk
+1/2 cup sugar|0.5|cup_250||sugar||½ cup sugar
+¼ to ½ cup sugar|0.25-0.5|cup_250||sugar||¼–½ cup sugar
 2 to 3 cloves garlic|2-3|clove||garlic||2–3 cloves garlic
 3 eggs|3|||eggs||=
 1 or 2 onions|1-2|||onions||1–2 onions
@@ -141,6 +145,92 @@ func TestParseAndShow(t *testing.T) {
 	}
 }
 
+// packs are the languages of Dogear and the made-up one of the tests, each
+// with its folder.
+func packs(t *testing.T) map[string]*lang.Pack {
+	t.Helper()
+	made, err := lang.Load(os.DirFS("../lang/testdata"))
+	if err != nil || len(made) == 0 {
+		t.Fatalf("%d made-up languages, %v", len(made), err)
+	}
+	all := map[string]*lang.Pack{}
+	for code, pack := range made {
+		all["../lang/testdata/"+code] = pack
+	}
+	for _, code := range lang.Codes() {
+		all["../lang/"+code] = lang.Get(code)
+	}
+	return all
+}
+
+// TestUnits: every language names every unit, in all the forms it needs, and
+// no two units share a word.
+func TestUnits(t *testing.T) {
+	for folder, pack := range packs(t) {
+		l, names := New(pack), map[string]string{}
+		for _, code := range units {
+			u := pack.Units[code]
+			for _, e := range l.Examples() {
+				form := map[string]string{"one": u.One, "few": u.Few, "many": u.Many, "other": u.Other}[e.Category]
+				if form == "" && (u.Other == "" || u.One+u.Few+u.Many != "") {
+					t.Errorf("%s: %s has no form for %g", folder, code, e.Number)
+				}
+			}
+			for _, word := range append([]string{u.One, u.Few, u.Many, u.Other}, u.Also...) {
+				if other := names[word]; word != "" && other != "" && other != code {
+					t.Errorf("%s: %q means %s and %s", folder, word, other, code)
+				}
+				names[word] = code
+			}
+		}
+		for code := range pack.Units {
+			if !Known(code) {
+				t.Errorf("%s: there is no unit %q", folder, code)
+			}
+		}
+	}
+}
+
+// TestLines runs the lines.txt of every language. The file explains itself.
+func TestLines(t *testing.T) {
+	for folder, pack := range packs(t) {
+		table, err := os.ReadFile(folder + "/lines.txt")
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		l, count := New(pack), 0
+		for row := range strings.Lines(string(table)) {
+			if row = strings.TrimSpace(row); row == "" || row[0] == '#' {
+				continue
+			}
+			count++
+			want := strings.Split(row, "|")
+			for i := range want {
+				want[i] = strings.TrimSpace(want[i])
+			}
+			p := l.Parse(want[0])
+			amount := cmp.Or(amountText(p), "none")
+			got := []string{want[0], amount, p.Unit, p.Name + p.NameAfterAmount, p.Remark, plain(l.String(p)), plain(l.String(l.Scale(p, 2, nil)))}
+			for i := 5; i < len(want); i++ {
+				if want[i] == "=" {
+					want[i] = want[0]
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s:\n got %s\nwant %s", folder, strings.Join(got, " | "), strings.Join(want, " | "))
+			}
+			again := l.Parse(l.String(p))
+			if amountText(again) != amountText(p) || again.Unit != p.Unit || again.Name != p.Name || again.NameAfterAmount != p.NameAfterAmount || again.Remark != p.Remark {
+				t.Errorf("%s: shown as %q, which reads back as %+v", folder, l.String(p), again)
+			}
+		}
+		if count < 10 {
+			t.Errorf("%s: only %d lines are tested", folder, count)
+		}
+	}
+}
+
 // TestPolishWordForms covers how units and names change with the amount.
 func TestPolishWordForms(t *testing.T) {
 	l := language(t, "pl")
@@ -157,11 +247,7 @@ func FuzzParse(f *testing.F) {
 	for row := range strings.Lines(polish) {
 		f.Add(strings.Split(row, "|")[0])
 	}
-	tr, err := i18n.New("pl")
-	if err != nil {
-		f.Fatal(err)
-	}
-	l := New(tr)
+	l := New(lang.Get("pl"))
 	f.Fuzz(func(t *testing.T, line string) {
 		p := l.Parse(line)
 		if strings.TrimSpace(line) != "" && p.Name == "" && p.NameAfterAmount == "" {

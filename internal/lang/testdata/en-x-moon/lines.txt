@@ -1,0 +1,14 @@
+# Typed lines and what becomes of them:
+# typed | amount | unit | name | remark | shown | shown for twice as much
+# "=" stands for the line as typed.
+
+1 kulo butro | 1 | tbsp | butro | | = | 2 kuloj butro
+2 kul butro (mola) | 2 | tbsp | butro | mola | 2 kuloj butro (mola) | 4 kuloj butro (mola)
+hop taso lakto | 0.5 | cup_250 | lakto | | ½ taso lakto | 1 taso lakto
+1 1/2 tasoj lakto | 1.5 | cup_250 | lakto | | 1½ tasoj lakto | 3 tasoj lakto
+1.5 kogro faruno | 1.5 | kg | faruno | | 1,5 kogro faruno | 3 kogro faruno
+un ka dun dentoj ajlo | 1-2 | clove | ajlo | | 1–2 dentoj ajlo | 2–4 dentoj ajlo
+faruno 300 gro | 300 | g | faruno | | = | faruno 600 gro
+ume 200 gro faruno | 200 | g | faruno | ume | 200 gro faruno (ume) | 400 gro faruno (ume)
+salo zu lum | none | to_taste | salo | | = | =
+miru oleo | none | some | oleo | | = | =

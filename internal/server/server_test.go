@@ -329,7 +329,7 @@ func TestBrowserOnlyForms(t *testing.T) {
 
 func TestBrowserOnlyPages(t *testing.T) {
 	const manifestLink, guide = `rel="manifest"`, "https://github.com/TZdybel/dogear/blob/master/docs/https.md"
-	for _, lang := range i18n.Supported {
+	for _, lang := range i18n.Languages() {
 		tr, err := i18n.New(lang)
 		if err != nil {
 			t.Fatal(err)

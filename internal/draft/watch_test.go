@@ -6,15 +6,15 @@ import (
 	"testing"
 
 	"github.com/TZdybel/dogear/internal/ai"
-	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
 // Each case: the quote|amount|unit → what our code makes of it. The quotes
 // are in the languages of real posts, but made up.
 func TestQuotes(t *testing.T) {
-	tr, _ := i18n.New("pl")
+	words := lang.Get("pl")
 	for given, want := range map[string]string{
 		"one tablespoon of fresh ginger|1|tbsp":      "video tbsp",
 		"a tablespoon of honey|1|tbsp":               "video tbsp",
@@ -41,7 +41,7 @@ func TestQuotes(t *testing.T) {
 		f := strings.Split(given, "|")
 		n := number(strings.ReplaceAll(f[1], ".", ","))
 		raw := ai.Ingredient{Original: "x", Name: "mleko", NameAfterAmount: "mleka", Amount: &n, Unit: f[2], Quote: f[0], AmountSource: ai.FromVideo}
-		got, _ := (builder{source: "opis bez ilości", words: tr, watched: true}).ingredient(raw)
+		got, _ := (builder{source: "opis bez ilości", words: words, watched: true}).ingredient(raw)
 		if shown := string(got.Source) + " " + got.Unit; shown != want {
 			t.Errorf("%s: %q, want %q", given, shown, want)
 		}
@@ -49,7 +49,7 @@ func TestQuotes(t *testing.T) {
 			t.Errorf("%s: quote %q", given, got.Quote)
 		}
 		// Without a video nobody can claim to have heard something.
-		if got, _ := (builder{source: "", words: tr}).ingredient(raw); got.Source != store.Guessed {
+		if got, _ := (builder{source: "", words: words}).ingredient(raw); got.Source != store.Guessed {
 			t.Errorf("%s: %s without a video", given, got.Source)
 		}
 	}
@@ -75,22 +75,21 @@ func heard(same int64, name, after string, amount float64, unit, quote string) a
 }
 
 func show(d *store.Draft) string {
-	tr, _ := i18n.New("pl")
-	lang := ingredient.New(tr)
+	lines := ingredient.New(lang.Get("pl"))
 	var out []string
 	for _, s := range d.Recipe.Sections {
 		if s.Name != "" {
 			out = append(out, "["+s.Name+"]")
 		}
 		for _, i := range s.Ingredients {
-			out = append(out, strings.ReplaceAll(lang.String(i.Parts), "\u00a0", " ")+" "+string(i.Source))
+			out = append(out, strings.ReplaceAll(lines.String(i.Parts), "\u00a0", " ")+" "+string(i.Source))
 		}
 	}
 	return strings.Join(out, "; ")
 }
 
 func TestMerge(t *testing.T) {
-	tr, _ := i18n.New("pl")
+	words := lang.Get("pl")
 	const source = "Makaron z pesto. 70 g oliwy, garść bazylii, makaron, sól, ser do smaku, masło"
 	text := func() *store.Draft {
 		return &store.Draft{Missing: []string{"amounts", "steps", "time"}, Recipe: store.Recipe{Title: "Makaron z pesto", Language: "pl", Sections: []store.Section{{Ingredients: []store.Ingredient{
@@ -147,7 +146,7 @@ func TestMerge(t *testing.T) {
 			"70 g oliwy stated; 1 garść bazylii stated; 300 g makaronu guessed; sól do smaku stated; ser do smaku stated; 20 g masła guessed; 10 g cukru video",
 		},
 	} {
-		d, ok := Watched(text(), watched(c.seen...), source, tr)
+		d, ok := Watched(text(), watched(c.seen...), source, words)
 		if got := show(d); got != c.want || !ok {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
 		}
@@ -165,7 +164,7 @@ func TestMerge(t *testing.T) {
 }
 
 func TestWatched(t *testing.T) {
-	tr, _ := i18n.New("pl")
+	words := lang.Get("pl")
 	full := &ai.Answer{HasRecipe: true, Title: "Zupa", Categories: []string{"soup"},
 		Sections: []ai.Section{{Name: "Baza", Ingredients: []ai.Ingredient{heard(0, "woda", "wody", 1, "l", "litr wody")}}, {Name: "Dodatki", Ingredients: []ai.Ingredient{heard(0, "sól", "soli", 1, "pinch", "a pinch")}}},
 		Steps:    []ai.Step{{Text: "Gotuj pół godziny.", Source: ai.FromVideo}}, Missing: []ai.Gap{{What: "temperature", Where: "gotowanie zupy"}}}
@@ -175,31 +174,31 @@ func TestWatched(t *testing.T) {
 	full.Missing = append(full.Missing, ai.Gap{What: "ingredients", Where: "coś jeszcze"})
 	// Nothing in the text: everything comes from the video.
 	for _, text := range []*store.Draft{nil, {Recipe: store.Recipe{Title: "Opis"}}} {
-		d, ok := Watched(text, full, "", tr)
+		d, ok := Watched(text, full, "", words)
 		if got := show(d); !ok || got != "[Baza]; 1 l wody video; [Dodatki]; 1 szczypta soli video" || d.Recipe.Title != "Zupa" || !d.Recipe.Steps[0].FromVideo || strings.Join(d.Missing, " ") != "temperature" || d.Recipe.Servings != nil || d.Recipe.CookMinutes != nil {
 			t.Errorf("%v %s %+v", ok, got, d)
 		}
 	}
 	// The video has no recipe, but the text has a part of one.
 	half := &store.Draft{Missing: []string{"steps"}, Recipe: store.Recipe{Title: "Placek", Sections: []store.Section{{Ingredients: []store.Ingredient{in(1, "mąka", "mąki", 200, "g", store.Stated, "200 g mąki")}}}}}
-	d, ok := Watched(half, &ai.Answer{Title: "Reklama"}, "200 g mąki", tr)
+	d, ok := Watched(half, &ai.Answer{Title: "Reklama"}, "200 g mąki", words)
 	if !ok || show(d) != "200 g mąki stated" || strings.Join(d.Missing, " ") != "steps" || d.Recipe.Title != "Placek" {
 		t.Errorf("%v %+v", ok, d)
 	}
 	// Neither has one.
-	if _, ok := Watched(nil, &ai.Answer{Title: "Reklama"}, "", tr); ok {
+	if _, ok := Watched(nil, &ai.Answer{Title: "Reklama"}, "", words); ok {
 		t.Error("a recipe from nothing")
 	}
 	// Written steps that tell everything stay as they are.
 	half.Missing, half.Recipe.Steps = []string{"amounts"}, []store.Step{{ID: 2, Text: "Piecz 20 minut w 180°C."}}
-	d, _ = Watched(half, full, "200 g mąki. Piecz 20 minut w 180°C.", tr)
+	d, _ = Watched(half, full, "200 g mąki. Piecz 20 minut w 180°C.", words)
 	if len(d.Recipe.Steps) != 1 || d.Recipe.Steps[0].Text != "Piecz 20 minut w 180°C." || len(d.Missing) != 0 {
 		t.Errorf("%+v", d)
 	}
 	// If only the time is missing and the video doesn't tell it, it still is.
 	half.Missing, half.Where = []string{"time"}, map[string][]string{"time": {"pieczenie placka"}}
 	half.Recipe.Steps = []store.Step{{ID: 2, Text: "Upiecz placek."}}
-	d, _ = Watched(half, &ai.Answer{HasRecipe: true, Title: "x"}, "200 g mąki", tr)
+	d, _ = Watched(half, &ai.Answer{HasRecipe: true, Title: "x"}, "200 g mąki", words)
 	if strings.Join(d.Missing, " ") != "time" || d.Where["time"][0] != "pieczenie placka" {
 		t.Errorf("%+v", d)
 	}

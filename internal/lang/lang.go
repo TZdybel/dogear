@@ -1,0 +1,175 @@
+// Package lang holds what Dogear knows about the languages that recipes can
+// be written in: the words of ingredient lines, and grammar. Each language is
+// a folder. Interface text is apart from this, in package i18n: an interface
+// can be in a language that has no folder here.
+package lang
+
+import (
+	"cmp"
+	"embed"
+	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/BurntSushi/toml"
+)
+
+// Adding a folder is enough: it is found by its words.toml.
+//
+//go:embed */words.toml
+var folders embed.FS
+
+var packs = func() map[string]*Pack {
+	all, err := Load(folders)
+	if err != nil {
+		panic(err) // the files are part of the program, and tests read them all
+	}
+	return all
+}()
+
+// english is the language of recipes when the interface has no folder here.
+const english = "en"
+
+// Pack is everything about one recipe language.
+type Pack struct {
+	Code string // such as "pl"; recipes are stored with it
+	Words
+	Grammar
+}
+
+// Words are the contents of a words.toml, which explains them.
+type Words struct {
+	Decimal  string  `toml:"decimal_separator"`
+	ToTaste  string  `toml:"to_taste"`
+	Some     string  `toml:"some"`
+	Optional string  `toml:"optional"`
+	Ranges   List    `toml:"range_words"`
+	About    List    `toml:"about_words"`
+	Numbers  Numbers `toml:"number_words"`
+	Staples  List    `toml:"staple_words"`
+	Joiners  List    `toml:"staple_joiners"`
+	// Units has the units of recipes by their codes, and Sources those that
+	// imports convert.
+	Units   map[string]Unit  `toml:"unit"`
+	Sources map[string]Forms `toml:"source"`
+}
+
+// Unit is a unit with more spellings of it that people type.
+type Unit struct {
+	Forms
+	Also List `toml:"also"`
+}
+
+// Forms are the forms of a word after numbers of each plural category, as in
+// "1 łyżka", "2 łyżki", "5 łyżek", "½ łyżki". Languages with fewer categories
+// leave the others empty.
+type Forms struct {
+	One, Few, Many, Other string
+}
+
+// List is a list of words in small letters. In a file, commas separate them
+// and "-" stands for an empty list.
+type List []string
+
+// UnmarshalText reads the list from a file.
+func (l *List) UnmarshalText(text []byte) error {
+	*l = nil
+	for item := range strings.SplitSeq(string(text), ",") {
+		if item = strings.ToLower(strings.TrimSpace(item)); item != "" && item != "-" {
+			*l = append(*l, item)
+		}
+	}
+	return nil
+}
+
+// Numbers are numbers as words: "pół=0.5, dwa=2".
+type Numbers map[string]float64
+
+// UnmarshalText reads the numbers from a file.
+func (n *Numbers) UnmarshalText(text []byte) error {
+	var pairs List
+	if err := pairs.UnmarshalText(text); err != nil {
+		return err
+	}
+	*n = Numbers{}
+	for _, pair := range pairs {
+		word, digits, _ := strings.Cut(pair, "=")
+		value, err := strconv.ParseFloat(digits, 64)
+		if err != nil {
+			return fmt.Errorf("%q must look like half=0.5", pair)
+		}
+		(*n)[word] = value
+	}
+	return nil
+}
+
+// Unit is the name of a unit after the number n.
+func (p *Pack) Unit(code string, n float64) string { return p.after(p.Units[code].Forms, n) }
+
+// Source is the name of a unit that imports convert, after the number n.
+func (p *Pack) Source(code string, n float64) string { return p.after(p.Sources[code], n) }
+
+// after picks the form that follows n. A word that never changes has only one.
+func (p *Pack) after(f Forms, n float64) string {
+	form := map[string]string{"one": f.One, "few": f.Few, "many": f.Many}[p.Category(n)]
+	return cmp.Or(form, f.Other)
+}
+
+// Load reads one folder for each language. The folder's name is the code of
+// the language. Everyone but tests uses Codes, Get and Of instead.
+func Load(files fs.FS) (map[string]*Pack, error) {
+	names, err := fs.Glob(files, "*/words.toml")
+	if err != nil {
+		return nil, err
+	}
+	all := map[string]*Pack{}
+	for _, name := range names {
+		p := &Pack{Code: path.Dir(name)}
+		if p.Grammar, err = grammar(p.Code); err != nil {
+			return nil, fmt.Errorf("%s: the folder's name is not a language: %w", name, err)
+		}
+		if err := p.read(files, name); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		all[p.Code] = p
+	}
+	return all, nil
+}
+
+// needed are the keys that every words.toml has.
+var needed = []string{
+	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "staple_words", "staple_joiners", "unit", "source",
+}
+
+func (p *Pack) read(files fs.FS, name string) error {
+	text, err := toml.DecodeFS(files, name, &p.Words)
+	if err != nil {
+		return err
+	}
+	if unknown := text.Undecoded(); len(unknown) > 0 {
+		return fmt.Errorf("unknown keys %v", unknown)
+	}
+	for _, key := range needed {
+		if !text.IsDefined(key) {
+			return fmt.Errorf("%s is missing", key)
+		}
+	}
+	if p.Decimal != "." && p.Decimal != "," {
+		return fmt.Errorf("decimal_separator is %q, but typed lines are read with . and , only", p.Decimal)
+	}
+	return nil
+}
+
+// Codes lists the languages that recipes can be written in.
+func Codes() []string { return slices.Sorted(maps.Keys(packs)) }
+
+// Get returns the pack of a language, or nil if it has none.
+func Get(code string) *Pack { return packs[code] }
+
+// Of returns the pack for new recipes while the interface is in the language
+// code: that language, or English if it has no folder.
+func Of(code string) *Pack { return cmp.Or(packs[code], packs[english]) }

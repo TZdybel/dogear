@@ -9,6 +9,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/textfold"
 )
@@ -16,7 +17,7 @@ import (
 // Watched makes a draft from what the AI says after it watched the video.
 // text is the draft made from the written source alone, or nil. Our code can
 // check a text but not a video, so amounts found in the text always win.
-func Watched(text *store.Draft, a *ai.Answer, source string, words Words) (*store.Draft, bool) {
+func Watched(text *store.Draft, a *ai.Answer, source string, words *lang.Pack) (*store.Draft, bool) {
 	b := builder{source: readable(source), words: words, watched: true}
 	if text == nil {
 		text = &store.Draft{}
@@ -140,7 +141,7 @@ func (b builder) merge(read []store.Section, seen []section) []section {
 	for _, sec := range read {
 		s := section{name: sec.Name}
 		for _, i := range sec.Ingredients {
-			old := item{Ingredient: i, optional: strings.Contains(strings.ToLower(i.Remark), b.words.T("optional"))}
+			old := item{Ingredient: i, optional: strings.Contains(strings.ToLower(i.Remark), b.words.Optional)}
 			added := false
 			for _, v := range find(i) {
 				// An amount in the text is final, and "do smaku" is better

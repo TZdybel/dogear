@@ -8,6 +8,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/textfold"
 )
 
@@ -62,15 +63,14 @@ next:
 // convert sets the amount and unit of p, in metric units where the source
 // has American ones. What the source said then goes into the remark. ok is
 // false if the result is only an estimate.
-func convert(p *ingredient.Parts, unit string, cupGrams *float64, words Words) (ok bool) {
+func convert(p *ingredient.Parts, unit string, cupGrams *float64, words *lang.Pack) (ok bool) {
 	var factor float64
-	was, ok := "", true
+	was, ok := unit, true
 	switch unit {
 	case ai.Piece:
 		p.Unit = "" // "2 jajka" reads better than "2 sztuki jajka"
 		return true
 	case ai.CupUS:
-		was = "source_cup_us"
 		grams, known := weightOfCup(p.Name)
 		switch {
 		case known && grams == 0:
@@ -83,11 +83,11 @@ func convert(p *ingredient.Parts, unit string, cupGrams *float64, words Words) (
 			unit, factor, ok = "ml", cupML, false
 		}
 	case ai.Ounce:
-		was, unit, factor = "source_oz", "g", ounceG
+		unit, factor = "g", ounceG
 	case ai.Pound:
-		was, unit, factor = "source_lb", "g", poundG
+		unit, factor = "g", poundG
 	case ai.FlOunce:
-		was, unit, factor = "source_fl_oz", "ml", flOunceML
+		unit, factor = "ml", flOunceML
 	default:
 		p.Unit = unit
 		return true
@@ -98,11 +98,7 @@ func convert(p *ingredient.Parts, unit string, cupGrams *float64, words Words) (
 	if p.AmountMax != nil {
 		said, counted = said+"–"+fraction(*p.AmountMax), *p.AmountMax
 	}
-	var count any = strconv.FormatFloat(counted, 'f', -1, 64)
-	if counted == math.Trunc(counted) {
-		count = int64(counted)
-	}
-	said += " " + words.Plural(was, count)
+	said += " " + words.Source(was, counted)
 	if p.Remark != "" {
 		said = p.Remark + ", " + said
 	}

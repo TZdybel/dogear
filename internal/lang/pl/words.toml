@@ -1,0 +1,162 @@
+# Words of Polish recipes. Lines such as "2 łyżki masła" are read and written with them.
+# A list is separated by commas, and "-" stands for an empty one.
+
+decimal_separator = ","
+to_taste = "do smaku"
+some = "trochę"
+# The remark on an ingredient that can be left out.
+optional = "opcjonalnie"
+range_words = "do, lub, albo"
+about_words = "ok., około, ok, ~"
+number_words = "pół=0.5, półtora=1.5, półtorej=1.5, ćwierć=0.25, jeden=1, jedna=1, jedno=1, dwa=2, dwie=2, trzy=3, cztery=4, pięć=5, sześć=6"
+# On a shopping list, lines named only with these words start unticked,
+# such as "sól i pieprz". Give every form a name can take in a recipe.
+staple_words = "woda, wody, wodę, sól, soli, pieprz, pieprzu"
+staple_joiners = "i, oraz, lub, albo"
+
+# Units, by the codes that recipes are stored with. A unit has a form for each
+# plural category of the language (CLDR), or only "other" if it never changes.
+# In Polish, "other" is the form after a fraction: "½ łyżki".
+# "also" lists more spellings that are understood when typed.
+
+[unit.g]
+other = "g"
+also = "gram, gramy, gramów, grama, gr"
+
+[unit.dag]
+other = "dag"
+also = "deko, dkg, dekagram, dekagramy, dekagramów"
+
+[unit.kg]
+other = "kg"
+also = "kilogram, kilogramy, kilogramów, kilograma, kilo"
+
+[unit.ml]
+other = "ml"
+also = "mililitr, mililitry, mililitrów"
+
+[unit.l]
+other = "l"
+also = "litr, litry, litrów, litra"
+
+[unit.cm]
+other = "cm"
+also = "centymetr, centymetry, centymetrów"
+
+[unit.tsp]
+one = "łyżeczka"
+few = "łyżeczki"
+many = "łyżeczek"
+other = "łyżeczki"
+also = "łyżeczkę, łyżecz"
+
+[unit.tbsp]
+one = "łyżka"
+few = "łyżki"
+many = "łyżek"
+other = "łyżki"
+also = "łyżkę"
+
+[unit.cup_250]
+one = "szklanka"
+few = "szklanki"
+many = "szklanek"
+other = "szklanki"
+also = "szklankę, szkl"
+
+[unit.pinch]
+one = "szczypta"
+few = "szczypty"
+many = "szczypt"
+other = "szczypty"
+also = "szczyptę, szczypte"
+
+[unit.handful]
+one = "garść"
+few = "garście"
+many = "garści"
+other = "garści"
+
+[unit.piece]
+one = "sztuka"
+few = "sztuki"
+many = "sztuk"
+other = "sztuki"
+also = "sztukę, szt"
+
+[unit.clove]
+one = "ząbek"
+few = "ząbki"
+many = "ząbków"
+other = "ząbka"
+
+[unit.slice]
+one = "plasterek"
+few = "plasterki"
+many = "plasterków"
+other = "plasterka"
+
+[unit.bunch]
+one = "pęczek"
+few = "pęczki"
+many = "pęczków"
+other = "pęczka"
+
+[unit.sprig]
+one = "gałązka"
+few = "gałązki"
+many = "gałązek"
+other = "gałązki"
+also = "gałązkę"
+
+[unit.can]
+one = "puszka"
+few = "puszki"
+many = "puszek"
+other = "puszki"
+also = "puszkę"
+
+[unit.jar]
+one = "słoik"
+few = "słoiki"
+many = "słoików"
+other = "słoika"
+
+[unit.pack]
+one = "opakowanie"
+few = "opakowania"
+many = "opakowań"
+other = "opakowania"
+also = "opak, op"
+
+[unit.bag]
+one = "torebka"
+few = "torebki"
+many = "torebek"
+other = "torebki"
+also = "torebkę"
+
+# Units that imports convert, as the source gave them: "(1 szklanka amerykańska)".
+[source.cup_us]
+one = "szklanka amerykańska"
+few = "szklanki amerykańskie"
+many = "szklanek amerykańskich"
+other = "szklanki amerykańskiej"
+
+[source.oz]
+one = "uncja"
+few = "uncje"
+many = "uncji"
+other = "uncji"
+
+[source.lb]
+one = "funt"
+few = "funty"
+many = "funtów"
+other = "funta"
+
+[source.fl_oz]
+one = "uncja płynu"
+few = "uncje płynu"
+many = "uncji płynu"
+other = "uncji płynu"

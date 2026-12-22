@@ -1,0 +1,17 @@
+# Typed lines and what becomes of them:
+# typed | amount | unit | name | remark | shown | shown for twice as much
+# "=" stands for the line as typed. A counted name whose other forms are not
+# known goes before the number.
+
+1/2 łyżki masła | 0.5 | tbsp | masła | | ½ łyżki masła | 1 łyżka masła
+1 łyżka masła (miękkiego) | 1 | tbsp | masła | miękkiego | = | 2 łyżki masła (miękkiego)
+3 szklanki mąki | 3 | cup_250 | mąki | | = | 6 szklanek mąki
+¾ szklanki cukru | 0.75 | cup_250 | cukru | | = | 1½ szklanki cukru
+1,5 kg ziemniaków | 1.5 | kg | ziemniaków | | = | 3 kg ziemniaków
+jeden lub dwa ząbki czosnku | 1-2 | clove | czosnku | | 1–2 ząbki czosnku | 2–4 ząbki czosnku
+ok. 200 g mąki | 200 | g | mąki | ok. | 200 g mąki (ok.) | 400 g mąki (ok.)
+mąka pszenna 300 g | 300 | g | mąka pszenna | | = | mąka pszenna 600 g
+6 jajek | 6 | | jajek | | = | 12 jajek
+3 jajka | 3 | | jajka | | = | jajka: 6
+sól do smaku | none | to_taste | sól | | = | =
+trochę oleju | none | some | oleju | | = | =

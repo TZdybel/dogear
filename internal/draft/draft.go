@@ -13,6 +13,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/textfold"
 )
@@ -28,15 +29,10 @@ const (
 	maxWhere       = 4
 )
 
-// Words is the part of the translations this package needs, in Language.
-type Words interface {
-	T(id string, kv ...any) string
-	Plural(id string, count any, kv ...any) string
-}
-
 // Build makes a draft from what the AI read in a text. source is that text.
-// ok is false if the AI found no recipe in it, or only its name.
-func Build(a *ai.Answer, source string, words Words) (d *store.Draft, ok bool) {
+// ok is false if the AI found no recipe in it, or only its name. words are
+// those of Language.
+func Build(a *ai.Answer, source string, words *lang.Pack) (d *store.Draft, ok bool) {
 	b := builder{source: readable(source), words: words}
 	d = &store.Draft{Recipe: b.basics(a)}
 	if !a.HasRecipe {
@@ -84,7 +80,7 @@ func (b builder) names(n int) bool {
 
 type builder struct {
 	source  string // in readable form
-	words   Words
+	words   *lang.Pack
 	watched bool // the AI saw the video
 }
 
@@ -255,7 +251,7 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 	if repeats(p.Name+" "+p.NameAfterAmount, p.Remark) {
 		p.Remark = ""
 	}
-	if word := words.T("optional"); raw.Optional && !strings.Contains(strings.ToLower(p.Remark), word) {
+	if word := words.Optional; raw.Optional && !strings.Contains(strings.ToLower(p.Remark), word) {
 		p.Remark = strings.TrimPrefix(p.Remark+", "+word, ", ")
 	}
 	if p.Original == "" {

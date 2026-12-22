@@ -1,11 +1,15 @@
 // Package i18n holds the interface text. Every word the interface shows
-// comes from the files in locales/, never from Go code or templates.
+// comes from the files in locales/, never from Go code or templates. The words
+// of recipes are apart from it, in package lang.
 package i18n
 
 import (
 	"embed"
 	"fmt"
+	"io/fs"
+	"path"
 	"slices"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
@@ -15,8 +19,18 @@ import (
 //go:embed locales/*.toml
 var localeFiles embed.FS
 
-// Supported lists the interface languages that ship with Dogear.
-var Supported = []string{"en", "pl"}
+// Files has one <language>.toml for each interface language. It is a variable
+// only so that tests can add a language.
+var Files fs.FS = localeFiles
+
+// Languages lists the interface languages. Adding a file is enough.
+func Languages() []string {
+	names, _ := fs.Glob(Files, "locales/*.toml") // fails only for a bad pattern
+	for i, name := range names {
+		names[i] = strings.TrimSuffix(path.Base(name), ".toml")
+	}
+	return names
+}
 
 // Translator translates message IDs into one language.
 type Translator struct {
@@ -24,16 +38,16 @@ type Translator struct {
 	localizer *goi18n.Localizer
 }
 
-// New returns a Translator for lang, which must be one of Supported.
+// New returns a Translator for lang, which must be one of Languages.
 // Missing messages fall back to English.
 func New(lang string) (*Translator, error) {
-	if !slices.Contains(Supported, lang) {
-		return nil, fmt.Errorf("unsupported language %q, choose one of %v", lang, Supported)
+	if known := Languages(); !slices.Contains(known, lang) {
+		return nil, fmt.Errorf("unsupported language %q, choose one of %v", lang, known)
 	}
 	bundle := goi18n.NewBundle(language.English)
 	bundle.RegisterUnmarshalFunc("toml", toml.Unmarshal)
-	for _, l := range Supported {
-		if _, err := bundle.LoadMessageFileFS(localeFiles, "locales/"+l+".toml"); err != nil {
+	for _, l := range slices.Compact([]string{"en", lang}) {
+		if _, err := bundle.LoadMessageFileFS(Files, "locales/"+l+".toml"); err != nil {
 			return nil, fmt.Errorf("loading %s translations: %w", l, err)
 		}
 	}
@@ -65,8 +79,10 @@ func (t *Translator) Plural(id string, count any, kv ...any) string {
 }
 
 func (t *Translator) localize(c *goi18n.LocalizeConfig) string {
+	// For a text that is missing in this language, s is the English one, and
+	// err says so.
 	s, err := t.localizer.Localize(c)
-	if err != nil {
+	if err != nil && s == "" {
 		return c.MessageID
 	}
 	return s

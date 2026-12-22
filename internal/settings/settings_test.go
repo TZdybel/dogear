@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 
 	"github.com/TZdybel/dogear/internal/homeassistant"
 	"github.com/TZdybel/dogear/internal/i18n"
@@ -192,7 +193,7 @@ func TestSaveTogether(t *testing.T) {
 	s, _ := open(t, st, Options{})
 	for n := range 100 {
 		values := map[Key]string{
-			Language:         i18n.Supported[(n+1)%2],
+			Language:         i18n.Languages()[(n+1)%2],
 			GeminiModel:      fmt.Sprint("model-", n),
 			ShoppingList:     fmt.Sprint("todo.list", n),
 			HomeAssistantURL: fmt.Sprint("http://home:", 8000+n),
@@ -293,14 +294,27 @@ func TestHomeAssistant(t *testing.T) {
 // TestTranslated: every language says its own name.
 func TestTranslated(t *testing.T) {
 	seen := map[string]bool{}
-	for _, lang := range i18n.Supported {
+	for _, lang := range i18n.Languages() {
 		tr, err := i18n.New(lang)
 		if err != nil {
 			t.Fatal(err)
 		}
 		seen[tr.T("language_name")] = true
 	}
-	if len(seen) != len(i18n.Supported) || seen["language_name"] {
+	if len(seen) != len(i18n.Languages()) || seen["language_name"] {
 		t.Errorf("%v", seen)
+	}
+}
+
+// TestLanguageCode: capital letters don't matter, and what is stored is the
+// code as the file with the translation has it.
+func TestLanguageCode(t *testing.T) {
+	real := i18n.Files
+	t.Cleanup(func() { i18n.Files = real })
+	i18n.Files = fstest.MapFS{"locales/en.toml": {}, "locales/pt-BR.toml": {}}
+	for value, want := range map[string]string{" EN ": "en", "pt-br": "pt-BR", "pt-BR": "pt-BR", "pt": "", "pl": "", "": ""} {
+		if got, err := Check(Language, value); got != want || (err == nil) != (want != "") {
+			t.Errorf("%q: %q, %v", value, got, err)
+		}
 	}
 }

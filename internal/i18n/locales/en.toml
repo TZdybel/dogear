@@ -1,5 +1,7 @@
 # Dogear interface text, English.
-# Every key here must also exist in pl.toml (a test checks this).
+# English and Polish have the same keys (a test checks this). A text that
+# another language lacks is shown in English. The words of recipes are not here
+# but in internal/lang.
 
 app_description = "Your household's recipes, saved from a link or written by hand."
 
@@ -41,6 +43,8 @@ category_snack = "Snack"
 category_dessert = "Dessert"
 category_baking = "Baking"
 category_drinks = "Drinks"
+# Categories that the form does not offer, separated by spaces. "-" means none.
+categories_not_offered = "-"
 
 # Recipe page
 our_rating = "Our rating"
@@ -220,7 +224,6 @@ reason_internal = "Something went wrong in Dogear."
 # Drafts and guesses
 form_review = "Review the draft"
 guessed = "guessed"
-optional = "optional"
 guessed_mark = "Guessed"
 from_video = "from the video, check"
 from_video_mark = "From the video, check"
@@ -321,39 +324,6 @@ error_generic = "Something went wrong. Please try again."
 error_offline = "Dogear can't be reached. Check that you are on your home network."
 error_too_large = "What was sent is too large."
 
-# Words used to read and write ingredient lines. "_also" lists more spellings
-# of the same word, separated by commas; "-" means there are none.
-decimal_separator = "."
-unit_to_taste = "to taste"
-unit_some = "some"
-range_words = "to, or"
-about_words = "about, approx., ca., ~"
-number_words = "half=0.5, one=1, two=2, three=3, four=4, five=5, six=6"
-# On a shopping list, lines named only with these words start unticked,
-# such as "salt and pepper". Give every form a name can take in a recipe.
-staple_words = "water, salt, pepper"
-staple_joiners = "and, or"
-unit_g_also = "gram, grams, gr"
-unit_dag_also = "-"
-unit_kg_also = "kilogram, kilograms, kilo"
-unit_ml_also = "millilitre, millilitres, milliliter, milliliters"
-unit_l_also = "litre, litres, liter, liters"
-unit_cm_also = "-"
-unit_tsp_also = "teaspoon, teaspoons"
-unit_tbsp_also = "tablespoon, tablespoons, tbs"
-unit_cup_250_also = "-"
-unit_pinch_also = "-"
-unit_handful_also = "-"
-unit_piece_also = "pc, pcs"
-unit_clove_also = "-"
-unit_slice_also = "-"
-unit_bunch_also = "-"
-unit_sprig_also = "-"
-unit_can_also = "-"
-unit_jar_also = "-"
-unit_pack_also = "-"
-unit_bag_also = "-"
-
 [trash_hint]
 one = "Recipes are deleted for good after {{.Count}} day."
 other = "Recipes are deleted for good after {{.Count}} days."
@@ -369,109 +339,6 @@ other = "{{.Count}} servings"
 [steps_not_scaled]
 one = "Amounts in the steps are for {{.Count}} serving."
 other = "Amounts in the steps are for {{.Count}} servings."
-
-# The plural category of a number, which picks the form of a name after it
-# when amounts are scaled. Not shown.
-[count_form]
-one = "one"
-other = "other"
-
-[unit_g]
-one = "g"
-other = "g"
-
-[unit_dag]
-one = "dag"
-other = "dag"
-
-[unit_kg]
-one = "kg"
-other = "kg"
-
-[unit_ml]
-one = "ml"
-other = "ml"
-
-[unit_l]
-one = "l"
-other = "l"
-
-[unit_cm]
-one = "cm"
-other = "cm"
-
-[unit_tsp]
-one = "tsp"
-other = "tsp"
-
-[unit_tbsp]
-one = "tbsp"
-other = "tbsp"
-
-[unit_cup_250]
-one = "cup"
-other = "cups"
-
-[unit_pinch]
-one = "pinch"
-other = "pinches"
-
-[unit_handful]
-one = "handful"
-other = "handfuls"
-
-[unit_piece]
-one = "piece"
-other = "pieces"
-
-[unit_clove]
-one = "clove"
-other = "cloves"
-
-[unit_slice]
-one = "slice"
-other = "slices"
-
-[unit_bunch]
-one = "bunch"
-other = "bunches"
-
-[unit_sprig]
-one = "sprig"
-other = "sprigs"
-
-[unit_can]
-one = "can"
-other = "cans"
-
-[unit_jar]
-one = "jar"
-other = "jars"
-
-[unit_pack]
-one = "pack"
-other = "packs"
-
-[unit_bag]
-one = "bag"
-other = "bags"
-
-# Amounts that were converted, as the source gave them: "(1 US cup)".
-[source_cup_us]
-one = "US cup"
-other = "US cups"
-
-[source_oz]
-one = "ounce"
-other = "ounces"
-
-[source_lb]
-one = "pound"
-other = "pounds"
-
-[source_fl_oz]
-one = "fluid ounce"
-other = "fluid ounces"
 
 # How many values in a draft are guesses.
 [import_guesses]

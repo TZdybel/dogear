@@ -253,7 +253,7 @@ func (s *server) copiedRecipe(e *exportRecipe) store.Recipe {
 		SourceURL: address(e.SourceURL), Original: e.Original, Calories: e.Calories,
 	}
 	if s.ingredients[r.Language] == nil {
-		r.Language = s.tr().Lang()
+		r.Language = s.newLanguage()
 	}
 	for _, c := range store.Categories {
 		if slices.Contains(e.Categories, c) {

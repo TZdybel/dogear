@@ -2,7 +2,6 @@ package ingredient
 
 import (
 	"math"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -41,10 +40,8 @@ type Example struct {
 }
 
 // Category returns the plural category of a number, such as "few" for 3 in
-// Polish. The rules come from the translations ("count_form").
-func (l *Language) Category(n float64) string {
-	return l.words.Plural("count_form", pluralCount(n))
-}
+// Polish.
+func (l *Language) Category(n float64) string { return l.pack.Category(n) }
 
 // Examples returns one number for each plural category of the language.
 func (l *Language) Examples() []Example {
@@ -57,15 +54,6 @@ func (l *Language) Examples() []Example {
 		}
 	}
 	return out
-}
-
-// pluralCount is a number as the translations take it: whole numbers and
-// fractions take different word forms.
-func pluralCount(n float64) any {
-	if n == math.Trunc(n) {
-		return int64(n)
-	}
-	return strconv.FormatFloat(n, 'f', -1, 64)
 }
 
 // counted is the number that decides the form of the words after an
@@ -186,20 +174,10 @@ func (l *Language) CheckForms(phrase string, f Forms) bool {
 			return false
 		}
 		for i := range got {
-			if !sameStem(got[i], want[i]) {
+			if !l.pack.SameWord(want[i], got[i]) {
 				return false
 			}
 		}
 	}
 	return true
-}
-
-// sameStem reports whether two folded words can be forms of one word.
-// Polish changes the endings, and sometimes all but two letters.
-func sameStem(a, b string) bool {
-	ra, rb := []rune(a), []rune(b)
-	if len(ra) < 2 || len(rb) < 2 {
-		return a == b
-	}
-	return ra[0] == rb[0] && ra[1] == rb[1]
 }

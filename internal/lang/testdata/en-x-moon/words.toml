@@ -1,0 +1,104 @@
+# A made-up language for the tests. It proves that a folder is all that a
+# recipe language needs: nothing outside this folder names it. It borrows its
+# plurals from English by its code.
+
+decimal_separator = ","
+to_taste = "zu lum"
+some = "miru"
+optional = "nelo"
+range_words = "ka"
+about_words = "ume"
+number_words = "hop=0.5, un=1, dun=2"
+staple_words = "akva, salo"
+staple_joiners = "-"
+
+[unit.g]
+other = "gro"
+
+[unit.dag]
+other = "dagro"
+
+[unit.kg]
+other = "kogro"
+
+[unit.ml]
+other = "milo"
+
+[unit.l]
+other = "lito"
+
+[unit.cm]
+other = "cemo"
+
+[unit.tsp]
+one = "kuleto"
+other = "kuletoj"
+
+[unit.tbsp]
+one = "kulo"
+other = "kuloj"
+also = "kul"
+
+[unit.cup_250]
+one = "taso"
+other = "tasoj"
+
+[unit.pinch]
+one = "pinco"
+other = "pincoj"
+
+[unit.handful]
+one = "mano"
+other = "manoj"
+
+[unit.piece]
+one = "peco"
+other = "pecoj"
+
+[unit.clove]
+one = "dento"
+other = "dentoj"
+
+[unit.slice]
+one = "trano"
+other = "tranoj"
+
+[unit.bunch]
+one = "fasko"
+other = "faskoj"
+
+[unit.sprig]
+one = "brano"
+other = "branoj"
+
+[unit.can]
+one = "skato"
+other = "skatoj"
+
+[unit.jar]
+one = "vazo"
+other = "vazoj"
+
+[unit.pack]
+one = "pako"
+other = "pakoj"
+
+[unit.bag]
+one = "sako"
+other = "sakoj"
+
+[source.cup_us]
+one = "usona taso"
+other = "usonaj tasoj"
+
+[source.oz]
+one = "unco"
+other = "uncoj"
+
+[source.lb]
+one = "funto"
+other = "funtoj"
+
+[source.fl_oz]
+one = "flua unco"
+other = "fluaj uncoj"

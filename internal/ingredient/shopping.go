@@ -49,9 +49,9 @@ func (l *Language) Staple(p Parts) bool {
 	staple := false
 	for _, w := range words {
 		switch {
-		case slices.Contains(l.staples, w):
+		case slices.Contains(l.pack.Staples, w):
 			staple = true
-		case !slices.Contains(l.joiners, w):
+		case !slices.Contains(l.pack.Joiners, w):
 			return false
 		}
 	}

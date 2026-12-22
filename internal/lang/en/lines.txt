@@ -1,0 +1,17 @@
+# Typed lines and what becomes of them:
+# typed | amount | unit | name | remark | shown | shown for twice as much
+# "=" stands for the line as typed. A counted name whose other forms are not
+# known goes before the number.
+
+1/2 cup sugar | 0.5 | cup_250 | sugar | | ½ cup sugar | 1 cup sugar
+¾ cup sugar | 0.75 | cup_250 | sugar | | = | 1½ cups sugar
+half pinch salt | 0.5 | pinch | salt | | ½ pinch salt | 1 pinch salt
+1 tablespoon butter (soft) | 1 | tbsp | butter | soft | 1 tbsp butter (soft) | 2 tbsp butter (soft)
+1.5 kg potatoes | 1.5 | kg | potatoes | | = | 3 kg potatoes
+one or two cloves garlic | 1-2 | clove | garlic | | 1–2 cloves garlic | 2–4 cloves garlic
+about 200 g flour | 200 | g | flour | about | 200 g flour (about) | 400 g flour (about)
+flour 300 g | 300 | g | flour | | = | flour 600 g
+3 eggs | 3 | | eggs | | = | 6 eggs
+1 egg | 1 | | egg | | = | egg: 2
+salt to taste | none | to_taste | salt | | = | =
+some oil | none | some | oil | | = | =

@@ -55,9 +55,10 @@ The prompts (`internal/ai/rules.txt`, `rules_video.txt`) and the checks in `inte
 
 ### Languages
 
-- Interface text is in `internal/i18n/locales/*.toml`, never in Go code or templates. `en.toml` and `pl.toml` must have the same keys; a test checks this.
+- Interface text is in `internal/i18n/locales/*.toml`, never in Go code or templates. `en.toml` and `pl.toml` must have the same keys; a test checks this. Another language may lack some: people then see the English text.
+- The words of recipes are apart from it, in `internal/lang`: a folder for each recipe language, found by its `words.toml`. Grammar that a list of words can't express is in `grammar.go`. If the interface language has no folder there, a recipe written by hand counts as English, unless its units tell another language.
 - The interface language is a setting, but drafts are always Polish (`draft.Language`), and each recipe stores its own language.
-- `internal/ingredient` splits a line such as "2 łyżki masła" into amount, unit and name and builds it again. Its unit words come from the same files (`unit_<code>`, `unit_<code>_also`). Polish needs two forms of a name: `Name` (masło) and `NameAfterAmount` (masła).
+- `internal/ingredient` splits a line such as "2 łyżki masła" into amount, unit and name and builds it again. Its words come from `internal/lang` (`[unit.<code>]` in `words.toml`), and each folder's `lines.txt` has lines that a test runs. Polish needs two forms of a name: `Name` (masło) and `NameAfterAmount` (masła).
 
 ### Stored formats that must stay readable
 

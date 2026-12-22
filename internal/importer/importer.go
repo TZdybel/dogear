@@ -17,8 +17,8 @@ import (
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/draft"
 	"github.com/TZdybel/dogear/internal/fetch"
-	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/share"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/video"
@@ -136,7 +136,7 @@ type Worker struct {
 	AI       AI
 	Pictures Pictures
 	Videos   Videos
-	Words    draft.Words // in the language of drafts
+	Words    *lang.Pack // in the language of drafts
 	// Lines reads ingredients in each language that recipes can have.
 	Lines  map[string]*ingredient.Language
 	Logger *slog.Logger
@@ -166,10 +166,8 @@ func New(w Worker) *Worker {
 	}
 	if w.Lines == nil {
 		w.Lines = map[string]*ingredient.Language{}
-		for _, lang := range i18n.Supported {
-			if tr, err := i18n.New(lang); err == nil {
-				w.Lines[lang] = ingredient.New(tr)
-			}
+		for _, code := range lang.Codes() {
+			w.Lines[code] = ingredient.New(lang.Get(code))
 		}
 	}
 	w.wake = make(chan struct{}, 1)

@@ -12,7 +12,7 @@ func TestCategory(t *testing.T) {
 		}
 	}
 	en := language(t, "en")
-	for n, want := range map[float64]string{1: "one", 2: "other", 1.5: "other"} {
+	for n, want := range map[float64]string{1: "one", 2: "other", 1.5: "other", 0.5: "one"} {
 		if got := en.Category(n); got != want {
 			t.Errorf("en %g: %q, want %q", n, got, want)
 		}

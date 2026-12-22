@@ -1,0 +1,115 @@
+# Words of English recipes. Lines such as "2 tbsp butter" are read and written with them.
+# A list is separated by commas, and "-" stands for an empty one.
+
+decimal_separator = "."
+to_taste = "to taste"
+some = "some"
+# The remark on an ingredient that can be left out.
+optional = "optional"
+range_words = "to, or"
+about_words = "about, approx., ca., ~"
+number_words = "half=0.5, one=1, two=2, three=3, four=4, five=5, six=6"
+# On a shopping list, lines named only with these words start unticked,
+# such as "salt and pepper". Give every form a name can take in a recipe.
+staple_words = "water, salt, pepper"
+staple_joiners = "and, or"
+
+# Units, by the codes that recipes are stored with. A unit has a form for each
+# plural category of the language (CLDR), or only "other" if it never changes.
+# "also" lists more spellings that are understood when typed.
+
+[unit.g]
+other = "g"
+also = "gram, grams, gr"
+
+[unit.dag]
+other = "dag"
+
+[unit.kg]
+other = "kg"
+also = "kilogram, kilograms, kilo"
+
+[unit.ml]
+other = "ml"
+also = "millilitre, millilitres, milliliter, milliliters"
+
+[unit.l]
+other = "l"
+also = "litre, litres, liter, liters"
+
+[unit.cm]
+other = "cm"
+
+[unit.tsp]
+other = "tsp"
+also = "teaspoon, teaspoons"
+
+[unit.tbsp]
+other = "tbsp"
+also = "tablespoon, tablespoons, tbs"
+
+[unit.cup_250]
+one = "cup"
+other = "cups"
+
+[unit.pinch]
+one = "pinch"
+other = "pinches"
+
+[unit.handful]
+one = "handful"
+other = "handfuls"
+
+[unit.piece]
+one = "piece"
+other = "pieces"
+also = "pc, pcs"
+
+[unit.clove]
+one = "clove"
+other = "cloves"
+
+[unit.slice]
+one = "slice"
+other = "slices"
+
+[unit.bunch]
+one = "bunch"
+other = "bunches"
+
+[unit.sprig]
+one = "sprig"
+other = "sprigs"
+
+[unit.can]
+one = "can"
+other = "cans"
+
+[unit.jar]
+one = "jar"
+other = "jars"
+
+[unit.pack]
+one = "pack"
+other = "packs"
+
+[unit.bag]
+one = "bag"
+other = "bags"
+
+# Units that imports convert, as the source gave them: "(1 US cup)".
+[source.cup_us]
+one = "US cup"
+other = "US cups"
+
+[source.oz]
+one = "ounce"
+other = "ounces"
+
+[source.lb]
+one = "pound"
+other = "pounds"
+
+[source.fl_oz]
+one = "fluid ounce"
+other = "fluid ounces"
