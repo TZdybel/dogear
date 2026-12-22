@@ -48,6 +48,7 @@ type homePage struct {
 	Query         string
 	Categories    []categoryView
 	RatingOptions []option
+	Note          bool // about browser-only mode
 }
 
 type resultsView struct {

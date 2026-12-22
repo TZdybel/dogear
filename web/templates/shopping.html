@@ -4,7 +4,7 @@
 <main class="wrap narrow">
   <header class="page-head"><h1>{{t "shopping_title"}}</h1><a class="round" href="{{.Back}}" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
   <p class="shopping-recipe"><strong>{{.RecipeTitle}}</strong>{{with .Scale}} <span class="muted">· {{.}}</span>{{end}}</p>
-  <form class="shopping" id="shopping" method="post" action="/recipes/{{.ID}}/shopping" hx-post="/recipes/{{.ID}}/shopping" hx-target="#shopping-status" hx-swap="outerHTML" data-title="{{.RecipeTitle}}" data-copied="{{t "shopping_copied"}}" data-nothing="{{t "shopping_nothing"}}">
+  <form class="shopping" id="shopping" method="post" action="/recipes/{{.ID}}/shopping" hx-post="/recipes/{{.ID}}/shopping" hx-target="#shopping-status" hx-swap="outerHTML" data-title="{{.RecipeTitle}}" data-copy="{{t "shopping_copy"}}" data-copied="{{t "shopping_copied"}}" data-nothing="{{t "shopping_nothing"}}">
     {{with .Servings}}<input type="hidden" name="servings" value="{{.}}">{{end}}
     {{with .Times}}<input type="hidden" name="times" value="{{.}}">{{end}}
     <p class="muted">{{t "shopping_hint"}}</p>

@@ -64,7 +64,7 @@ func TestFirstStart(t *testing.T) {
 	s, log := open(t, st, Options{})
 	v := s.Current()
 	if v.Language != "en" || v.Translator.Lang() != "en" || v.GeminiModel != "" ||
-		!v.ShoppingListButton || v.ShoppingList != "" || v.HomeAssistantURL != "" || v.HomeAssistant != nil {
+		!v.ShoppingListButton || !v.BrowserOnlyNote || v.ShoppingList != "" || v.HomeAssistantURL != "" || v.HomeAssistant != nil {
 		t.Errorf("defaults: %+v", v)
 	}
 	if got := stored(t, st); len(got) != 0 || log.Len() != 0 {
@@ -86,7 +86,7 @@ func TestFirstStart(t *testing.T) {
 		t.Errorf("from the environment: %+v", v)
 	}
 	got := stored(t, st)
-	if len(got) != len(All) || log.Len() != 0 {
+	if len(got) != len(start) || log.Len() != 0 {
 		t.Errorf("stored %v, logged %s", got, log)
 	}
 	for k, want := range start {
@@ -121,7 +121,7 @@ func TestStoredValueWins(t *testing.T) {
 func TestBadStoredValue(t *testing.T) {
 	st := openStore(t)
 	bad := map[string]string{
-		"language": "xx", "gemini_model": "../x", "shopping_list_button": "", "shopping_list": "light.kitchen", "ha_url": "http://a:pass-word@b",
+		"language": "xx", "gemini_model": "../x", "shopping_list_button": "", "browser_only_note": "?", "shopping_list": "light.kitchen", "ha_url": "http://a:pass-word@b",
 		"from_a_newer_version": "?",
 	}
 	if err := st.SaveSettings(ctx, bad); err != nil {

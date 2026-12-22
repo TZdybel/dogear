@@ -27,7 +27,7 @@ var ErrChanged = errors.New("recipe changed in the meantime")
 var ErrKnown = errors.New("the link has a recipe already")
 
 // Categories are the fixed category codes, in the order they are shown.
-var Categories = []string{"breakfast", "dinner", "soup", "salad", "snack", "dessert", "baking", "drinks"}
+var Categories = []string{"breakfast", "lunch", "dinner", "soup", "salad", "snack", "dessert", "baking", "drinks"}
 
 // Recipe is one recipe with everything on its page. The JSON names are those
 // of drafts in the database: don't rename them.

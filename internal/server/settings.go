@@ -16,13 +16,15 @@ const (
 	languagePart = "language"
 	shoppingPart = "shopping-list"
 	importsPart  = "imports"
+	homePart     = "home" // on the first page
 )
 
 // partOf tells which part of the page holds a setting.
 var partOf = map[settings.Key]string{
 	settings.Language:           languagePart,
 	settings.ShoppingListButton: shoppingPart, settings.ShoppingList: shoppingPart, settings.HomeAssistantURL: shoppingPart,
-	settings.GeminiModel: importsPart,
+	settings.GeminiModel:     importsPart,
+	settings.BrowserOnlyNote: homePart,
 }
 
 // handleSettings shows what can be changed while Dogear runs, the export, and
@@ -99,7 +101,7 @@ func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	var refused settings.Refused
 	switch {
-	case errors.As(err, &refused) && (refused[settings.Language] != nil || refused[settings.ShoppingListButton] != nil):
+	case errors.As(err, &refused) && (refused[settings.Language] != nil || refused[settings.ShoppingListButton] != nil || refused[settings.BrowserOnlyNote] != nil):
 		// The page offers only what can be chosen.
 		http.Error(w, s.tr().T("error_generic"), http.StatusBadRequest)
 	case refused != nil:
@@ -121,6 +123,8 @@ func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusUnprocessableEntity, "settings", p)
 	case err != nil:
 		s.fail(w, "saving settings", err)
+	case part == homePart:
+		http.Redirect(w, r, "/", http.StatusSeeOther)
 	default:
 		http.Redirect(w, r, "/settings?saved="+part+"#"+part, http.StatusSeeOther)
 	}

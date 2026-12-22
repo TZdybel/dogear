@@ -1,0 +1,31 @@
+# Dogear with Docker Compose. Put this file into a folder of its own and run
+#   docker compose up -d
+# Then open http://localhost:8080. The README explains the rest.
+#
+# With keys in it, keep this file private. If you work in a clone of the
+# repository, put your changes into compose.override.yaml instead: Docker Compose
+# reads it too, and git ignores it.
+services:
+  dogear:
+    image: ghcr.io/tzdybel/dogear:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8443" # with HTTPS: "443:8443"
+    volumes:
+      - dogear-data:/data
+    environment:
+      TZ: Europe/Warsaw # your time zone
+      # Turns links into recipes: docs/gemini.md
+      DOGEAR_GEMINI_API_KEY: ""
+
+      # HTTPS, to install Dogear on phones: docs/https.md. Set the name and one of
+      # the two tokens. The guide has more ways.
+      # DOGEAR_DOMAIN: my-cookbook.duckdns.org
+      # DOGEAR_DUCKDNS_TOKEN: ""
+      # DOGEAR_CLOUDFLARE_API_TOKEN: ""
+
+      # Sends shopping lists to Home Assistant: docs/manual.md
+      # DOGEAR_HA_TOKEN: ""
+
+volumes:
+  dogear-data:

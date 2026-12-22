@@ -83,6 +83,7 @@ legend { padding: 0; }
 /* One strong colour per category. */
 .tone-none { --k1: #6fa32a; --k2: #2f5200; }
 .tone-breakfast { --k1: #d98a0b; --k2: #8a4300; }
+.tone-lunch { --k1: #2b86b8; --k2: #0d3f60; }
 .tone-dinner { --k1: #d2431c; --k2: #7c1a08; }
 .tone-soup { --k1: #e08600; --k2: #9c4700; }
 .tone-salad { --k1: #74a30f; --k2: #325200; }
@@ -182,8 +183,15 @@ legend { padding: 0; }
 
 /* Room for the corgi between a message and the search field. */
 .home-head + .flash { margin: -1.2rem 0 3.2rem; }
-.mode-note { margin: -1.2rem 0 3rem; color: var(--muted); font-size: .95rem; }
-.home-head + .flash + .mode-note { margin-top: -2rem; }
+/* The corgi looks over the search field below, so it needs room. */
+.mode-note {
+  display: flex; align-items: flex-start; gap: .7rem; margin: -.8rem 0 3.6rem; padding: .3rem .3rem .3rem 1rem;
+  border-radius: 1.2rem; background: light-dark(#ffe3c6, #4d3014); box-shadow: 0 .25rem 1rem var(--shadow); font-size: .95rem;
+}
+.mode-note > .i { margin-top: .6rem; color: light-dark(#b34a00, var(--corgi)); }
+.mode-note p { flex: 1; margin: 0; padding: .6rem 0; }
+.mode-note .close { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.home-head + .flash + .mode-note { margin-top: -1.4rem; }
 .search-row { position: relative; display: flex; gap: .6rem; }
 /* The corgi looks over the top of the search field. */
 .peek { position: absolute; right: 10.5rem; top: -3.2rem; width: 4.6rem; height: auto; pointer-events: none; }

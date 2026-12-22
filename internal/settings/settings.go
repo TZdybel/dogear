@@ -35,10 +35,11 @@ const (
 	ShoppingListButton Key = "shopping_list_button"
 	ShoppingList       Key = "shopping_list"
 	HomeAssistantURL   Key = "ha_url"
+	BrowserOnlyNote    Key = "browser_only_note"
 )
 
-// All lists the settings, each with the environment variable that can give it
-// a value at the first start.
+// All lists the settings, each with the environment variable, if any, that can
+// give it a value at the first start.
 var All = []struct {
 	Key      Key
 	Variable string
@@ -48,6 +49,7 @@ var All = []struct {
 	{ShoppingListButton, "DOGEAR_SHOPPING_LIST_BUTTON"},
 	{ShoppingList, "DOGEAR_SHOPPING_LIST"},
 	{HomeAssistantURL, "DOGEAR_HA_URL"},
+	{BrowserOnlyNote, ""},
 }
 
 // modelName allows what names of models are made of, because the name
@@ -78,7 +80,7 @@ func Check(key Key, value string) (string, error) {
 		if value != "" && !modelName.MatchString(value) {
 			return "", fmt.Errorf("%q must be a model name such as gemini-3.5-flash-lite", value)
 		}
-	case ShoppingListButton:
+	case ShoppingListButton, BrowserOnlyNote:
 		on, err := strconv.ParseBool(value)
 		if err != nil {
 			return "", fmt.Errorf("must be true or false, got %q", value)
@@ -123,6 +125,9 @@ type Values struct {
 	ShoppingList string
 	// HomeAssistantURL is Home Assistant's address, or "" for the usual one.
 	HomeAssistantURL string
+	// BrowserOnlyNote shows on the first page what is missing without HTTPS,
+	// until someone closes the note.
+	BrowserOnlyNote bool
 	// HomeAssistant sends lists. It is nil if anything it needs is missing.
 	HomeAssistant HomeAssistant
 }
@@ -264,7 +269,7 @@ func (s *Settings) initial(key Key) string {
 	switch key {
 	case Language:
 		return "en"
-	case ShoppingListButton:
+	case ShoppingListButton, BrowserOnlyNote:
 		return "true"
 	}
 	return ""
@@ -285,6 +290,7 @@ func (s *Settings) build(stored map[Key]string) (*Values, error) {
 		ShoppingListButton: value(ShoppingListButton) == "true",
 		ShoppingList:       value(ShoppingList),
 		HomeAssistantURL:   value(HomeAssistantURL),
+		BrowserOnlyNote:    value(BrowserOnlyNote) == "true",
 	}
 	v.Translator = s.translators[v.Language]
 	address := cmp.Or(v.HomeAssistantURL, s.UsualHomeAssistant)

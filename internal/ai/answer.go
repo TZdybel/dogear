@@ -78,5 +78,6 @@ var Units = []string{
 // Missing are the codes for what a source may not tell.
 var Missing = []string{"ingredients", "amounts", "steps", "temperature", "time"}
 
-// Categories are the category codes of package store.
+// Categories are the category codes of package store, except for lunch: drafts
+// are in Polish, which has one word for lunch and dinner.
 var Categories = []string{"breakfast", "dinner", "soup", "salad", "snack", "dessert", "baking", "drinks"}

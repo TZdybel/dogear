@@ -22,8 +22,8 @@ it, you need HTTPS.
 |---|---|---|
 | Write, find and rate recipes | Yes | Yes |
 | Import: paste a link or a text, upload a video | Yes | Yes |
-| Shopping list: tick lines, send them to Home Assistant | Yes | Yes |
-| Shopping list: share or copy it | No | Yes |
+| Shopping list: tick lines, copy them, send them to Home Assistant | Yes | Yes |
+| Shopping list: share it with another app | No | Yes |
 | Install Dogear on a phone | No | Yes |
 | Share links to Dogear from TikTok, Instagram or Chrome | No | Yes |
 | Keep the screen on while cooking | No | Yes |
@@ -52,7 +52,9 @@ names that end in `.local`. This keeps other websites out.
 
 With DuckDNS and Cloudflare, Dogear gets the certificate from
 [Let's Encrypt](https://letsencrypt.org/) and renews it by itself. It briefly
-writes a TXT record at the DNS service, which proves that the name is yours.
+writes a TXT record at the DNS service, which proves that the name is yours. If your
+network's DNS server can't tell who manages the name, Dogear asks public ones: 1.1.1.1
+and 8.8.8.8.
 
 ## Before you start
 
@@ -297,10 +299,6 @@ to Home Assistant's address and the port under *Network*.
 
 ## Tailscale
 
-> This way is described from Tailscale's documentation of December 2026. It
-> **has not been tried** with Dogear yet. If you try it, please
-> [say how it went](https://github.com/TZdybel/dogear/issues).
-
 [Tailscale](https://tailscale.com/) connects your devices in a private network, a
 *tailnet*, also when they are away from home. `tailscale serve` gives Dogear a
 name in it, with a trusted certificate. Each phone needs the Tailscale app, signed
@@ -308,7 +306,9 @@ in and connected, whenever it uses Dogear or shares a link to it.
 
 1. Install Tailscale on the computer that runs Dogear, and on each phone. Turn on
    [HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates)
-   for your tailnet.
+   for your tailnet. Tailscale warns that the computer's name becomes public: that is
+   true for [every trusted certificate](#before-you-start). Rename the computer first
+   if its name tells too much.
 2. Find the computer's full name in Tailscale, such as
    `my-server.tail1234.ts.net`, and start Dogear with it. The port is open only
    to the computer itself:
@@ -370,7 +370,7 @@ read it again.
 | What you see | What to do |
 |---|---|
 | `getting the certificate failed; retrying later` | Check the token and the name. Dogear tries again by itself. |
-| `could not find the start of authority` | The container's DNS server doesn't answer the question that Dogear has to ask. Give the container another one: add `dns: 1.1.1.1` to the service in `compose.yaml`. |
+| `could not find the start of authority` | Neither your network's DNS server nor the public ones, 1.1.1.1 and 8.8.8.8, told Dogear who manages the name. Check the internet connection, and whether a firewall blocks DNS (port 53). |
 | `yt-dlp could read the key in …` | Mount the folder with that file inside `/private`. |
 | `sent a browser on to the domain`, again and again, and pages never open | The reverse proxy must pass on the host name. See [Reverse proxy](#reverse-proxy). |
 | "Wrong address. Open Dogear at its own address." | Open Dogear at the name in `DOGEAR_DOMAIN`. Behind a reverse proxy, see the line above. |
@@ -378,4 +378,5 @@ read it again.
 | Large uploads fail behind nginx with 413 | Set `client_max_body_size`. |
 | Loading a copy fails behind nginx with 504 | Set `proxy_read_timeout`. Dogear goes on by itself, so look at the cookbook after a few minutes. |
 | The phone can't find the name, but the log shows no error | Some routers drop DNS answers that lead to home addresses ("DNS rebinding protection"). Allow your name in the router's DNS settings. |
+| The log shows no error, but nothing opens at port 443 | Another program on the computer may use that port, such as `tailscale serve` or another web server. Stop it, or [use another port](#before-you-start). |
 | There is no *Install* in Chrome | Look at the address: it must start with `https://` and show no warning. |

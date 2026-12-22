@@ -537,14 +537,32 @@ function setUpUpload() {
   stop.addEventListener("click", () => request?.abort());
 }
 
+// Without HTTPS there is no clipboard for scripts, only the old way: copying
+// what is selected in a field.
+async function copyText(text) {
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+  }
+  const field = document.createElement("textarea"), before = document.activeElement;
+  field.value = text;
+  field.readOnly = true; // so that no keyboard opens
+  field.className = "sr-only";
+  document.body.append(field);
+  field.select();
+  const copied = document.execCommand("copy");
+  field.remove();
+  before?.focus();
+  return copied;
+}
+
 // The shopping list goes out as text: one ticked line under another, below
 // the recipe's title. Android's share menu reaches any app and can copy too.
-// A browser without one copies the text instead. Both need HTTPS, so without
-// it the button stays hidden.
+// A browser without one, or without HTTPS, copies the text instead.
 function setUpShopping() {
   const form = $("#shopping");
   const share = form && $("[data-share]", form);
-  if (!share || !(navigator.share || navigator.clipboard)) return;
+  if (!share) return;
+  if (!navigator.share) share.lastChild.data = form.dataset.copy;
   const text = () => {
     const lines = [...form.querySelectorAll("input[name=item]:checked")].map((box) => "- " + box.dataset.text);
     return lines.length ? form.dataset.title + "\n" + lines.join("\n") : "";
@@ -557,12 +575,7 @@ function setUpShopping() {
       try { await navigator.share({ title: form.dataset.title, text: list }); } catch { /* closed without sharing */ }
       return;
     }
-    try {
-      await navigator.clipboard.writeText(list);
-      toast(form.dataset.copied);
-    } catch {
-      toast(document.body.dataset.error);
-    }
+    toast(await copyText(list) ? form.dataset.copied : document.body.dataset.error);
   });
 }
 

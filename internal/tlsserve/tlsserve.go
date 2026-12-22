@@ -62,13 +62,8 @@ func Config(ctx context.Context, opts Options) (*tls.Config, error) {
 		Agreed:                  true,
 		DisableHTTPChallenge:    true,
 		DisableTLSALPNChallenge: true,
-		DNS01Solver: &certmagic.DNS01Solver{
-			DNSManager: certmagic.DNSManager{
-				DNSProvider: opts.DNS.provider,
-				Logger:      zl,
-			},
-		},
-		Logger: zl,
+		DNS01Solver:             newSolver(opts, zl),
+		Logger:                  zl,
 	})
 	cfg.Issuers = []certmagic.Issuer{issuer}
 

@@ -89,7 +89,7 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	t := s.tr()
-	p := homePage{page: s.page(r, "home", ""), resultsView: results, Query: f.query}
+	p := homePage{page: s.page(r, "home", ""), resultsView: results, Query: f.query, Note: s.browserOnly() && s.set.BrowserOnlyNote}
 	if id, err := strconv.ParseInt(r.URL.Query().Get("trashed"), 10, 64); err == nil {
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_recipe_trashed"), Undo: recipeAddress(id) + "/restore"}
 	}

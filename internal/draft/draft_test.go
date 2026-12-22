@@ -13,8 +13,9 @@ import (
 	"github.com/TZdybel/dogear/internal/store"
 )
 
+// TestCategoriesAgree: the AI knows all categories but lunch.
 func TestCategoriesAgree(t *testing.T) {
-	if !slices.Equal(ai.Categories, store.Categories) {
+	if want := slices.DeleteFunc(slices.Clone(store.Categories), func(c string) bool { return c == "lunch" }); !slices.Equal(ai.Categories, want) {
 		t.Errorf("the AI knows %v, the cookbook %v", ai.Categories, store.Categories)
 	}
 }

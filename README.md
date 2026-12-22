@@ -34,7 +34,8 @@ own responsibility. What Dogear does and doesn't protect against is in
 
 You need a computer that is always on, with [Docker](https://docs.docker.com/get-started/get-docker/).
 
-1. Make a folder named `dogear` with this file in it, `compose.yaml`:
+1. Make a folder named `dogear` and put [compose.yaml](compose.yaml) into it. Download
+   it, or copy this short form:
 
    ```yaml
    services:
@@ -85,7 +86,7 @@ stay when you change from browser-only mode.
 | [Cloudflare](docs/https.md#cloudflare) | A domain with its DNS at Cloudflare |
 | [Your own certificate files](docs/https.md#your-own-certificate-files) | A name, and a trusted certificate from any tool |
 | [A reverse proxy](docs/https.md#reverse-proxy) | nginx, Caddy, Traefik or similar, with a trusted certificate |
-| [Tailscale](docs/https.md#tailscale) | A Tailscale account, and its app on each phone (not tried yet) |
+| [Tailscale](docs/https.md#tailscale) | A Tailscale account, and its app on each phone |
 
 Then open the address in Chrome on each phone → ⋮ → *Add to home screen* →
 *Install*. The phones need Android with Chrome and Google Play services. The whole
@@ -320,6 +321,9 @@ DOGEAR_LISTEN=127.0.0.1:8080 DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
 
 The second command starts Dogear at `http://localhost:8080`, with empty data.
 
+- To run your own changes in Docker, put `build: .` for the service `dogear` into
+  `compose.override.yaml` and start with `docker compose up -d --build`. Without
+  `--build`, Docker goes on using the image that it built before.
 - Interface text lives in `internal/i18n/locales/*.toml`, never in code. The
   words for units, which the ingredient splitter reads, are there too.
 - To try it on a phone in the same network, use `DOGEAR_LISTEN=:8080` and open the

@@ -148,7 +148,7 @@ func TestChangeHomeAssistant(t *testing.T) {
 		t.Errorf("nothing is set: %d", code)
 	}
 	change(t, h, url.Values{"shopping_list": {"script.first"}, "ha_url": {""}}, "shopping-list")
-	wantText(t, body(t, h, "/settings", nil), `class="notice"`, "address is missing", `value="script.first"`)
+	wantText(t, body(t, h, "/settings", nil), `class="notice"`, "without Home Assistant&#39;s address", `value="script.first"`)
 	if code := send(); code != http.StatusNotFound {
 		t.Errorf("no address: %d", code)
 	}
@@ -181,7 +181,7 @@ func TestSettingsWithoutToken(t *testing.T) {
 	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
 	for _, form := range []url.Values{{"shopping_list": {"todo.list"}, "ha_url": {""}}, {"shopping_list": {""}, "ha_url": {"http://ha.local:8123"}}} {
 		change(t, h, form, "shopping-list")
-		wantText(t, body(t, h, "/settings", nil), `<p class="notice">Nothing is sent, because Dogear has no token`)
+		wantText(t, body(t, h, "/settings", nil), `<p class="notice">Nothing is sent without a token`)
 		if strings.Contains(body(t, h, at+"/shopping", nil), "Send to Home Assistant") {
 			t.Error("the list can be sent without a token")
 		}
@@ -228,7 +228,7 @@ func TestRefusedSettings(t *testing.T) {
 		}
 		wantText(t, rec.Body.String(), "This is too long. At most 300 characters fit.", `value="`+long+`"`)
 	}
-	for _, form := range []url.Values{{}, {"language": {"xx"}}, {"shopping_list_button": {"maybe"}}, {"domain": {"evil.example"}}, {"ha_token": {"x"}}} {
+	for _, form := range []url.Values{{}, {"language": {"xx"}}, {"shopping_list_button": {"maybe"}}, {"browser_only_note": {"maybe"}}, {"domain": {"evil.example"}}, {"ha_token": {"x"}}} {
 		if rec := do(h, "POST", "/settings", form, nil); rec.Code != http.StatusBadRequest {
 			t.Errorf("%v: %d", form, rec.Code)
 		}
@@ -243,7 +243,7 @@ func TestRefusedSettings(t *testing.T) {
 		}
 		for _, d := range settings.All {
 			key := "refused_" + string(d.Key)
-			if d.Key != settings.Language && d.Key != settings.ShoppingListButton && tr.T(key) == key {
+			if d.Key != settings.Language && d.Key != settings.ShoppingListButton && d.Key != settings.BrowserOnlyNote && tr.T(key) == key {
 				t.Errorf("%s lacks %s", lang, key)
 			}
 			if tr.T("refused_long") == "refused_long" {
@@ -267,7 +267,7 @@ func TestSettingsFromOtherWebsites(t *testing.T) {
 	h := newTestServerWith(t, st)
 	for _, headers := range []map[string]string{{"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "https://evil.example"}, {"Origin": "null"}} {
 		for key, value := range map[string]string{
-			"language": "pl", "gemini_model": "x", "shopping_list_button": "false", "shopping_list": "script.unlock", "ha_url": "http://evil.example",
+			"language": "pl", "browser_only_note": "false", "gemini_model": "x", "shopping_list_button": "false", "shopping_list": "script.unlock", "ha_url": "http://evil.example",
 		} {
 			if rec := do(h, "POST", "/settings", url.Values{key: {value}}, headers); rec.Code != http.StatusForbidden {
 				t.Errorf("%s with %v: %d", key, headers, rec.Code)

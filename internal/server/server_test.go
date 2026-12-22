@@ -347,6 +347,18 @@ func TestBrowserOnlyPages(t *testing.T) {
 		if !strings.Contains(home, note) || strings.Contains(home, manifestLink) || header.Get("Strict-Transport-Security") != "" {
 			t.Errorf("%s: home page: note %v, manifest %v", lang, strings.Contains(home, note), strings.Contains(home, manifestLink))
 		}
+		// Closing the note counts for good. The settings still explain the mode.
+		r := httptest.NewRequest("POST", "/settings", strings.NewReader("browser_only_note=false"))
+		r.Host = "192.168.1.10:8080"
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
+			t.Errorf("%s: closing the note: %d to %q", lang, rec.Code, rec.Header().Get("Location"))
+		}
+		if home, _ := page("/"); strings.Contains(home, note) {
+			t.Errorf("%s: the note is still there", lang)
+		}
 		settings, _ := page("/settings")
 		if !strings.Contains(settings, title) || !strings.Contains(settings, `href="`+guide+`"`) || strings.Contains(settings, manifestLink) {
 			t.Errorf("%s: settings page: %s", lang, settings)

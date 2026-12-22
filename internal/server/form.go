@@ -63,7 +63,12 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 		p.Cancel = p.Action
 	}
 	for _, c := range store.Categories {
-		p.Categories = append(p.Categories, option{c, t.T("category_" + c), slices.Contains(recipe.Categories, c)})
+		on := slices.Contains(recipe.Categories, c)
+		// Obiad is both lunch and dinner. A recipe that has lunch keeps it.
+		if c == "lunch" && t.Lang() == "pl" && !on {
+			continue
+		}
+		p.Categories = append(p.Categories, option{c, t.T("category_" + c), on})
 	}
 	for i, sec := range recipe.Sections {
 		if i > 0 || sec.Name != "" {

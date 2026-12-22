@@ -91,8 +91,8 @@ Assistant, the app's *Configuration* tab.
 
 *Add to shopping list* on a recipe page opens its shopping list. *Share* sends the
 ticked lines to any app through the phone's share menu, which can also copy them.
-A browser without a share menu copies them. This needs [HTTPS](https.md) and no
-other setup.
+In a browser without a share menu, and without [HTTPS](https.md), the button says
+*Copy* and copies them.
 
 ### Send lists to Home Assistant
 
