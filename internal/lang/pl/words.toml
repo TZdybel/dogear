@@ -41,6 +41,11 @@ common_words = "-"
 # Whether the AI may put a recipe into the category lunch. In Polish, "obiad"
 # is both lunch and dinner.
 lunch = false
+# Whether recipes use other words than some sources in the same language, as
+# American ones do with British words.
+rewords_sources = false
+# Whether a name can end with the unit, as in "4 cheese slices".
+unit_ends_name = false
 
 # Units, by the codes that recipes are stored with. A unit has a form for each
 # plural category of the language (CLDR), or only "other" if it never changes.

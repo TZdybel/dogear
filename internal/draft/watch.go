@@ -120,17 +120,30 @@ func (b builder) merge(read []store.Section, seen []section) []section {
 			all = append(all, &seen[s].items[i])
 		}
 	}
+	// How many ingredients come from the same words, as from "salt and pepper".
+	lines, again := map[string]int{}, map[string]int{}
+	for _, sec := range read {
+		for _, i := range sec.Ingredients {
+			lines[readable(i.Original)]++
+		}
+	}
+	for _, v := range all {
+		again[readable(v.Original)]++
+	}
 	done := map[*item]bool{}
 	// find returns what was seen of an ingredient that was read. That can be
 	// more than one: butter for the dough, and butter for the cream.
 	find := func(i store.Ingredient) (out []*item) {
 		for _, v := range all {
-			if !done[v] && i.ID != 0 && v.sameAs == i.ID && b.related(nameOf(v.Ingredient), nameOf(i)) {
+			if !done[v] && i.ID != 0 && v.sameAs == i.ID && (b.related(nameOf(v.Ingredient), nameOf(i)) || sameLine(v.Ingredient, i)) {
 				out = append(out, v)
 			}
 		}
 		if len(out) == 0 { // the AI forgot to say that it is the same
 			at := slices.IndexFunc(all, func(v *item) bool { return !done[v] && sameName(v.Ingredient, i) })
+			if at < 0 && lines[readable(i.Original)] == 1 {
+				at = slices.IndexFunc(all, func(v *item) bool { return !done[v] && sameLine(v.Ingredient, i) && again[readable(i.Original)] == 1 })
+			}
 			if at >= 0 {
 				out = all[at : at+1]
 			}
@@ -216,6 +229,14 @@ func (b builder) open(i store.Ingredient) bool {
 func beginning(name string) string {
 	name = textfold.Fold(name)
 	return name[:min(len(name), 5)]
+}
+
+// sameLine reports whether two ingredients are the same amount from the same
+// words of the source. Their names can differ, if the AI translated them twice.
+// Without an amount, "salt and pepper" could be either.
+func sameLine(a, b store.Ingredient) bool {
+	same := func(x, y *float64) bool { return x == nil && y == nil || x != nil && y != nil && *x == *y }
+	return a.Amount != nil && a.Original != "" && readable(a.Original) == readable(b.Original) && a.Unit == b.Unit && same(a.Amount, b.Amount) && same(a.AmountMax, b.AmountMax)
 }
 
 // sameName also sees that "ciemny sos sojowy" is "sos sojowy ciemny".

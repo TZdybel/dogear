@@ -1,6 +1,7 @@
 package nutrition
 
 import (
+	"cmp"
 	_ "embed"
 	"fmt"
 	"slices"
@@ -48,9 +49,9 @@ func readCups(text string) (map[string]float64, error) {
 // GramsPerML says how heavy a food is, by the table of cups for unit if it is
 // a cup, else by the first that has the food. It is 0 for a food that neither
 // has. For a liquid, 1 is close enough.
-func GramsPerML(words *lang.Pack, unit, name string) (grams float64, liquid bool) {
+func GramsPerML(words *lang.Pack, unit string, food ingredient.Parts) (grams float64, liquid bool) {
 	for _, cup := range []string{unit, "cup_us", "cup_250"} {
-		if grams, known := Cup(words, cup, name); known {
+		if grams, known := CupOf(words, cup, food); known {
 			if grams == 0 {
 				return 1, true
 			}
@@ -136,6 +137,16 @@ func usCupKey(words *lang.Pack, name string, afterAmount bool) string {
 // IsButter reports whether a food is butter or margarine, which American shops
 // sell in sticks.
 func IsButter(words *lang.Pack, name string) bool { return usCupKey(words, name, true) == "butter" }
+
+// CupOf is Cup for an ingredient of an import. If only the form of its name
+// after an amount is known, that one counts.
+func CupOf(words *lang.Pack, unit string, food ingredient.Parts) (grams float64, known bool) {
+	if food.Name == "" && unit == "cup_us" {
+		grams, _, known = usCup(words, food.NameAfterAmount, true)
+		return grams, known
+	}
+	return Cup(words, unit, cmp.Or(food.Name, food.NameAfterAmount))
+}
 
 // Cup says what one cup of a food weighs in grams: for the unit cup_us one
 // from the USA, for cup_250 a Polish szklanka. A liquid has 0 grams, because

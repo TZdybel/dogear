@@ -78,18 +78,28 @@ func (b builder) names(n int) bool {
 }
 
 type builder struct {
-	source  string // in readable form
-	words   *lang.Pack
-	lines   *ingredient.Language // of words
-	heat    thermometer
-	times   timeWords  // of words, for steps
-	told    []wordTime // times that the source has in words
-	watched bool       // the AI saw the video
+	source string // in readable form
+	words  *lang.Pack
+	lines  *ingredient.Language // of words
+	heat   thermometer
+	times  timeWords  // of words, for steps
+	told   []wordTime // times that the source has in words
+	// home: the source is in the language of the recipe. abroad: it is in
+	// another one. If neither is sure, both are false.
+	home, abroad bool
+	watched      bool // the AI saw the video
 }
 
 func newBuilder(source string, words *lang.Pack) builder {
 	source = readable(source)
+	home, abroad := words.Written(source), false
+	for _, code := range lang.Codes() {
+		if code != words.Code && lang.Get(code).Written(source) {
+			abroad = true
+		}
+	}
 	return builder{
+		home: home && (!abroad || words.OwnLetters(source) > 0), abroad: abroad && !home,
 		source: source, words: words, lines: ingredient.New(words, nutrition.TypedCup),
 		heat: newThermometer(words), times: newTimeWords(words), told: toldInWords(source, words),
 	}
@@ -117,6 +127,9 @@ func (b builder) read(a *ai.Answer) []section {
 			ing, known := b.ingredient(raw)
 			if !known || count == maxIngredients {
 				continue
+			}
+			if b.foreign(ing.Parts) {
+				ing.Source, ing.Quote = store.Guessed, "" // so that a person sees the line
 			}
 			count++
 			i := item{Ingredient: ing, optional: raw.Optional}
@@ -217,9 +230,22 @@ func Useful(d *store.Draft) bool {
 	return d != nil && (len(d.Recipe.Sections) > 0 || len(d.Recipe.Steps) > 0)
 }
 
-// Written reports whether the steps are in the language of words. The AI
-// sometimes forgets to translate them. Short texts can't be judged and pass.
+// Written reports whether a draft is in the language of words. The AI sometimes
+// forgets to translate the steps, or the ingredients. Short steps can't be
+// judged and pass.
 func Written(d *store.Draft, words *lang.Pack) bool {
+	all, foreign := 0, 0
+	for _, sec := range d.Recipe.Sections {
+		for _, i := range sec.Ingredients {
+			all++
+			if otherLetters(words, nameOf(i)) {
+				foreign++
+			}
+		}
+	}
+	if foreign*2 > all {
+		return false
+	}
 	var steps []string
 	for _, st := range d.Recipe.Steps {
 		steps = append(steps, st.Text)
@@ -243,11 +269,7 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 		}
 		p.NameAfterAmount = rest
 	}
-	// Both are forms of one word. If they don't even begin alike, the second
-	// was left in the source's language.
-	if p.Name != "" && !b.related(p.Name, p.NameAfterAmount) {
-		p.NameAfterAmount = ""
-	}
+	p.Name, p.NameAfterAmount = b.agree(p.Name, p.NameAfterAmount, p.Original)
 	if p.Name == "" && p.NameAfterAmount == "" {
 		return out, false
 	}
@@ -359,7 +381,7 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 				cup = cupOf(*found.Measure, quoted)
 			}
 		}
-		density, liquid := nutrition.GramsPerML(b.words, unit, p.Name)
+		density, liquid := nutrition.GramsPerML(b.words, unit, p)
 		rest, better = ingredient.Repeated(said, rest, density, liquid, func(m ingredient.Parts) bool {
 			m.Original = p.Original
 			found, from := proven(m, m.Unit)
@@ -389,6 +411,9 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 	}
 	if cup != nil {
 		p.Remark = ingredient.AddRemark(p.Remark, b.lines.Measure(*cup))
+	}
+	if words.UnitEndsName {
+		p.Name, p.NameAfterAmount = b.withoutUnit(p.Name, p.Unit), b.withoutUnit(p.NameAfterAmount, p.Unit)
 	}
 	if p.Unit == "" && *p.Amount == 1 && p.AmountMax == nil && p.Name != "" {
 		p.NameAfterAmount = p.Name // "1 szalotka": after one, always the basic form

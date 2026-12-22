@@ -21,7 +21,7 @@ func convert(p *ingredient.Parts, unit string, cupGrams *float64, words *lang.Pa
 	case ai.Piece:
 		p.Unit = "" // "2 jajka" reads better than "2 sztuki jajka"
 	case ai.CupUS:
-		grams, known := nutrition.Cup(words, unit, p.Name)
+		grams, known := nutrition.CupOf(words, unit, *p)
 		if !known && cupGrams != nil && *cupGrams >= 10 && *cupGrams <= 500 {
 			grams = *cupGrams
 		}

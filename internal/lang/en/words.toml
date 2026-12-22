@@ -41,6 +41,12 @@ or_words = "or"
 common_words = "the, and, until, with, into, from, to, then, your, you, it, about, or, if, each, all, them, this, that, by, but, not, when, while, just, let, add, stir, heat, bake, boil, simmer, cook, cool, fry, whisk, pour, cut, slice, chop, drain, sprinkle, season, spread, cover, remove, place, put, turn, set, serve, medium, large, small, high, low, bowl, skillet, side, sides, minutes, flour, sugar, milk, eggs, garlic, onion, dough, combine, preheat, toss, press, chill, melted, beat, hours, smooth, golden, mixture, crumbs, rub, roll, soak, blend, spoon, every, uncovered, evenly, covered, overnight, crust, chicken, pepper, cheese, baking, fold, squeeze, grate, freeze, thaw, thick, soft, crisp, brown"
 # Whether the AI may put a recipe into the category lunch.
 lunch = true
+# Whether recipes use other words than some sources in the same language: a
+# British "aubergine" is an "eggplant" here. The words of the source are not
+# kept then as the name of an ingredient.
+rewords_sources = true
+# Whether a name can end with the unit: "4 cheese slices" is "4 slices cheese".
+unit_ends_name = true
 
 # Units, by the codes that recipes are stored with. A unit has a form for each
 # plural category of the language (CLDR), or only "other" if it never changes.

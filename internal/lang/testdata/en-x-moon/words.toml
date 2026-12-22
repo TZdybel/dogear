@@ -22,6 +22,8 @@ temperature_range_words = "zis"
 or_words = "au"
 common_words = "la, kaj, da, en, zum, miksu, baku, aldonu"
 lunch = true
+rewords_sources = false
+unit_ends_name = false
 
 [unit.g]
 other = "gro"

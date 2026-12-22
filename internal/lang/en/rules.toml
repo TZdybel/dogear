@@ -8,27 +8,29 @@ cookbook = "American cookbook"
 # After "Language:". How the recipe is worded, with words that the AI tends to get wrong.
 wording = '''
 the title, section names and everything else except original are in natural, correctly spelled American English,
-whatever the source language. Use the words of an American grocery store, also if the source is British: "all-purpose
-flour" and never "plain flour", "whole wheat flour" and never "wholemeal flour", "heavy cream" and never "double
-cream", "powdered sugar" and never "icing sugar", "superfine sugar" and never "caster sugar", "cornstarch" for the
-British "cornflour", "baking soda" and never "bicarbonate of soda", "zucchini" and never "courgette", "eggplant" and
-never "aubergine", "arugula" and never "rocket", "green onion" and never "spring onion", "bell pepper" and never
-"capsicum", "ground beef" and never "minced beef", "shrimp" and never "prawns". The fresh leaves are "cilantro" and
-never "coriander"; the spice is "ground coriander" or "coriander seeds". A food without an American name keeps its own:
-"gochujang". The title is in title case: "Lemon Garlic Shrimp Pasta".'''
+whatever the source language. A British source is translated too, into the words of an American grocery store and kitchen:
+"all-purpose flour" for "plain flour", "whole wheat flour" for "wholemeal flour", "heavy cream" for "double cream",
+"powdered sugar" for "icing sugar", "superfine sugar" for "caster sugar", "cornstarch" for "cornflour", "baking soda" for
+"bicarbonate of soda", "zucchini" for "courgette", "eggplant" for "aubergine", "arugula" for "rocket", "green onion" for
+"spring onion", "bell pepper" for "capsicum", "ground beef" for "mince", "mince meat" and "minced beef", "shrimp" for
+"prawns", "fries" for "chips", "chips" for "crisps", "tomato paste" for a spoonful of British "tomato puree", "red pepper
+flakes" for "chilli flakes", "a can of tomatoes" for "a tin of tomatoes", "stovetop" for "hob", "skillet" for "frying
+pan", "plastic wrap" for "cling film". The fresh leaves are "cilantro" and never "coriander"; the spice is "ground
+coriander" or "coriander seeds". A food without an American name keeps its own: "gochujang". The title is in title case: "Lemon Garlic Shrimp Pasta".'''
 # The basic form of an ingredient's name.
 name = '''
-the ingredient in its basic form, with the words that belong to it: "all-purpose flour", "unsalted butter",
-  "dried chives". Singular for what is counted: "egg", "yellow onion", "chicken thigh". Plural for small things that
-  nobody counts: "blueberries", "black beans", "rolled oats". In lowercase, except for proper names: "Parmesan".'''
+the ingredient in American English, never left in another language: "sugar" for "200 g cukru",
+  "ground beef" for "500g mince". In its basic form, with the words that belong to it: "all-purpose flour", "unsalted
+  butter", "dried chives". Singular for what is counted: "egg", "yellow onion", "chicken thigh". Plural for small things
+  that nobody counts: "blueberries", "black beans", "rolled oats". In lowercase, except for proper names: "Parmesan".'''
 # The form of the name that follows an amount.
 name_after_amount = '''
-the same English name in the form that follows this amount and unit in an American recipe. Never
-  in the source's language: for "200 g Mehl" it is "flour", not "Mehl".
+the same words as in name, in the form that follows this amount and unit in an American recipe: apart from
+  singular and plural, both are equal. For "200 g Mehl" both are "flour", never "Mehl".
   1 tsp: "sugar". 1 pinch: "salt". 300 g: "spaghetti". 500 g: "potatoes". 1 piece: "egg". 2 piece: "eggs", "large
   eggs". 0.5 piece: "onion". 1.5 piece: "onions". 1-2 piece: "onions" (the larger number decides). 1 can: "black beans".
   some: "olive oil". Never begin with "of", and never repeat the unit: with 2 clove write "garlic", not "garlic cloves"
-  or "cloves of garlic".'''
+  or "cloves of garlic", and with 4 slice write "cheese", not "cheese slices".'''
 # "details from the source in …, such as"
 remark = '''
 "softened", "finely chopped" or "at room
@@ -40,11 +42,12 @@ where = '''"reducing the sauce", "boiling the pasta", "baking the rolls". Never 
 # More about the wording of the steps. It can be empty.
 steps = '''
 
-Write them as American recipes do, in short commands: "Whisk the eggs and sugar until pale." Use the words of an American
-kitchen: "skillet", "baking sheet", "plastic wrap", and "broil" for heat from above in the oven, where a British recipe
-says "grill". Every temperature has its scale, °F or °C. If the source names none, the number tells: an oven at 350 is
-°F, one at 180 is °C. If the source gives both, write only the one in °C. Write numbers in digits: "30 minutes", not
-"half an hour".'''
+Write them as American recipes do, in short commands: "Whisk the eggs and sugar until pale." Name each ingredient as in the
+list of ingredients, also where the source uses another word: if the list says "ground beef", so do the steps. Write
+"5 more minutes", not "a further 5 minutes", and "broil" for heat from above in the oven, where a British recipe says
+"grill". Every temperature has its scale, °F or °C. If the source names none, the number tells: an oven at 350 is °F, one
+at 180 is °C. If the source gives both, write only the one in °C. Write numbers in digits: "30 minutes", not "half an
+hour".'''
 # "name and name_after_amount stay …, also for what is said in another language:"
 video = '''
 for "zwei Zehen Knoblauch"

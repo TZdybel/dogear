@@ -25,6 +25,9 @@ type Grammar interface {
 	// Written reports whether texts, such as the steps of a recipe, are in
 	// this language. Short ones can't be judged and pass.
 	Written(texts ...string) bool
+	// OwnLetters counts the letters of a text that hardly any other language
+	// has.
+	OwnLetters(text string) int
 }
 
 // own has the languages for which the standard grammar is wrong.
@@ -92,22 +95,29 @@ func (s standard) Written(texts ...string) bool {
 	return characters < judged || common*10 >= words
 }
 
+func (s standard) OwnLetters(string) int { return 0 }
+
 // polish has a form of its own for all fractions: "½ łyżki", not "½ łyżka".
 type polish struct{ standard }
 
 func (p polish) Category(n float64) string { return p.cldr(n) }
 
+func (p polish) OwnLetters(text string) (n int) {
+	for _, r := range strings.ToLower(text) {
+		// Not "ó", which other languages have too.
+		if strings.ContainsRune("ąćęłńśźż", r) {
+			n++
+		}
+	}
+	return n
+}
+
 // Written counts the letters that only Polish has.
 func (p polish) Written(texts ...string) bool {
 	all, own := 0, 0
 	for _, text := range texts {
-		for _, r := range strings.ToLower(text) {
-			all++
-			// Not "ó", which other languages have too.
-			if strings.ContainsRune("ąćęłńśźż", r) {
-				own++
-			}
-		}
+		all += utf8.RuneCountInString(strings.ToLower(text))
+		own += p.OwnLetters(text)
 	}
 	// In Polish, about six of a hundred characters are such letters.
 	return all < judged || own*100 >= all

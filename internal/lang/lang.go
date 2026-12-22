@@ -93,6 +93,8 @@ type Words struct {
 	Or                List             `toml:"or_words"`
 	Common            List             `toml:"common_words"`
 	Lunch             bool             `toml:"lunch"`
+	Rewords           bool             `toml:"rewords_sources"`
+	UnitEndsName      bool             `toml:"unit_ends_name"`
 	Units             map[string]Unit  `toml:"unit"` // by their codes
 	Fills             map[string]Forms `toml:"fill"` // how a spoon or a cup is filled
 }
@@ -204,7 +206,7 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 // needed are the keys that every words.toml has.
 var needed = []string{
 	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners",
-	"time_words", "fahrenheit_words", "celsius_words", "temperature_range_words", "or_words", "common_words", "lunch", "unit", "fill",
+	"time_words", "fahrenheit_words", "celsius_words", "temperature_range_words", "or_words", "common_words", "lunch", "rewords_sources", "unit_ends_name", "unit", "fill",
 }
 
 // neededRules are the keys that every rules.toml has.
