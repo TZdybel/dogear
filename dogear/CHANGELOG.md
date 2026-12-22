@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.3.0
+
+**Before this update:** make a Home Assistant backup, because it changes the
+database and an older version can't open it afterwards. Then write down the options
+`language`, `gemini_model`, `shopping_list_button`, `shopping_list` and `ha_url`.
+They are not read any more. Set them again once, in Dogear under *Settings*.
+
+- **Settings in the app:** language, shopping list, Home Assistant's address and the
+  Gemini model change on the *Settings* page, for everyone at once and without a
+  restart. Until you set them, Dogear is in English and sends no lists. Keys stay in
+  the configuration.
+- **Time zone:** Dogear takes the one of Home Assistant. The option `timezone` is
+  gone.
+- **No domain needed:** without one, Dogear opens in the browser at your home
+  address. Phones can install it and share links to it only with HTTPS.
+- **More ways to HTTPS:** a free name from DuckDNS (`duckdns_token`), or your own
+  certificate files from Home Assistant's `ssl` folder (`certfile` and `keyfile`).
+  Cloudflare works as before.
+- **Certificates** also work where the network's DNS server answers only simple
+  questions, as in some routers. Dogear then asks public ones.
+- **Shopping list:** without HTTPS, *Copy* copies the ticked lines.
+- **Lunch** is a new category in English.
+- **Gemini model:** Dogear refuses a name that Google doesn't know. If Google drops a
+  model later, the failed import says so.
+- **New guides** for everyday use, HTTPS and Gemini are linked in the documentation.
+
+For Docker without Home Assistant:
+
+- There is a `compose.yaml` to start from.
+- `DOGEAR_LANGUAGE`, `DOGEAR_GEMINI_MODEL`, `DOGEAR_SHOPPING_LIST_BUTTON`,
+  `DOGEAR_SHOPPING_LIST` and `DOGEAR_HA_URL` are stored at the first start. After
+  that, only the *Settings* page counts.
+- `TZ` sets the time zone, and `DOGEAR_TIMEZONE` is gone.
+- Dogear doesn't start if yt-dlp could read a file with a key. Mount such files
+  inside `/private`.
+- Behind nginx, loading a large copy needs a longer `proxy_read_timeout`.
+
 ## 1.2.2
 
 - **Tori**, a new corgi drawn after a real dog, looks over the pages and is the
