@@ -1,0 +1,71 @@
+# What one US cup of a food weighs, in grams. Foods marked "liquid" are measured in millilitres instead.
+# The weights are typical ones. Flour is as King Arthur Baking has it: https://kingarthurbaking.com/learn/ingredient-weight-chart
+#
+# key | grams
+#
+# The names are in internal/lang, in the cups.txt of each language.
+milk | liquid
+water | liquid
+stock | liquid
+oil | liquid
+cream | liquid
+buttermilk | liquid
+kefir | liquid
+juice | liquid
+wine | liquid
+beer | liquid
+vinegar | liquid
+soy_sauce | liquid
+passata | liquid
+milk_powder | 120
+condensed_milk | 300
+almond_flour | 100
+coconut_flour | 110
+potato_starch | 160
+corn_starch | 125
+flour | 120
+powdered_sugar | 120
+sugar | 200
+honey | 340
+syrup | 320
+butter | 225
+peanut_butter | 250
+lard | 205
+rice | 190
+semolina | 170
+groats | 180
+quinoa | 170
+couscous | 175
+oats | 90
+corn_flakes | 30
+breadcrumbs | 110
+panko | 60
+cocoa | 85
+shredded_coconut | 85
+nuts | 120
+almonds | 140
+raisins | 150
+cranberries | 120
+chocolate | 170
+yogurt | 245
+sour_cream | 240
+mayonnaise | 230
+ketchup | 270
+cream_cheese | 230
+curd_cheese | 225
+ricotta | 245
+parmesan | 100
+cheese | 115
+blueberries | 150
+raspberries | 125
+strawberries | 150
+corn | 165
+peas | 145
+chickpeas | 165
+lentils | 190
+beans | 180
+spinach | 30
+kale | 65
+onion | 150
+carrot | 120
+mushrooms | 80

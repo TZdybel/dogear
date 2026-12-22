@@ -3,13 +3,16 @@ package server
 import (
 	"io/fs"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/TZdybel/dogear/internal/i18n"
+	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
+	"github.com/TZdybel/dogear/internal/store"
 )
 
 // TestLunch: English offers lunch next to dinner. Polish has one word for both,
@@ -63,5 +66,30 @@ func TestInterfaceOnly(t *testing.T) {
 			t.Errorf("%q: stored as %q, %v", line, r.Language, err)
 		}
 		wantText(t, body(t, h, at, nil), shown)
+	}
+
+	// Another version of Dogear can know more recipe languages. A recipe that it
+	// left in the database is shown with English words, and one from its copy is
+	// stored as English.
+	two := 2.0
+	id, err := st.CreateRecipe(t.Context(), &store.Recipe{Title: "Kuchen", Language: code, Sections: []store.Section{{Ingredients: []store.Ingredient{
+		{Parts: ingredient.Parts{Amount: &two, Unit: "tbsp", NameAfterAmount: "Butter", Original: "2 EL Butter"}}}}}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantText(t, body(t, h, recipeAddress(id), nil), "2\u00a0tbsp")
+
+	backup := do(h, "GET", "/export", nil, nil).Body.String()
+	st = openStore(t)
+	h = newTestServerWith(t, st)
+	change(t, h, url.Values{"language": {code}}, "language")
+	load(t, h, backup)
+	cards, err := st.ListCards(t.Context())
+	at := slices.IndexFunc(cards, func(c store.Card) bool { return c.Title == "Kuchen" })
+	if err != nil || at < 0 {
+		t.Fatalf("the copy was not loaded: %v %+v", err, cards)
+	}
+	if r, err := st.GetRecipe(t.Context(), cards[at].ID); err != nil || r.Language != "en" {
+		t.Errorf("the copy is stored as %+v, %v", r, err)
 	}
 }

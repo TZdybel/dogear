@@ -102,11 +102,7 @@ func check(p ingredient.Parts, unit, source string) (string, bool) {
 	} else if !strings.ContainsFunc(where, unicode.IsDigit) && unitIn(where) == "" {
 		where = heading(source[:at]) + " " + where
 	}
-	for word, n := range numberWords {
-		if strings.Contains(where, word) {
-			where = replaceWord(where, word, strconv.FormatFloat(n, 'f', -1, 64))
-		}
-	}
+	where = inNumbers(where)
 
 	other := ""
 	var lowThere, highThere bool
@@ -148,6 +144,16 @@ func check(p ingredient.Parts, unit, source string) (string, bool) {
 		return unit, true
 	}
 	return "", false
+}
+
+// inNumbers writes the number words of a readable text in digits.
+func inNumbers(s string) string {
+	for word, n := range numberWords {
+		if strings.Contains(s, word) {
+			s = replaceWord(s, word, strconv.FormatFloat(n, 'f', -1, 64))
+		}
+	}
+	return s
 }
 
 // heading is what stands before the last colon, if no other amount comes in

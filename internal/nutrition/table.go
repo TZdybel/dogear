@@ -24,6 +24,7 @@ type food struct {
 	values  Values
 	alcohol float64
 	grams   map[string]float64 // weight of one unit, also of one "ml"
+	liquid  bool               // a cup of it is measured in millilitres
 }
 
 // pattern is one way to write the name of a food.
@@ -72,6 +73,7 @@ func readTable(text string) ([]food, error) {
 			}
 			f.names = append(f.names, p)
 		}
+		fields[3], f.liquid = strings.CutSuffix(strings.TrimSpace(fields[3]), " liquid")
 		var numbers []float64
 		for _, s := range append(strings.Fields(fields[2]), strings.TrimSpace(fields[3])) {
 			v, err := strconv.ParseFloat(s, 64)

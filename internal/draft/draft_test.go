@@ -35,9 +35,9 @@ spora łyżka miodu|miód|miodu|1|tbsp|spora → 1 łyżka miodu (spora)|stated
 1 1/2 cups milk|mleko|mleka|1.5|cup_us| → 360 ml mleka (1½ szklanki amerykańskiej)|stated
 1 cup flour|mąka pszenna|mąki pszennej|1|cup_us| → 120 g mąki pszennej (1 szklanka amerykańska)|stated
 2-3 cups sugar|cukier|cukru|2-3|cup_us|drobny → 400–600 g cukru (drobny, 2–3 szklanki amerykańskie)|stated
-8 oz butter|masło|masła|8|oz| → 225 g masła (8 uncji)|stated
-1 lb beef|wołowina|wołowiny|1|lb| → 450 g wołowiny (1 funt)|stated
-2 fl oz cream|śmietanka|śmietanki|2|fl_oz| → 60 ml śmietanki (2 uncje płynu)|stated
+8 oz butter|masło|masła|8|oz| → 225 g masła|stated
+1 lb beef|wołowina|wołowiny|1|lb| → 450 g wołowiny|stated
+2 fl oz cream|śmietanka|śmietanki|2|fl_oz| → 60 ml śmietanki|stated
 1 cup makowiec|mak|maku|1|cup_us| → 240 ml maku (1 szklanka amerykańska)|guessed
 sugar|cukier|cukru|1|cup_us| → 1 szklanka cukru|guessed
 70 g mąki|mąka|mąki|70|ml| → 70 g mąki|stated
@@ -74,7 +74,7 @@ func TestIngredients(t *testing.T) {
 		if f[0] == "sugar" {
 			raw.AmountSource = ai.Guess
 		}
-		got, ok := (builder{source: readable("Przepis:\n" + f[0] + "\nSmacznego! 12 porcji, 99 min"), words: words}).ingredient(raw)
+		got, ok := newBuilder("Przepis:\n"+f[0]+"\nSmacznego! 12 porcji, 99 min", words).ingredient(raw)
 		shown := strings.ReplaceAll(lines.String(got.Parts), "\u00a0", " ") + "|" + string(got.Source)
 		if !ok || shown != want {
 			t.Errorf("%s\n got %s\nwant %s", given, shown, want)
@@ -84,6 +84,107 @@ func TestIngredients(t *testing.T) {
 		}
 	}
 }
+
+// TestBrackets: an import has at most one measure in brackets, and it is the
+// cup of the source. The columns are source | name | after the amount |
+// amount | unit | remark, all as the AI gives them, → line, source.
+func TestBrackets(t *testing.T) {
+	words := lang.Get("pl")
+	lines := ingredient.New(words)
+	for row := range strings.Lines(strings.TrimSpace(`
+2 cups flour|mąka|mąki|2|cup_us| → 240 g mąki (2 szklanki amerykańskie)|stated
+240 g (2 cups) flour|mąka|mąki|240|g|2 szklanki → 240 g mąki (2 szklanki amerykańskie)|stated
+240 g flour (about 2 cups)|mąka|mąki|240|g|ok. 2 szklanki → 240 g mąki (2 szklanki amerykańskie)|stated
+400 g (2 cups) fine sugar|cukier|cukru|400|g|drobny, 2 szklanki → 400 g cukru (drobny, 2 szklanki amerykańskie)|stated
+300 g mąki (2 szklanki)|mąka|mąki|300|g|2 szklanki → 300 g mąki (2 szklanki)|stated
+2 szklanki (260 g) mąki|mąka|mąki|2|cup_250|260 g → 260 g mąki (2 szklanki)|stated
+2 szklanki mąki|mąka|mąki|2|cup_250| → 2 szklanki mąki|stated
+1 cup (8 oz) cream cheese|serek śmietankowy|serka śmietankowego|1|cup_us|8 uncji → 230 g serka śmietankowego (1 szklanka amerykańska)|stated
+225 g (8 oz) cream cheese|serek śmietankowy|serka śmietankowego|225|g|8 uncji → 225 g serka śmietankowego|stated
+1 lb beef|wołowina|wołowiny|1|lb| → 450 g wołowiny|stated
+115 g butter (8 tbsp)|masło|masła|115|g|8 łyżek → 115 g masła|stated
+1 can (400 g) tomatoes|pomidory|pomidorów|1|can|400 g → 1 puszka pomidorów (400 g)|stated
+400 g tomatoes (1 can)|pomidory|pomidorów|400|g|1 puszka → 400 g pomidorów (1 puszka)|stated
+2 cups (250 g) flour|mąka|mąki|2|cup_us|250 g → 250 g mąki (2 szklanki amerykańskie)|stated
+2 cups flour|mąka|mąki|2|cup_us|250 g → 240 g mąki (2 szklanki amerykańskie)|stated
+2 chicken breasts (300 g)|pierś z kurczaka|piersi z kurczaka|2|piece|300 g → 2 piersi z kurczaka (300 g)|stated
+120 g flour (a cup)|mąka|mąki|120|g|1 szklanka → 120 g mąki (1 szklanka amerykańska)|stated
+240 g flour, 2 heaped American cups|mąka|mąki|240|g|2 szklanki → 240 g mąki (2 szklanki amerykańskie)|stated
+360-480 g flour (3-4 cups)|mąka|mąki|360-480|g|3-4 szklanki → 360–480 g mąki (3–4 szklanki amerykańskie)|stated
+240 g mąki (2 szklanki amerykańskie)|mąka|mąki|240|g|2 szklanki amerykańskie → 240 g mąki (2 szklanki amerykańskie)|stated
+300 g Mehl (2 Tassen)|mąka|mąki|300|g|2 szklanki → 300 g mąki (2 szklanki)|stated
+8 oz (2 cups) shredded cheddar|cheddar|cheddara|8|oz|tarty, 2 szklanki → 225 g cheddara (tarty, 2 szklanki amerykańskie)|stated
+4 tbsp (¼ cup) butter|masło|masła|4|tbsp|¼ szklanki → 4 łyżki masła|stated
+200 g spinach (6 cups chopped)|szpinak|szpinaku|200|g|6 szklanek po posiekaniu → 200 g szpinaku (6 szklanek po posiekaniu)|stated
+250 g flour|mąka|mąki|2|cup_250|250 g → 250 g mąki|stated
+2 szklanki (250 ml) mąki|mąka|mąki|2|cup_250|250 ml → 2 szklanki mąki (250 ml)|stated
+1,5 szklanki (250ml) cukru|cukier|cukru|1,5|cup_250|250 ml → 1½ szklanki cukru (250 ml)|stated
+3 cups flour (120 g per cup)|mąka|mąki|3|cup_us|120 g → 360 g mąki (120 g, 3 szklanki amerykańskie)|stated
+3 cups (240 ml) flour|mąka|mąki|3|cup_us|240 ml → 360 g mąki (240 ml, 3 szklanki amerykańskie)|stated
+1 cup (120 g) flour, plus 30 g for dusting|mąka|mąki|1|cup_us|30 g → 120 g mąki (30 g, 1 szklanka amerykańska)|stated
+1 szklanka cukru (lub 100 g ksylitolu)|cukier|cukru|1|cup_250|100 g → 1 szklanka cukru (100 g)|stated
+2 cups (480 ml / 240 g) flour|mąka|mąki|2|cup_us|480 ml, 240 g → 240 g mąki (2 szklanki amerykańskie)|stated
+2 cups (260 g / 480 ml) flour|mąka|mąki|2|cup_us|260 g, 480 ml → 260 g mąki (2 szklanki amerykańskie)|stated
+2 cups (480 ml) flour|mąka|mąki|2|cup_us|480 ml → 240 g mąki (2 szklanki amerykańskie)|stated
+1 cup (245 g / 250 ml) milk|mleko|mleka|1|cup_us|245 g, 250 ml → 250 ml mleka (1 szklanka amerykańska)|stated
+1 lb (500 g) beef|wołowina|wołowiny|1|lb|500 g → 500 g wołowiny|stated
+2 lb beef, 500 g each|wołowina|wołowiny|2|lb|500 g → 910 g wołowiny (500 g)|stated
+8 oz (240 g) cream cheese|serek śmietankowy|serka śmietankowego|8|oz|240 g → 240 g serka śmietankowego|stated
+8 fl oz (250 ml) milk|mleko|mleka|8|fl_oz|250 ml → 250 ml mleka|stated
+1 cup plus 2 tbsp flour|mąka|mąki|1|cup_us|2 łyżki → 120 g mąki (2 łyżki, 1 szklanka amerykańska)|stated
+2 cups (300 g) granola|granola|granoli|2|cup_us|300 g → 300 g granoli (2 szklanki amerykańskie)|stated
+3 cups granola (120 g each)|granola|granoli|3|cup_us|120 g → 720 ml granoli (120 g, 3 szklanki amerykańskie)|guessed
+1 szklanka (200 ml) cukru|cukier|cukru|1|cup_250|200 ml → 1 szklanka cukru (200 ml)|stated
+1 szklanka (240 ml) cukru|cukier|cukru|1|cup_250|240 ml → 1 szklanka cukru|stated
+1 cup (250 ml) sugar|cukier|cukru|1|cup_us|250 ml → 200 g cukru (1 szklanka amerykańska)|stated
+1 cup (200 ml) sugar|cukier|cukru|1|cup_us|drobny, 200 ml → 200 g cukru (drobny, 200 ml, 1 szklanka amerykańska)|stated
+1 cup (240 ml / 230 g) oil|olej|oleju|1|cup_us|240 ml, 230 g → 240 ml oleju (1 szklanka amerykańska)|stated
+2 cups (250 ml) flour|mąka|mąki|2|cup_us|250 g → 240 g mąki (2 szklanki amerykańskie)|stated
+240 g flour (2x 1 cup)|mąka|mąki|240|g|2 szklanki → 240 g mąki (2 szklanki amerykańskie)|stated
+8 oz cold butter|masło|zimnego masła|8|oz|zimne, 225 g → 225 g zimnego masła|stated
+`)) {
+		given, want, _ := strings.Cut(strings.TrimSpace(row), " → ")
+		f := strings.Split(given, "|")
+		raw := ai.Ingredient{Original: f[0], Name: f[1], NameAfterAmount: f[2], Unit: f[4], Remark: f[5], AmountSource: ai.FromText}
+		low, high, _ := strings.Cut(f[3], "-")
+		raw.Amount = ptr(number(low))
+		if high != "" {
+			raw.AmountMax = ptr(number(high))
+		}
+		got, ok := newBuilder("Składniki: "+f[0]+" i sól", words).ingredient(raw)
+		if shown := plain(lines.String(got.Parts)) + "|" + string(got.Source); !ok || shown != want {
+			t.Errorf("%s\n got %s\nwant %s", given, shown, want)
+		}
+		// Brackets are stored with ordinary spaces, as in 1.3.0.
+		if strings.Contains(got.Remark, "\u00a0") {
+			t.Errorf("%s: remark %q", given, got.Remark)
+		}
+	}
+	// The same if the amounts are only spoken.
+	b := newBuilder("", words)
+	b.watched = true
+	for _, c := range []struct {
+		quote  string
+		amount float64
+		unit   string
+		remark string
+		want   string
+	}{
+		{"two cups, that's 250 grams", 2, ai.CupUS, "250 g", "250 g mąki (2 szklanki amerykańskie)"},
+		{"240 grams, about two cups", 240, "g", "2 szklanki", "240 g mąki (2 szklanki amerykańskie)"},
+		{"szklanka mąki, taka 200 ml", 1, "cup_250", "200 ml", "1 szklanka mąki (200 ml)"},
+		{"szklanka mąki, czyli 250 ml", 1, "cup_250", "250 ml", "1 szklanka mąki"},
+		{"dwie szklanki mąki, szklanka ma 250 ml", 2, "cup_250", "250 ml", "2 szklanki mąki (250 ml)"},
+	} {
+		raw := ai.Ingredient{Original: "flour", Name: "mąka", NameAfterAmount: "mąki", Amount: &c.amount, Unit: c.unit, Remark: c.remark, Quote: c.quote, AmountSource: ai.FromVideo}
+		got, _ := b.ingredient(raw)
+		if shown := plain(lines.String(got.Parts)); shown != c.want || got.Source != store.FromVideo || got.Quote != c.quote {
+			t.Errorf("spoken: %s, %+v, want %s", shown, got, c.want)
+		}
+	}
+}
+
+func plain(s string) string { return strings.ReplaceAll(s, "\u00a0", " ") }
 
 // TestSharedAmount: one amount before a colon counts for what comes after.
 func TestSharedAmount(t *testing.T) {

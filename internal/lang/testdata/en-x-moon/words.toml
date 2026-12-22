@@ -87,18 +87,22 @@ other = "pakoj"
 one = "sako"
 other = "sakoj"
 
-[source.cup_us]
+[unit.cup_us]
 one = "usona taso"
 other = "usonaj tasoj"
 
-[source.oz]
+[unit.oz]
 one = "unco"
 other = "uncoj"
 
-[source.lb]
+[unit.lb]
 one = "funto"
 other = "funtoj"
 
-[source.fl_oz]
+[unit.fl_oz]
 one = "flua unco"
 other = "fluaj uncoj"
+
+[fill.heaped]
+one = "monta"
+other = "montaj"

@@ -5,104 +5,42 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
-	"github.com/TZdybel/dogear/internal/textfold"
+	"github.com/TZdybel/dogear/internal/nutrition"
 )
-
-const (
-	cupML     = 240.0 // one US cup
-	ounceG    = 28.35
-	poundG    = 453.6
-	flOunceML = 30.0
-)
-
-// cupWeights is the weight of one US cup in grams, by the start of the words
-// in the Polish basic name, without Polish letters. 0 means a liquid, which is
-// measured in millilitres. The first line that fits wins.
-var cupWeights = []struct {
-	words string // all of them must be in the name
-	grams float64
-}{
-	{"mleko w proszku", 120}, {"maslo orzechow", 250}, {"mleko skondensowan", 300},
-	{"mleko", 0}, {"mleczko", 0}, {"woda", 0}, {"bulion", 0}, {"rosol", 0}, {"wywar", 0}, {"olej", 0}, {"oliwa", 0},
-	{"smietanka", 0}, {"maslanka", 0}, {"kefir", 0}, {"sok", 0}, {"wino", 0}, {"piwo", 0}, {"ocet", 0}, {"sos sojow", 0}, {"passata", 0},
-	{"maka migdalow", 100}, {"maka kokosow", 110}, {"maka ziemniaczan", 160}, {"skrobia", 125}, {"maka", 120},
-	{"cukier puder", 120}, {"cukier", 200}, {"miod", 340}, {"syrop", 320},
-	{"maslo", 225}, {"margaryna", 225}, {"smalec", 205},
-	{"ryz", 190}, {"kasza mann", 170}, {"kasza", 180}, {"quinoa", 170}, {"komosa", 170}, {"kuskus", 175},
-	{"platki owsian", 90}, {"platki kukurydz", 30}, {"bulka tarta", 110}, {"panko", 60}, {"kakao", 85},
-	{"wiork kokosow", 85}, {"orzech", 120}, {"migdal", 140}, {"rodzyn", 150}, {"zurawin", 120}, {"czekolad", 170},
-	{"jogurt", 245}, {"smietana", 240}, {"majonez", 230}, {"ketchup", 270}, {"serek", 230}, {"twarog", 225}, {"ricotta", 245},
-	{"parmezan", 100}, {"mozzarella", 115}, {"cheddar", 115}, {"ser", 115},
-	{"borowk", 150}, {"jagod", 150}, {"malin", 125}, {"truskawk", 150}, {"kukurydza", 165}, {"groszek", 145},
-	{"ciecierzyca", 165}, {"soczewica", 190}, {"fasola", 180}, {"szpinak", 30}, {"jarmuz", 65}, {"cebula", 150}, {"marchew", 120}, {"pieczark", 80},
-}
-
-// weightOfCup looks an ingredient up by its name.
-func weightOfCup(name string) (grams float64, known bool) {
-	have := strings.Fields(textfold.Fold(name))
-next:
-	for _, w := range cupWeights {
-	word:
-		for want := range strings.SplitSeq(w.words, " ") {
-			for _, h := range have {
-				if strings.HasPrefix(h, want) {
-					continue word
-				}
-			}
-			continue next
-		}
-		return w.grams, true
-	}
-	return 0, false
-}
 
 // convert sets the amount and unit of p, in metric units where the source
-// has American ones. What the source said then goes into the remark. ok is
-// false if the result is only an estimate.
+// has others. ok is false if the result is only an estimate.
 func convert(p *ingredient.Parts, unit string, cupGrams *float64, words *lang.Pack) (ok bool) {
-	var factor float64
-	was, ok := unit, true
+	factor, ok := ingredient.Size(unit), true
 	switch unit {
 	case ai.Piece:
 		p.Unit = "" // "2 jajka" reads better than "2 sztuki jajka"
 		return true
 	case ai.CupUS:
-		grams, known := weightOfCup(p.Name)
+		grams, known := nutrition.Cup(words, unit, p.Name)
 		switch {
 		case known && grams == 0:
-			unit, factor = "ml", cupML
+			unit = "ml"
 		case known:
 			unit, factor = "g", grams
 		case cupGrams != nil && *cupGrams >= 10 && *cupGrams <= 500:
 			unit, factor, ok = "g", *cupGrams, false
 		default:
-			unit, factor, ok = "ml", cupML, false
+			unit, ok = "ml", false
 		}
-	case ai.Ounce:
-		unit, factor = "g", ounceG
-	case ai.Pound:
-		unit, factor = "g", poundG
+	case ai.Ounce, ai.Pound:
+		unit = "g"
 	case ai.FlOunce:
-		unit, factor = "ml", flOunceML
+		unit = "ml"
 	default:
 		p.Unit = unit
 		return true
 	}
-
-	said := fraction(*p.Amount)
-	counted := *p.Amount
-	if p.AmountMax != nil {
-		said, counted = said+"–"+fraction(*p.AmountMax), *p.AmountMax
-	}
-	said += " " + words.Source(was, counted)
-	if p.Remark != "" {
-		said = p.Remark + ", " + said
-	}
-	p.Remark = said
 
 	low := tidy(*p.Amount * factor)
 	p.Amount, p.Unit = &low, unit
@@ -116,6 +54,41 @@ func convert(p *ingredient.Parts, unit string, cupGrams *float64, words *lang.Pa
 	return ok
 }
 
+// cupOf returns a cup from the AI's remark as the source has it: the AI
+// translates "2 cups" to "2 szklanki", which is another cup. original are the
+// words of the source.
+func cupOf(cup ingredient.Parts, original string) *ingredient.Parts {
+	if cup.Unit == ai.CupUS {
+		return &cup // the AI says it itself
+	}
+	original = inNumbers(readable(original))
+	var named []ingredient.Parts
+	for _, m := range amountInText.FindAllStringSubmatch(original, -1) {
+		unit := first(unitOf(m[4]), unitOf(m[5]))
+		if low := number(m[2]); ingredient.Cup(unit) && m[1] == "" && low > 0 {
+			p := ingredient.Parts{Amount: &low, Unit: unit}
+			if high := number(m[3]); high > low {
+				p.AmountMax = &high
+			}
+			named = append(named, p)
+		}
+	}
+	if len(named) == 1 {
+		return &named[0]
+	}
+	// "a cup" has no number, and "2 heaped American cups" has too many words.
+	kinds := map[string]bool{}
+	for word := range strings.FieldsFuncSeq(original, func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if unit := unitOf(word); ingredient.Cup(unit) {
+			kinds[unit] = true
+		}
+	}
+	if len(kinds) == 1 && kinds[ai.CupUS] {
+		cup.Unit = ai.CupUS
+	}
+	return &cup
+}
+
 // tidy rounds to what a kitchen scale and a cook can use.
 func tidy(n float64) float64 {
 	switch {
@@ -126,19 +99,6 @@ func tidy(n float64) float64 {
 	default:
 		return math.Round(n/10) * 10
 	}
-}
-
-func fraction(n float64) string {
-	units, part := math.Modf(n)
-	for sign, value := range signs {
-		if math.Abs(part-value) < 0.005 {
-			if units == 0 {
-				return sign
-			}
-			return strconv.Itoa(int(units)) + sign
-		}
-	}
-	return strings.Replace(strconv.FormatFloat(math.Round(n*100)/100, 'f', -1, 64), ".", ",", 1)
 }
 
 var fahrenheit = regexp.MustCompile(`(\d{2,3})(?:\s*[-–]\s*(\d{2,3}))?\s*(?:°\s*F|º\s*F|F|(?:stopni|st\.)\s+F(?:ahrenheita)?)\b(?:\s*[(/]\s*(\d{2,3}\s*[°º]\s*C)\)?)?`)

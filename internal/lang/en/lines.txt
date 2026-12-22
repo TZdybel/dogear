@@ -15,3 +15,11 @@ flour 300 g | 300 | g | flour | | = | flour 600 g
 1 egg | 1 | | egg | | = | egg: 2
 salt to taste | none | to_taste | salt | | = | =
 some oil | none | some | oil | | = | =
+240 g flour (sifted, 2 cups) | 240 | g | flour | sifted, 2 cups | = | 480 g flour (sifted, 4 cups)
+225 g cream cheese (8 oz) | 225 | g | cream cheese | 8 oz | = | 450 g cream cheese (16 oz)
+30 g cocoa (about 2 heaped tbsp) | 30 | g | cocoa | about 2 heaped tbsp | = | 60 g cocoa (about 4 heaped tbsp)
+1 can tomatoes (400 g) | 1 | can | tomatoes | 400 g | = | 2 cans tomatoes (400 g)
+1,000 g flour | 1000 | g | flour | | 1000 g flour | 2000 g flour
+1,000 to 1,500 ml stock | 1000-1500 | ml | stock | | 1000–1500 ml stock | 2000–3000 ml stock
+flour 1,500 g | 1500 | g | flour | | flour 1500 g | flour 3000 g
+1.250 kg flour | 1.25 | kg | flour | | 1.25 kg flour | 2.5 kg flour

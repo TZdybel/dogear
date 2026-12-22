@@ -58,19 +58,28 @@ type Parts struct {
 type Language struct {
 	pack  *lang.Pack
 	units map[string]string // any form of a unit's name → code
+	// The same for remarks, which can have more units, and any form of a word
+	// such as "czubata" → its key.
+	measures, fills map[string]string
 
 	leading, trailing *regexp.Regexp
 }
 
 // New prepares the words of one language.
 func New(pack *lang.Pack) *Language {
-	l := &Language{pack: pack, units: map[string]string{}}
-	for _, code := range units {
+	l := &Language{pack: pack, units: map[string]string{}, measures: map[string]string{}, fills: map[string]string{}}
+	for _, code := range slices.Concat(converted, units) {
 		unit := pack.Units[code]
-		for _, form := range append([]string{unit.One, unit.Few, unit.Many, unit.Other}, unit.Also...) {
-			if form != "" {
+		for _, form := range append(formsOf(unit.Forms), unit.Also...) {
+			l.measures[measureKey(form)] = code
+			if Known(code) {
 				l.units[strings.ToLower(form)] = code
 			}
+		}
+	}
+	for key, fill := range pack.Fills {
+		for _, form := range formsOf(fill) {
+			l.fills[strings.ToLower(form)] = key
 		}
 	}
 	between := `\s*[-–—]\s*`
@@ -80,6 +89,11 @@ func New(pack *lang.Pack) *Language {
 	l.leading = regexp.MustCompile(`^(` + number + `)(?:(?:` + between + `)(` + number + `))?`)
 	l.trailing = regexp.MustCompile(`^(.*?\pL.*?)(\s*[:–—]\s*|\s+-\s*|,?\s+)(` + number + `(?:(?:` + between + `)` + number + `)?)\s*(\pL+\.?)?$`)
 	return l
+}
+
+// formsOf lists the forms that a word has.
+func formsOf(f lang.Forms) []string {
+	return slices.DeleteFunc([]string{f.One, f.Few, f.Many, f.Other}, func(form string) bool { return form == "" })
 }
 
 // number matches "2", "1,5", "1/2", "1 1/2" and "1½". A space groups
@@ -148,7 +162,7 @@ func (l *Language) Parse(line string) Parts {
 	// "mąka pszenna 500 g", "jajka: 3". A bare number needs a separator,
 	// because in "mąka typ 500" it belongs to the name.
 	if m := l.trailing.FindStringSubmatch(text); m != nil {
-		amount, upper, _, _ := l.cutAmount(m[3])
+		amount, upper, _, _ := l.cutAmount(strings.TrimSpace(m[3] + " " + m[4]))
 		unit, known := l.units[unitKey(m[4])]
 		separated := strings.ContainsAny(m[2], ":–—-")
 		if amount != nil && (known || (m[4] == "" && separated)) {
@@ -190,23 +204,36 @@ func (l *Language) cutAmount(s string) (amount, upper *float64, rest string, ok 
 	if m == nil {
 		return nil, nil, s, false
 	}
-	a, okA := parseNumber(m[1])
+	rest = s[len(m[0]):]
+	unit, _ := l.cutUnit(strings.TrimSpace(rest))
+	a, okA := parseNumber(l.ungroup(m[1], unit))
 	if !okA {
 		return nil, nil, s, false
 	}
-	rest = s[len(m[0]):]
 	// "3,2% śmietanka", "2x400 g", "1/2/3": a number, but not an amount.
 	if rest != "" && strings.ContainsAny(rest[:1], "%/.,:x×*+°") || strings.HasPrefix(strings.TrimSpace(rest), "x ") || strings.HasPrefix(strings.TrimSpace(rest), "×") {
 		return nil, nil, s, false
 	}
 	if m[2] != "" {
-		b, okB := parseNumber(m[2])
+		b, okB := parseNumber(l.ungroup(m[2], unit))
 		if !okB || b <= a {
 			return nil, nil, s, false
 		}
 		upper = &b
 	}
 	return &a, upper, strings.TrimSpace(rest), true
+}
+
+var grouped = regexp.MustCompile(`^([1-9]\d{0,2})[.,](\d{3})$`)
+
+// ungroup reads "1,000 g" as a thousand where the decimal sign is a point, and
+// "1.000 g" where it is a comma. Only grams and millilitres group thousands:
+// "1.250 kg" is a decimal, whatever the language.
+func (l *Language) ungroup(n, unit string) string {
+	if (unit == "g" || unit == "ml") && !strings.Contains(n, l.pack.Decimal) {
+		return grouped.ReplaceAllString(n, "$1$2")
+	}
+	return n
 }
 
 // inDigits writes the numbers at the start of s in digits: "dwie lub trzy

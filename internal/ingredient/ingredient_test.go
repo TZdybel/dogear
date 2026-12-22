@@ -11,7 +11,7 @@ import (
 	"github.com/TZdybel/dogear/internal/lang"
 )
 
-func language(t *testing.T, code string) *Language {
+func language(t testing.TB, code string) *Language {
 	t.Helper()
 	pack := lang.Get(code)
 	if pack == nil {
@@ -164,27 +164,33 @@ func packs(t *testing.T) map[string]*lang.Pack {
 }
 
 // TestUnits: every language names every unit, in all the forms it needs, and
-// no two units share a word.
+// no two units share a word, except the two cups.
 func TestUnits(t *testing.T) {
 	for folder, pack := range packs(t) {
 		l, names := New(pack), map[string]string{}
-		for _, code := range units {
-			u := pack.Units[code]
+		complete := func(code string, u lang.Forms) {
 			for _, e := range l.Examples() {
 				form := map[string]string{"one": u.One, "few": u.Few, "many": u.Many, "other": u.Other}[e.Category]
 				if form == "" && (u.Other == "" || u.One+u.Few+u.Many != "") {
 					t.Errorf("%s: %s has no form for %g", folder, code, e.Number)
 				}
 			}
-			for _, word := range append([]string{u.One, u.Few, u.Many, u.Other}, u.Also...) {
-				if other := names[word]; word != "" && other != "" && other != code {
+		}
+		for key, fill := range pack.Fills {
+			complete(key, fill)
+		}
+		for _, code := range slices.Concat(units, converted) {
+			u := pack.Units[code]
+			complete(code, u.Forms)
+			for _, word := range append(formsOf(u.Forms), u.Also...) {
+				if other := names[word]; other != "" && other != code && (!Cup(other) || !Cup(code)) {
 					t.Errorf("%s: %q means %s and %s", folder, word, other, code)
 				}
 				names[word] = code
 			}
 		}
 		for code := range pack.Units {
-			if !Known(code) {
+			if !Known(code) && !slices.Contains(converted, code) {
 				t.Errorf("%s: there is no unit %q", folder, code)
 			}
 		}

@@ -15,3 +15,13 @@ mąka pszenna 300 g | 300 | g | mąka pszenna | | = | mąka pszenna 600 g
 3 jajka | 3 | | jajka | | = | jajka: 6
 sól do smaku | none | to_taste | sól | | = | =
 trochę oleju | none | some | oleju | | = | =
+240 g mąki (2 szklanki amerykańskie) | 240 | g | mąki | 2 szklanki amerykańskie | = | 480 g mąki (4 szklanki amerykańskie)
+225 g masła (8 uncji) | 225 | g | masła | 8 uncji | = | 450 g masła (16 uncji)
+2 łyżki masła (30 g) | 2 | tbsp | masła | 30 g | = | 4 łyżki masła (60 g)
+200 g szpinaku (6 szklanek po posiekaniu) | 200 | g | szpinaku | 6 szklanek po posiekaniu | = | 400 g szpinaku
+1 puszka pomidorów (400 g) | 1 | can | pomidorów | 400 g | = | 2 puszki pomidorów (400 g)
+45 g miodu (ok. 2 czubate łyżki) | 45 | g | miodu | ok. 2 czubate łyżki | = | 90 g miodu (ok. 4 czubate łyżki)
+1,500 g mąki | 1.5 | g | mąki | | 1,5 g mąki | 3 g mąki
+1.500 g mąki | 1500 | g | mąki | | 1500 g mąki | 3000 g mąki
+0,250 l mleka | 0.25 | l | mleka | | 0,25 l mleka | 0,5 l mleka
+1.250 kg mąki | 1.25 | kg | mąki | | 1,25 kg mąki | 2,5 kg mąki

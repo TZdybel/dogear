@@ -41,7 +41,9 @@ func TestQuotes(t *testing.T) {
 		f := strings.Split(given, "|")
 		n := number(strings.ReplaceAll(f[1], ".", ","))
 		raw := ai.Ingredient{Original: "x", Name: "mleko", NameAfterAmount: "mleka", Amount: &n, Unit: f[2], Quote: f[0], AmountSource: ai.FromVideo}
-		got, _ := (builder{source: "opis bez ilości", words: words, watched: true}).ingredient(raw)
+		b := newBuilder("opis bez ilości", words)
+		b.watched = true
+		got, _ := b.ingredient(raw)
 		if shown := string(got.Source) + " " + got.Unit; shown != want {
 			t.Errorf("%s: %q, want %q", given, shown, want)
 		}
@@ -49,7 +51,7 @@ func TestQuotes(t *testing.T) {
 			t.Errorf("%s: quote %q", given, got.Quote)
 		}
 		// Without a video nobody can claim to have heard something.
-		if got, _ := (builder{source: "", words: words}).ingredient(raw); got.Source != store.Guessed {
+		if got, _ := newBuilder("", words).ingredient(raw); got.Source != store.Guessed {
 			t.Errorf("%s: %s without a video", given, got.Source)
 		}
 	}

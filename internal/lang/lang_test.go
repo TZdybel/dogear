@@ -2,7 +2,6 @@ package lang
 
 import (
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,8 +13,8 @@ import (
 )
 
 // TestSameAsBefore compares every word with version 1.3.0, which had them
-// among its interface text. A word that is lost makes saved recipes read
-// differently. Someone who adds a word adds it to the list here as well.
+// among its interface text. A word that is lost or changed makes saved recipes
+// read differently. New words are fine.
 func TestSameAsBefore(t *testing.T) {
 	for _, code := range []string{"en", "pl"} {
 		var old map[string]any
@@ -43,14 +42,25 @@ func TestSameAsBefore(t *testing.T) {
 				t.Errorf("%s: %s is %q, was %q", code, key, got, want)
 			}
 		}
-		for key, got := range map[string]List{"range_words": p.Ranges, "about_words": p.About, "staple_words": p.Staples, "staple_joiners": p.Joiners} {
-			if want := list(key); !slices.Equal(got, want) {
-				t.Errorf("%s: %s is %q, was %q", code, key, got, want)
+		// kept reports words that are gone.
+		kept := func(key string, got, want List) {
+			for _, word := range want {
+				if !slices.Contains(got, word) {
+					t.Errorf("%s: %s lacks %q", code, key, word)
+				}
 			}
 		}
+		for key, got := range map[string]List{"range_words": p.Ranges, "about_words": p.About, "staple_words": p.Staples, "staple_joiners": p.Joiners} {
+			kept(key, got, list(key))
+		}
 		var numbers Numbers
-		if err := numbers.UnmarshalText([]byte(text("number_words"))); err != nil || !maps.Equal(p.Numbers, numbers) {
-			t.Errorf("%s: numbers are %v, were %v, %v", code, p.Numbers, numbers, err)
+		if err := numbers.UnmarshalText([]byte(text("number_words"))); err != nil || len(numbers) == 0 {
+			t.Errorf("%s: numbers were %v, %v", code, numbers, err)
+		}
+		for word, want := range numbers {
+			if got, ok := p.Numbers[word]; !ok || got != want {
+				t.Errorf("%s: %q is %g, was %g", code, word, got, want)
+			}
 		}
 		// forms compares what follows each kind of number.
 		forms := func(key string, name func(n float64) string) {
@@ -67,13 +77,21 @@ func TestSameAsBefore(t *testing.T) {
 			}
 		}
 		for unit, u := range p.Units {
-			forms("unit_"+unit, func(n float64) string { return p.Unit(unit, n) })
-			if want := list("unit_" + unit + "_also"); !slices.Equal(u.Also, want) {
-				t.Errorf("%s: other words for %s are %q, were %q", code, unit, u.Also, want)
+			if key := "unit_" + unit; old[key] != nil {
+				forms(key, func(n float64) string { return p.Unit(unit, n) })
+				kept(key+"_also", u.Also, list(key+"_also"))
 			}
-		}
-		for unit := range p.Sources {
-			forms("source_"+unit, func(n float64) string { return p.Source(unit, n) })
+			// The units that imports convert. In English, no recipe was
+			// written with them, so there it is enough to understand them.
+			key := "source_" + unit
+			if was, _ := old[key].(map[string]any); code == "pl" && was != nil {
+				forms(key, func(n float64) string { return p.Unit(unit, n) })
+			} else if was != nil {
+				used[key] = true
+				for _, form := range was {
+					kept(key, append(List{u.One, u.Other}, u.Also...), List{strings.ToLower(form.(string))})
+				}
+			}
 		}
 		for key := range old {
 			if !used[key] {
@@ -144,6 +162,12 @@ func TestMistakes(t *testing.T) {
 		_, err := Load(fstest.MapFS{c.folder + "/words.toml": {Data: []byte(text)}})
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for cups, ok := range map[string]bool{"# note\n\nflour | plain flour, flour\n": true, "flour": false, "flour | ": false, "flour | flour,": false} {
+		p, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/cups.txt": {Data: []byte(cups)}})
+		if (err == nil) != ok || ok && (len(p["en"].Cups) != 2 || p["en"].Cups[0].Key != "flour" || len(p["en"].Cups[0].Name) != 2) {
+			t.Errorf("cups.txt with %q: %v", cups, err)
 		}
 	}
 }

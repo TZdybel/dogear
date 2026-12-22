@@ -18,7 +18,8 @@ import (
 // text is the draft made from the written source alone, or nil. Our code can
 // check a text but not a video, so amounts found in the text always win.
 func Watched(text *store.Draft, a *ai.Answer, source string, words *lang.Pack) (*store.Draft, bool) {
-	b := builder{source: readable(source), words: words, watched: true}
+	b := newBuilder(source, words)
+	b.watched = true
 	if text == nil {
 		text = &store.Draft{}
 	}

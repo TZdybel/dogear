@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -123,5 +124,33 @@ func TestNoScalingWithoutAmounts(t *testing.T) {
 	wantText(t, page, "<dt>Servings</dt><dd>2</dd>")
 	if strings.Contains(page, "servings-more") || strings.Contains(page, `class="stepper"`) {
 		t.Error("a recipe without amounts offers scaling")
+	}
+}
+
+// TestScaledBrackets: measures in saved remarks follow the servings on the
+// page and the shopping list. What is stored stays as it is.
+func TestScaledBrackets(t *testing.T) {
+	ctx := t.Context()
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	flour, can := 240.0, 1.0
+	id, err := st.CreateRecipe(ctx, &store.Recipe{Title: "Placki", Language: "pl", Servings: ptr(2), Sections: []store.Section{{Ingredients: []store.Ingredient{
+		{Parts: ingredient.Parts{Amount: &flour, Unit: "g", Name: "mąka", NameAfterAmount: "mąki", Remark: "przesiana, 2 szklanki amerykańskie", Original: "2 cups flour, sifted"}, Source: store.Stated},
+		{Parts: ingredient.Parts{Amount: &can, Unit: "can", Name: "pomidory", NameAfterAmount: "pomidorów", Remark: "400 g", Original: "1 can (400 g) tomatoes"}},
+	}}}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := st.GetRecipe(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := recipeAddress(id)
+	wantText(t, body(t, h, at, nil), "(przesiana, 2 szklanki amerykańskie)", "(400 g)")
+	wantText(t, body(t, h, at+"?servings=4", nil), "<b>480\u00a0g</b> mąki", "(przesiana, 4 szklanki amerykańskie)", "<b>2\u00a0puszki</b> pomidorów", "(400 g)")
+	wantText(t, body(t, h, at+"/shopping?servings=4", nil), "(przesiana, 4 szklanki amerykańskie)", "(400 g)")
+	wantText(t, body(t, h, at+"/edit", nil), ">240 g mąki (przesiana, 2 szklanki amerykańskie)</textarea>")
+	if after, err := st.GetRecipe(ctx, id); err != nil || !reflect.DeepEqual(before, after) {
+		t.Errorf("stored as %+v, was %+v, %v", after, before, err)
 	}
 }

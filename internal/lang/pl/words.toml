@@ -136,27 +136,82 @@ many = "torebek"
 other = "torebki"
 also = "torebkę"
 
-# Units that imports convert, as the source gave them: "(1 szklanka amerykańska)".
-[source.cup_us]
+# Units of other sources. Amounts in them are converted, and only a cup stays
+# in brackets: "240 g mąki (2 szklanki amerykańskie)".
+[unit.cup_us]
 one = "szklanka amerykańska"
 few = "szklanki amerykańskie"
 many = "szklanek amerykańskich"
 other = "szklanki amerykańskiej"
+also = "amerykańska szklanka, amerykańskie szklanki, amerykańskich szklanek, amerykańskiej szklanki, cup, cups"
 
-[source.oz]
+[unit.oz]
 one = "uncja"
 few = "uncje"
 many = "uncji"
 other = "uncji"
+also = "uncję, oz"
 
-[source.lb]
+[unit.lb]
 one = "funt"
 few = "funty"
 many = "funtów"
 other = "funta"
+also = "lb, lbs"
 
-[source.fl_oz]
+[unit.fl_oz]
 one = "uncja płynu"
 few = "uncje płynu"
 many = "uncji płynu"
 other = "uncji płynu"
+also = "uncję płynu, fl oz"
+
+# Words that say how a spoon or a cup is filled: "2 czubate łyżki". A measure
+# in brackets with another word is not scaled, but left out.
+[fill.heaped]
+one = "czubata"
+few = "czubate"
+many = "czubatych"
+other = "czubatej"
+
+[fill.piled]
+one = "kopiasta"
+few = "kopiaste"
+many = "kopiastych"
+other = "kopiastej"
+
+[fill.level]
+one = "płaska"
+few = "płaskie"
+many = "płaskich"
+other = "płaskiej"
+
+[fill.full]
+one = "pełna"
+few = "pełne"
+many = "pełnych"
+other = "pełnej"
+
+[fill.scant]
+one = "niepełna"
+few = "niepełne"
+many = "niepełnych"
+other = "niepełnej"
+
+[fill.packed]
+one = "ubita"
+few = "ubite"
+many = "ubitych"
+other = "ubitej"
+
+[fill.large]
+one = "duża"
+few = "duże"
+many = "dużych"
+other = "dużej"
+
+[fill.small]
+one = "mała"
+few = "małe"
+many = "małych"
+other = "małej"

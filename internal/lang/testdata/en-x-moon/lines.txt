@@ -12,3 +12,5 @@ faruno 300 gro | 300 | g | faruno | | = | faruno 600 gro
 ume 200 gro faruno | 200 | g | faruno | ume | 200 gro faruno (ume) | 400 gro faruno (ume)
 salo zu lum | none | to_taste | salo | | = | =
 miru oleo | none | some | oleo | | = | =
+120 gro faruno (un usona taso) | 120 | g | faruno | un usona taso | = | 240 gro faruno (2 usonaj tasoj)
+30 gro butro (ume 1,5 monta kulo) | 30 | g | butro | ume 1,5 monta kulo | = | 60 gro butro (ume 3 montaj kuloj)

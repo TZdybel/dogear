@@ -1,0 +1,71 @@
+# Names of the foods whose weight for a US cup is known, by the keys of internal/nutrition/cups.txt.
+#
+# key | names
+#
+# A name lists the beginnings of words, without Polish letters. All of them must be in the food's name, in any order.
+# The first line that fits counts, so "maka migdalow" stands before "maka".
+milk_powder | mleko w proszku
+peanut_butter | maslo orzechow
+condensed_milk | mleko skondensowan
+milk | mleko, mleczko
+water | woda
+stock | bulion, rosol, wywar
+oil | olej, oliwa
+cream | smietanka
+buttermilk | maslanka
+kefir | kefir
+juice | sok
+wine | wino
+beer | piwo
+vinegar | ocet
+soy_sauce | sos sojow
+passata | passata
+almond_flour | maka migdalow
+coconut_flour | maka kokosow
+potato_starch | maka ziemniaczan
+corn_starch | skrobia
+flour | maka
+powdered_sugar | cukier puder
+sugar | cukier
+honey | miod
+syrup | syrop
+butter | maslo, margaryna
+lard | smalec
+rice | ryz
+semolina | kasza mann
+groats | kasza
+quinoa | quinoa, komosa
+couscous | kuskus
+oats | platki owsian
+corn_flakes | platki kukurydz
+breadcrumbs | bulka tarta
+panko | panko
+cocoa | kakao
+shredded_coconut | wiork kokosow
+nuts | orzech
+almonds | migdal
+raisins | rodzyn
+cranberries | zurawin
+chocolate | czekolad
+yogurt | jogurt
+sour_cream | smietana
+mayonnaise | majonez
+ketchup | ketchup
+cream_cheese | serek
+curd_cheese | twarog
+ricotta | ricotta
+parmesan | parmezan
+cheese | mozzarella, cheddar, ser
+blueberries | borowk, jagod
+raspberries | malin
+strawberries | truskawk
+corn | kukurydza
+peas | groszek
+chickpeas | ciecierzyca
+lentils | soczewica
+beans | fasola
+spinach | szpinak
+kale | jarmuz
+onion | cebula
+carrot | marchew
+mushrooms | pieczark

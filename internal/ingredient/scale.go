@@ -81,12 +81,13 @@ func (l *Language) FormKey(p Parts) (phrase, after string, ok bool) {
 // Scale multiplies the amounts of a line by factor, rounds them for a
 // kitchen, and picks the form of the name that fits the new amount. When
 // that form is not known, the name moves before the amount, where any
-// number fits: "jajko: 6".
+// number fits: "jajko: 6". Measures in the remark are scaled as well.
 func (l *Language) Scale(p Parts, factor float64, forms FormLookup) Parts {
 	if factor == 1 || p.Amount == nil || p.Unit == ToTaste || p.Unit == Some {
 		return p
 	}
 	out := p
+	out.Remark = l.scaleRemark(p, factor)
 	a := round(*p.Amount*factor, p.Unit)
 	out.Amount = &a
 	if p.AmountMax != nil {

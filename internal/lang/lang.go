@@ -7,6 +7,7 @@ package lang
 import (
 	"cmp"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -20,7 +21,7 @@ import (
 
 // Adding a folder is enough: it is found by its words.toml.
 //
-//go:embed */words.toml
+//go:embed */words.toml */cups.txt
 var folders embed.FS
 
 var packs = func() map[string]*Pack {
@@ -39,23 +40,30 @@ type Pack struct {
 	Code string // such as "pl"; recipes are stored with it
 	Words
 	Grammar
+	// Cups are the foods whose weight for a US cup is known. A name can fit
+	// more than one: the first counts.
+	Cups []Cup
+}
+
+// Cup is a food in the table of US cups, which package nutrition has.
+type Cup struct {
+	Key  string
+	Name []string // the beginnings of words, all of which are in the food's name
 }
 
 // Words are the contents of a words.toml, which explains them.
 type Words struct {
-	Decimal  string  `toml:"decimal_separator"`
-	ToTaste  string  `toml:"to_taste"`
-	Some     string  `toml:"some"`
-	Optional string  `toml:"optional"`
-	Ranges   List    `toml:"range_words"`
-	About    List    `toml:"about_words"`
-	Numbers  Numbers `toml:"number_words"`
-	Staples  List    `toml:"staple_words"`
-	Joiners  List    `toml:"staple_joiners"`
-	// Units has the units of recipes by their codes, and Sources those that
-	// imports convert.
-	Units   map[string]Unit  `toml:"unit"`
-	Sources map[string]Forms `toml:"source"`
+	Decimal  string           `toml:"decimal_separator"`
+	ToTaste  string           `toml:"to_taste"`
+	Some     string           `toml:"some"`
+	Optional string           `toml:"optional"`
+	Ranges   List             `toml:"range_words"`
+	About    List             `toml:"about_words"`
+	Numbers  Numbers          `toml:"number_words"`
+	Staples  List             `toml:"staple_words"`
+	Joiners  List             `toml:"staple_joiners"`
+	Units    map[string]Unit  `toml:"unit"` // by their codes
+	Fills    map[string]Forms `toml:"fill"` // how a spoon or a cup is filled
 }
 
 // Unit is a unit with more spellings of it that people type.
@@ -110,8 +118,8 @@ func (n *Numbers) UnmarshalText(text []byte) error {
 // Unit is the name of a unit after the number n.
 func (p *Pack) Unit(code string, n float64) string { return p.after(p.Units[code].Forms, n) }
 
-// Source is the name of a unit that imports convert, after the number n.
-func (p *Pack) Source(code string, n float64) string { return p.after(p.Sources[code], n) }
+// Fill is a word such as "heaped", after the number n.
+func (p *Pack) Fill(key string, n float64) string { return p.after(p.Fills[key], n) }
 
 // after picks the form that follows n. A word that never changes has only one.
 func (p *Pack) after(f Forms, n float64) string {
@@ -135,6 +143,9 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 		if err := p.read(files, name); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
+		if err := p.readCups(files, p.Code+"/cups.txt"); err != nil {
+			return nil, err
+		}
 		all[p.Code] = p
 	}
 	return all, nil
@@ -142,7 +153,7 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 
 // needed are the keys that every words.toml has.
 var needed = []string{
-	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "staple_words", "staple_joiners", "unit", "source",
+	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "staple_words", "staple_joiners", "unit", "fill",
 }
 
 func (p *Pack) read(files fs.FS, name string) error {
@@ -160,6 +171,34 @@ func (p *Pack) read(files fs.FS, name string) error {
 	}
 	if p.Decimal != "." && p.Decimal != "," {
 		return fmt.Errorf("decimal_separator is %q, but typed lines are read with . and , only", p.Decimal)
+	}
+	return nil
+}
+
+// readCups reads the names for the table of US cups, which a folder may lack.
+func (p *Pack) readCups(files fs.FS, file string) error {
+	text, err := fs.ReadFile(files, file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for row := range strings.Lines(string(text)) {
+		if row = strings.TrimSpace(row); row == "" || row[0] == '#' {
+			continue
+		}
+		key, names, ok := strings.Cut(row, "|")
+		if !ok {
+			return fmt.Errorf("%s: %q must look like key | name, name", file, row)
+		}
+		for name := range strings.SplitSeq(names, ",") {
+			words := strings.Fields(name)
+			if len(words) == 0 {
+				return fmt.Errorf("%s: %q has an empty name, which would fit everything", file, row)
+			}
+			p.Cups = append(p.Cups, Cup{strings.TrimSpace(key), words})
+		}
 	}
 	return nil
 }

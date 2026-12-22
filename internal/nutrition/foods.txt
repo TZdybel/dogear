@@ -5,23 +5,27 @@
 #
 # Names are separated by ", " and have no Polish letters. "*" stands for any ending, "/" separates forms of one word, and a
 # word with "?" may be missing. Weights of units are typical ones, by our own estimate.
+#
+# A szklanka (cup_250) of a food is 250 ml of it, weighed by the grams in 1 ml. After "liquid" it is measured in millilitres
+# and not weighed. For some kinds of flour the USDA's grams in 1 ml give less or more than other tables say. Those rows have
+# a weight for cup_250, with its source above them. Calories don't use it.
 # Dairy and eggs
 173410 | maslo/masla extra? | 717 0.85 81.11 0.06 0 | 0.96 | pack=200 slice=5
 172346 | margaryn* | 717 0.16 80.71 0.7 0 | 0.947 | pack=250
 171401 | smalec*, smalc* | 902 0 100 0 0 | 0.865 |
-171265 | mlek* krowi*?, mlek* 3,2% tlust*?, mlek* pelnotlust*, mlek* tlust* | 61 3.15 3.25 4.8 0 | 1.03 |
-171267 | mlek* 2%, mlek* 1,5%, mlek* poltlust* | 50 3.3 1.98 4.8 0 | 1.03 |
+171265 | mlek* krowi*?, mlek* 3,2% tlust*?, mlek* pelnotlust*, mlek* tlust* | 61 3.15 3.25 4.8 0 | 1.03 liquid |
+171267 | mlek* 2%, mlek* 1,5%, mlek* poltlust* | 50 3.3 1.98 4.8 0 | 1.03 liquid |
 171275 | mlek* skondensowan* slodzon*?, mlek* zageszczon* slodzon*? | 321 7.91 8.7 54.4 0 | 1.29 | can=530
 170876 | mlek* proszku pelne*? | 496 26.32 26.71 38.42 0 | 0.541 |
-170858 | smietank* 30% kremow*?, smietana/smietany 30% kremow*?, smietank* kremow*?, smietana/smietany kremow* | 292 2.17 30.91 2.96 0 | 1.01 | pack=200
-170859 | smietank* 36% kremow*?, smietana/smietany 36% kremow*? | 340 2.84 36.08 2.84 0 | 1.01 | pack=200
+170858 | smietank* 30% kremow*?, smietana/smietany 30% kremow*?, smietank* kremow*?, smietana/smietany kremow* | 292 2.17 30.91 2.96 0 | 1.01 liquid | pack=200
+170859 | smietank* 36% kremow*?, smietana/smietany 36% kremow*? | 340 2.84 36.08 2.84 0 | 1.01 liquid | pack=200
 171257 | smietana/smietany kwasn*?, smietana/smietany 18% kwasn*? | 198 2.44 19.35 4.63 0 | 0.972 | pack=200
 171256 | smietana/smietany 12% kwasn*? | 135 2.94 12 4.26 0 | 1.02 | pack=200
-171255 | smietank* 12%, smietank* 10% | 131 3.13 11.5 4.3 0 | 1.02 | pack=200
+171255 | smietank* 12%, smietank* 10% | 131 3.13 11.5 4.3 0 | 1.02 liquid | pack=200
 171284 | jogurt* naturaln*? gest*? | 61 3.47 3.25 4.66 0 | 1.03 | pack=180
 171304 | jogurt* greck* naturaln*?, jogurt* typ* greck* | 97 9 5 3.98 0 | 1.03 | pack=200
-172225 | maslank* naturaln*? | 62 3.21 3.31 4.88 0 | 1.04 |
-170904 | kefir* naturaln*? | 43 3.79 1.02 4.77 0 | 1.03 |
+172225 | maslank* naturaln*? | 62 3.21 3.31 4.88 0 | 1.04 liquid |
+170904 | kefir* naturaln*? | 43 3.79 1.02 4.77 0 | 1.03 liquid |
 172179 | serek* wiejsk*, serk* wiejsk* | 98 11.12 4.3 3.38 0 | 0.951 | pack=200
 170851 | ricott* | 150 7.54 10.18 7.27 0 | 1.04 | pack=250
 173418 | serek* smietankow*, serk* smietankow*, serek* kremow*, serk* kremow*, ser/sera/sery/serow philadelphia, philadelphia, serek* philadelphia | 350 6.15 34.44 5.52 0 | 0.981 | pack=125
@@ -39,19 +43,27 @@
 172184 | zoltk* jajo/jaja/jaj/jajek/jajk*? kurz*?, zoltek jajo/jaja/jaj/jajek/jajk*? kurz*? | 322 15.86 26.54 3.59 0 | 1.03 | piece=17
 172191 | jajk* przepiorcz*, jajo/jaja/jaj przepiorcz*, jajek przepiorcz* | 158 13.05 11.09 0.41 0 | 1 | piece=9
 # Fats and oils
-171413 | oliwa/oliwy/oliwie oliwek? extra? virgin? vergine? smazen*? | 884 0 100 0 0 | 0.913 |
-172336 | olej* rzepakow*? roslinn*? smazen*? neutraln*? | 884 0 100 0 0 | 0.947 |
-171025 | olej* slonecznikow* | 884 0 100 0 0 | 0.92 |
-171016 | olej* sezamow* prazon*? | 884 0 100 0 0 | 0.92 |
-171412 | olej* kokosow* rafinowan*? nierafinowan*? | 892 0 99.06 0 0 | 0.92 |
+171413 | oliwa/oliwy/oliwie oliwek? extra? virgin? vergine? smazen*? | 884 0 100 0 0 | 0.913 liquid |
+172336 | olej* rzepakow*? roslinn*? smazen*? neutraln*? | 884 0 100 0 0 | 0.947 liquid |
+171025 | olej* slonecznikow* | 884 0 100 0 0 | 0.92 liquid |
+171016 | olej* sezamow* prazon*? | 884 0 100 0 0 | 0.92 liquid |
+171412 | olej* kokosow* rafinowan*? nierafinowan*? | 892 0 99.06 0 0 | 0.92 liquid |
 171009 | majonez* | 680 0.96 74.85 0.57 0 | 0.93 | jar=310
 # Flour, starch, baking
-169761 | maka/maki/make pszenn*? tortow*? luksusow*? krupczatk*? wroclawsk*? poznansk*? uniwersaln*? typ*? chlebow*? | 364 10.33 0.98 76.31 0 | 0.528 |
-168893 | maka/maki/make pszenn*? pelnoziarnist*, maka/maki/make pszenn*? razow*, maka/maki/make graham* | 340 13.21 2.5 71.97 0 | 0.507 |
-168886 | maka/maki/make zytni* | 349 10.88 1.52 75.43 0 | 0.431 |
+# 600 g in a litre: https://www.omnicalculator.com/pl/jedzenie/gramy-na-cupsy (132 g by the USDA, 125 g by
+# https://przelicznikwag.pl/PrzelicznikWagWKuchni)
+169761 | maka/maki/make pszenn*? tortow*? luksusow*? krupczatk*? wroclawsk*? poznansk*? uniwersaln*? typ*? chlebow*? | 364 10.33 0.98 76.31 0 | 0.528 | cup_250=150
+# Whole wheat, 140 g in a glass of 250 ml: https://przelicznikwag.pl/PrzelicznikWagWKuchni (127 g by the USDA, 119 g by
+# https://kingarthurbaking.com/learn/ingredient-weight-chart)
+168893 | maka/maki/make pszenn*? pelnoziarnist*, maka/maki/make pszenn*? razow*, maka/maki/make graham* | 340 13.21 2.5 71.97 0 | 0.507 | cup_250=140
+# 130 g in a glass of 250 ml: https://przelicznikwag.pl/PrzelicznikWagWKuchni (108 g by the USDA, 112 g by
+# https://kingarthurbaking.com/learn/ingredient-weight-chart)
+168886 | maka/maki/make zytni* | 349 10.88 1.52 75.43 0 | 0.431 | cup_250=130
 169698 | skrob* kukurydzian*, maka/maki/make kukurydzian* skrob* | 381 0.26 0.05 91.27 0 | 0.541 |
 170290 | maka/maki/make kukurydzian* | 361 6.93 3.86 76.85 0 | 0.495 |
-169714 | maka/maki/make ryzow* | 366 5.95 1.42 80.13 0 | 0.668 |
+# 142 g in a US cup: https://kingarthurbaking.com/learn/ingredient-weight-chart (167 g by the USDA). It lies between that
+# and the 120 g that https://przelicznikwag.pl/PrzelicznikWagWKuchni has.
+169714 | maka/maki/make ryzow* | 366 5.95 1.42 80.13 0 | 0.668 | cup_250=150
 168446 | maka/maki/make ziemniaczan*, skrob* ziemniaczan* | 357 6.9 0.34 83.1 0 | 0.676 |
 168933 | semolin*, kasza/kaszy manna/manny, manna/manny kasz*?, kasza/kaszy mani*, maka/maki/make semolin* | 360 12.68 1.05 72.83 0 | 0.706 |
 174928 | bulka/bulki/bulek tart*, bulecz* tart* | 395 13.35 5.3 71.98 0 | 0.456 |
@@ -148,7 +160,7 @@
 170457 | pomidor* dojrzal*? malinow*? podluzn*? gruntow*? | 18 0.88 0.2 3.89 0 | 0.761 | piece=150 slice=20
 170457 | pomidor* koktajlow*, pomidork* koktajlow*? cherry?, pomidor* cherry, pomidork* daktylow* | 18 0.88 0.2 3.89 0 | 0.63 | piece=15 handful=100 pack=250
 170501 | pomidor* puszk*/puszce krojon*?, pomidor* krojon* puszk*/puszce?, pomidor* pelat*, pomidor* krojon* sok/soku | 32 1.64 0.28 7.29 0 | 1.02 | can=400
-170460 | passat* pomidorow*?, przecier* pomidorow* | 38 1.65 0.21 8.98 0 | 1.06 | jar=500 piece=500 pack=500
+170460 | passat* pomidorow*?, przecier* pomidorow* | 38 1.65 0.21 8.98 0 | 1.06 liquid | jar=500 piece=500 pack=500
 170459 | koncentrat* pomidorow* | 82 4.32 0.47 18.91 0 | 1.11 | jar=200 can=70
 168567 | pomidor* suszon* | 258 14.11 2.97 55.76 0 | 0.228 | piece=3
 169384 | pomidor* suszon* olej*, pomidor* suszon* oliwa/oliwy/oliwie, pomidor* suszon* zalew* | 213 5.06 14.08 23.33 0 | 0.465 | piece=5 jar=150
@@ -210,35 +222,35 @@
 172475 | tofu naturaln*? tward*? | 144 17.27 8.72 2.78 0 | 1.07 | pack=180 piece=180
 172442 | miso, pasta/pasty miso | 198 12.79 6.01 25.37 0 | 1.16 |
 # Sauces and broth
-174277 | sos/sosu sojow* jasn*? ciemn*? | 53 8.14 0.57 4.93 0 | 1.08 |
-174531 | sos/sosu rybn* | 35 5.06 0.01 3.64 0 | 1.22 |
+174277 | sos/sosu sojow* jasn*? ciemn*? | 53 8.14 0.57 4.93 0 | 1.08 liquid |
+174531 | sos/sosu rybn* | 35 5.06 0.01 3.64 0 | 1.22 liquid |
 174529 | sos/sosu ostrygow* | 51 1.35 0.25 10.92 0 | 1.22 |
-171610 | sos/sosu worcest* | 77 0 0 19.17 0 | 1.16 |
+171610 | sos/sosu worcest* | 77 0 0 19.17 0 | 1.16 liquid |
 172886 | sos/sosu hoisin | 220 3.31 3.39 44.08 0 | 1.08 |
-171167 | sos/sosu teriyaki | 89 5.93 0.02 15.56 0 | 1.22 |
+171167 | sos/sosu teriyaki | 89 5.93 0.02 15.56 0 | 1.22 liquid |
 171186 | srirach*, sos/sosu srirach* | 93 1.93 0.93 19.16 0 | 1.32 |
 174523 | sos/sosu bbq, sos/sosu barbecue | 172 0.82 0.63 40.77 0 | 1.18 |
 168556 | ketchup* lagodn*? pikantn*?, keczup* | 101 1.04 0.1 27.4 0 | 1.01 |
 172234 | musztard* sarepsk*? dijon*? stolow*? delikates*? francusk*? | 60 3.74 3.34 5.83 0 | 1.05 |
 171580 | pesto zielon*? bazyliow*? | 426 5 42.42 6.14 0 | 1.03 | jar=190
 173472 | chrzan* tart*/start*? | 48 1.18 0.69 11.29 0 | 1.01 |
-172241 | ocet* balsamiczn*, oct* balsamiczn* | 88 0.49 0 17.03 0 | 1.08 |
-173469 | ocet* jablkow*, oct* jablkow* | 21 0 0 0.93 0 | 1.01 |
-172240 | ocet* winn*, oct* winn* | 19 0.04 0 0.27 0 | 1.01 |
-172237 | ocet* spirytusow*? ryzow*?, oct* spirytusow*? ryzow*? | 18 0 0 0.04 0 | 1.01 |
-171583 | bulion* warzywn*? gorac*?, wywar* warzywn*? | 5 0.24 0.07 0.93 0 | 0.934 |
-174536 | bulion* drobiow*, bulion* wolow*, rosol* drobiow*?, rosol* wolow*, wywar* miesn* | 6 0.64 0.21 0.44 0 | 1.05 |
+172241 | ocet* balsamiczn*, oct* balsamiczn* | 88 0.49 0 17.03 0 | 1.08 liquid |
+173469 | ocet* jablkow*, oct* jablkow* | 21 0 0 0.93 0 | 1.01 liquid |
+172240 | ocet* winn*, oct* winn* | 19 0.04 0 0.27 0 | 1.01 liquid |
+172237 | ocet* spirytusow*? ryzow*?, oct* spirytusow*? ryzow*? | 18 0 0 0.04 0 | 1.01 liquid |
+171583 | bulion* warzywn*? gorac*?, wywar* warzywn*? | 5 0.24 0.07 0.93 0 | 0.934 liquid |
+174536 | bulion* drobiow*, bulion* wolow*, rosol* drobiow*?, rosol* wolow*, wywar* miesn* | 6 0.64 0.21 0.44 0 | 1.05 liquid |
 171563 | kostka/kostki/kostek rosolow* drobiow*?, kostka/kostki/kostek bulionow* warzywn*? drobiow*? wolow*?, bulion* kostc*, kostka/kostki/kostek bulion* warzywn*? drobiow*? wolow*? | 198 14.6 4.7 23.5 0 | 1 | piece=10
-173647 | woda/wody ciepl*? zimn*? letni*? gorac*? przegotowan*? mineraln*? gazowan*? gotowan*? makaron*? po? | 0 0 0 0 0 | 1 |
+173647 | woda/wody ciepl*? zimn*? letni*? gorac*? przegotowan*? mineraln*? gazowan*? gotowan*? makaron*? po? | 0 0 0 0 0 | 1 liquid |
 # Fruit
 171688 | jablk* kwasn*? slodk*?, jablek kwasn*? | 52 0.26 0.17 13.81 0 | 0.528 | piece=170
 173944 | banan* dojrzal*? | 89 1.09 0.33 22.84 0 | 0.634 | piece=110
-167747 | sok/soku cytryn* | 22 0.35 0.24 6.9 0 | 1.03 | piece=40
+167747 | sok/soku cytryn* | 22 0.35 0.24 6.9 0 | 1.03 liquid | piece=40
 167746 | cytryn* sok/soku? | 29 1.1 0.3 9.32 0 | 0.896 | piece=80 slice=8
 167749 | skork* cytryn* otart*? tart*/start*?, skork* otart* cytryn* | 47 1.5 0.3 16 0 | 0.406 | piece=5
-168156 | sok/soku limonk*/limonek, limonk*/limonek sok/soku? | 25 0.42 0.07 8.42 0 | 1.02 | piece=40
+168156 | sok/soku limonk*/limonek, limonk*/limonek sok/soku? | 25 0.42 0.07 8.42 0 | 1.02 liquid | piece=40
 169097 | pomarancz* sok/soku? | 47 0.94 0.12 11.75 0 | 0.761 | piece=140 slice=15
-169098 | sok/soku pomarancz* | 45 0.7 0.2 10.4 0 | 1.05 | piece=80
+169098 | sok/soku pomarancz* | 45 0.7 0.2 10.4 0 | 1.05 liquid | piece=80
 167762 | truskaw* mrozon*? | 32 0.67 0.3 7.68 0 | 0.642 | piece=12 handful=80
 167755 | malin* mrozon*? | 52 1.2 0.65 11.94 0 | 0.52 | piece=2 handful=60
 171711 | borowk* amerykansk*? mrozon*?, borowek amerykansk*? mrozon*?, jagod* mrozon*? | 57 0.74 0.33 14.49 0 | 0.626 | handful=60
@@ -269,7 +281,7 @@
 172430 | orzeszk* ziemn*, orzech* ziemn*, orzech* arachidow*, orzeszk* arachidow*, fistaszk* | 567 25.8 49.24 16.13 0 | 0.617 | handful=30
 172470 | maslo/masla orzechow*, past* orzechow* | 598 22.21 51.36 22.31 0 | 1.09 |
 170170 | wiork* kokosow*, wiorek kokosow* | 660 6.88 64.53 23.65 0 | 0.35 |
-170173 | mlek* kokosow* puszk*/puszce?, mleczk* kokosow* | 197 2.02 21.33 2.81 0 | 0.955 | can=400
+170173 | mlek* kokosow* puszk*/puszce?, mleczk* kokosow* | 197 2.02 21.33 2.81 0 | 0.955 liquid | can=400
 170150 | sezam/sezamu bial*? czarn*? prazon*?, ziarn* sezam/sezamu prazon*? | 573 17.73 49.67 23.45 0 | 0.609 |
 168604 | tahin*, past* tahin*, past* sezamow* | 592 17.4 53.01 21.5 0 | 1.01 |
 170562 | slonecznik* luskan*? pestki/pestek?, pestki/pestek/pestka slonecznik*, ziarn* slonecznik* | 584 20.78 51.46 20 0 | 0.592 | handful=25
@@ -301,11 +313,11 @@
 170919 | kardamon* mielon*? | 311 10.76 6.7 68.47 0 | 0.406 |
 170917 | lisc* laurow*, listek laurow*, listk* laurow* | 313 7.61 8.36 74.97 0 | 0.122 | piece=0.2
 171315 | ziel* angielsk*, ziar* ziel* angielsk* | 263 6.09 8.69 72.12 0 | 0.385 | piece=0.1
-173471 | ekstrakt* waniliow*, ekstrakt* wanili* | 288 0.06 0.06 12.65 34.4 | 0.852 |
+173471 | ekstrakt* waniliow*, ekstrakt* wanili* | 288 0.06 0.06 12.65 34.4 | 0.852 liquid |
 # Drinks
-174837 | wino/wina bial* wytrawn*? polwytrawn*? | 82 0.07 0 2.6 10.3 | 0.994 |
-173190 | wino/wina czerwon* wytrawn*? polwytrawn*? | 85 0.07 0 2.61 10.6 | 0.994 |
-168746 | piwo/piwa jasn*? bial*? | 43 0.46 0 3.55 3.9 | 1 | can=500
-174818 | wodk* czyst*? | 231 0 0 0 33.4 | 0.94 |
-174817 | rum/rumu bial*? ciemn*? | 231 0 0 0 33.4 | 0.94 |
-171891 | espresso, kaw* espresso? zaparzon*? | 9 0.12 0.18 1.67 0 | 1 | piece=30
+174837 | wino/wina bial* wytrawn*? polwytrawn*? | 82 0.07 0 2.6 10.3 | 0.994 liquid |
+173190 | wino/wina czerwon* wytrawn*? polwytrawn*? | 85 0.07 0 2.61 10.6 | 0.994 liquid |
+168746 | piwo/piwa jasn*? bial*? | 43 0.46 0 3.55 3.9 | 1 liquid | can=500
+174818 | wodk* czyst*? | 231 0 0 0 33.4 | 0.94 liquid |
+174817 | rum/rumu bial*? ciemn*? | 231 0 0 0 33.4 | 0.94 liquid |
+171891 | espresso, kaw* espresso? zaparzon*? | 9 0.12 0.18 1.67 0 | 1 liquid | piece=30

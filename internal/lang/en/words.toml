@@ -97,19 +97,48 @@ other = "packs"
 one = "bag"
 other = "bags"
 
-# Units that imports convert, as the source gave them: "(1 US cup)".
-[source.cup_us]
-one = "US cup"
-other = "US cups"
+# Units of other sources. Amounts in them are converted, and only a cup stays
+# in brackets: "240 g flour (2 cups)". A cup in brackets has the same word,
+# whether it holds 240 or 250 ml.
+[unit.cup_us]
+one = "cup"
+other = "cups"
+also = "US cup, US cups"
 
-[source.oz]
-one = "ounce"
-other = "ounces"
+[unit.oz]
+other = "oz"
+also = "ounce, ounces"
 
-[source.lb]
-one = "pound"
-other = "pounds"
+[unit.lb]
+other = "lb"
+also = "lbs, pound, pounds"
 
-[source.fl_oz]
-one = "fluid ounce"
-other = "fluid ounces"
+[unit.fl_oz]
+other = "fl oz"
+also = "fluid ounce, fluid ounces"
+
+# Words that say how a spoon or a cup is filled: "2 heaped tbsp". A measure in
+# brackets with another word is not scaled, but left out.
+[fill.heaped]
+other = "heaped"
+
+[fill.heaping]
+other = "heaping"
+
+[fill.level]
+other = "level"
+
+[fill.full]
+other = "full"
+
+[fill.scant]
+other = "scant"
+
+[fill.packed]
+other = "packed"
+
+[fill.large]
+other = "large"
+
+[fill.small]
+other = "small"
