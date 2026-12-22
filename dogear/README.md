@@ -1,7 +1,10 @@
 # Dogear
 
 Save recipes by sharing a link from TikTok, Instagram or Chrome on Android.
-Home network only: Dogear has no login, so never expose it to the internet.
+Home network only: Dogear has no login, so don't make it reachable from the
+internet.
 
-Needs a domain at Cloudflare and a Cloudflare API token for its trusted
-certificate. See the *Documentation* tab.
+It starts without any settings and opens in the browser. To install it on phones
+and share links to it, it needs HTTPS: with a free name from DuckDNS, a domain at
+Cloudflare, your own certificate files or a reverse proxy. See the *Documentation*
+tab.

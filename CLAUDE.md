@@ -15,18 +15,24 @@ go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run   # th
 # After changing internal/store/queries.sql or a migration. CI runs the same with "diff".
 go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
 
-# Run locally without HTTPS, then open http://dogear.test:8080 (the name must lead to 127.0.0.1)
-DOGEAR_DOMAIN=dogear.test DOGEAR_TLS=false DOGEAR_LISTEN=127.0.0.1:8080 \
-  DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
+# Run locally in browser-only mode, then open http://localhost:8080
+DOGEAR_LISTEN=127.0.0.1:8080 DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
 ```
 
-- Requests for any host name but `DOGEAR_DOMAIN` get a 421 (or, for `/` without built-in HTTPS, a redirect to `https://<domain>/`), so `localhost` works only if it is the domain.
+- Without `DOGEAR_DOMAIN`, Dogear runs in browser-only mode: plain HTTP, and only for IP addresses, `localhost` and names ending in `.local`. Any other host name gets a 421.
+- With `DOGEAR_DOMAIN`, any other host name gets a 421 (or, for `/` without built-in HTTPS, a redirect to `https://<domain>/`), so `localhost` works only if it is the domain.
 - Without `DOGEAR_GEMINI_API_KEY` there is no import worker and links are only saved. Real imports from TikTok and Instagram also need `yt-dlp` on the `PATH`.
 - `go run ./tools/icons` draws the app icons. `go run ./tools/ytdlp` updates the yt-dlp version and checksums in the `Dockerfile`.
 
 ## Architecture
 
-`cmd/dogear/main.go` wires everything: config, store, folders for pictures, videos and snapshots, the import worker, the HTTP server, and an hourly loop for daily database copies and clean-up.
+`cmd/dogear/main.go` wires everything: config, store, settings, folders for pictures, videos and snapshots, the import worker, the HTTP server, and an hourly loop for daily database copies and clean-up.
+
+### Settings
+
+- `internal/config` reads what Dogear needs to start, and all keys, from the environment or Home Assistant's options file. Keys are never set in the app.
+- `internal/settings` holds everything else. The values are in the database and change on the Settings page while Dogear runs. Read them through `Current` for each piece of work, never once at the start. Environment variables only give them a first value.
+- A new setting belongs in `internal/settings`: a `Key`, an entry in `All`, a rule in `Check`, a field in `Values`, and the form in `web/templates/trash.html`. It goes into `internal/config` only if Dogear can't start without it or if it is a key. Then it also needs `dogear/config.yaml` and `dogear/translations/en.yaml`.
 
 ### From link to recipe
 
@@ -56,7 +62,7 @@ The prompts (`internal/ai/rules.txt`, `rules_video.txt`) and the checks in `inte
 ### Stored formats that must stay readable
 
 - Migrations in `internal/store/migrations` run at start-up on people's real data. Add a new one; never edit a released one.
-- Unit codes and the JSON names in `ingredient.Parts` and `store.Draft` are in databases: don't rename them or change their meaning.
+- Unit codes and the JSON names in `ingredient.Parts` and `store.Draft` are in databases: don't rename them or change their meaning. The same goes for the names of settings (`settings.Key`).
 - The export (`internal/server/export.go`) has its own types, apart from the database, and `copy.go` reads it back in, including files from older versions. A new field for recipes or imports usually belongs in both. Raise `exportVersion` only if the meaning of a field changes.
 
 ### Web interface
@@ -76,7 +82,8 @@ Server-rendered `html/template` files with a vendored htmx and plain CSS and Jav
 
 - `version` in `dogear/config.yaml` must match the tag `vX.Y.Z`, and `dogear/CHANGELOG.md` needs a `## X.Y.Z` section: it becomes the text of the GitHub release. Pushing the tag builds and publishes the image.
 - Merging the automatic `update/yt-dlp` pull request releases a patch version with everything on master since the last release.
-- `dogear/` is the Home Assistant app definition, and `dogear/DOCS.md` is its user manual. Changes that users notice usually belong there, in `README.md` and in the changelog. A new setting also needs `dogear/config.yaml`, `dogear/translations/en.yaml` and `internal/config`.
+- `docs/manual.md` is the user manual, `docs/https.md` the guide to certificates and `docs/gemini.md` the one to the AI key. `dogear/` is the Home Assistant app definition, and `dogear/DOCS.md` has only what is special to Home Assistant, with full links, because Home Assistant shows it by itself. Changes that users notice usually belong in one of these or in `README.md`, and in the changelog.
+- The app links to `docs/https.md` on GitHub (`web/templates/trash.html`), so don't rename that file.
 - Never name another file `config.yaml`: Home Assistant treats each one in this repository as an app. That is why `sqlc.yaml` and `.golangci.yml` have those names.
 
 ## Conventions

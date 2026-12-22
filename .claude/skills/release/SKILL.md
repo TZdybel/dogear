@@ -47,7 +47,7 @@ Formatting and lint name the folders, so that scratch code next to them doesn't 
 
 - `version` in `dogear/config.yaml`.
 - A `## X.Y.Z` section on top of `dogear/CHANGELOG.md`, for users and in short sentences. If there is a migration, say first that they should make a Home Assistant backup. Check it with `sh .github/changelog.sh X.Y.Z`.
-- `README.md` and `dogear/DOCS.md`, if users notice the change. The README names the version in the restore command.
+- `README.md`, the guides in `docs/` and `dogear/DOCS.md`, if users notice the change.
 - All of this is public: no plans, keys, addresses or other private details.
 
 ## 5. Commit

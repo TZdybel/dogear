@@ -9,6 +9,9 @@ Instagram or Chrome on an Android phone, pick Dogear, and get a recipe draft in
 Polish to check and save. Write recipes by hand, rate them after the meal, and
 find them again.
 
+It is one container with one data folder, for `amd64` and `arm64`: an ordinary PC,
+a small server or a Raspberry Pi. It also runs as a Home Assistant app.
+
 <p>
   <img src="docs/images/cookbook.jpg" width="32%" alt="The cookbook: round plates with photos, categories and ratings">
   <img src="docs/images/recipe.jpg" width="32%" alt="A recipe page with its photo, rating, ingredients and steps">
@@ -17,10 +20,97 @@ find them again.
 
 ## ⚠️ Home network only
 
-Dogear has **no login**. Anyone who can reach it can use it. Run it only on
-your home network and **never expose it to the internet** (no port
-forwarding, no tunnels, no public reverse proxy). What it does and doesn't
-protect against is in [SECURITY.md](SECURITY.md).
+Dogear has **no login**. Anyone who can reach it can read, change and delete
+everything, so run it only in your home network. Don't forward a port to it, and
+don't make it reachable from the internet. A reverse proxy inside your home network
+is fine.
+
+To use it away from home, take [Tailscale](docs/https.md#tailscale), or another tool
+that asks for a login before anything reaches Dogear. Setting that up safely is your
+own responsibility. What Dogear does and doesn't protect against is in
+[SECURITY.md](SECURITY.md).
+
+## Try it
+
+You need a computer that is always on, with [Docker](https://docs.docker.com/get-started/get-docker/).
+
+1. Make a folder named `dogear` with this file in it, `compose.yaml`:
+
+   ```yaml
+   services:
+     dogear:
+       image: ghcr.io/tzdybel/dogear:latest
+       restart: unless-stopped
+       ports:
+         - "8080:8443"
+       volumes:
+         - dogear-data:/data
+       environment:
+         DOGEAR_GEMINI_API_KEY: ""
+
+   volumes:
+     dogear-data:
+   ```
+
+2. In that folder, run:
+
+   ```sh
+   docker compose up -d
+   ```
+
+3. On the same computer, open `http://localhost:8080`. On other devices, use the
+   computer's address in your network, such as `http://192.168.1.10:8080`. You find
+   it in the computer's network settings or in your router's list of devices.
+4. Open *Settings* (the gear) and choose the language and your time zone.
+
+To turn links into recipes, Dogear needs a **Gemini API key**. The free tier is
+enough: [make a key](docs/gemini.md#get-a-key) in a Google project without billing,
+put it between the quotes and run `docker compose up -d` again. Without a key, links
+are only saved. Texts and videos of what you import
+[go to Google](docs/gemini.md#what-is-sent-to-google).
+
+This is **browser-only mode**. You can use the whole cookbook in a browser, but
+phones can't install Dogear or share links to it yet. For that it needs HTTPS.
+
+## Install it on phones
+
+Android installs web apps only over HTTPS with a **trusted** certificate. Choose the
+way that fits you. None of them opens your network to the internet, and your recipes
+stay when you change from browser-only mode.
+
+| HTTPS from | What you need |
+|---|---|
+| [DuckDNS](docs/https.md#duckdns) | A free DuckDNS account |
+| [Cloudflare](docs/https.md#cloudflare) | A domain with its DNS at Cloudflare |
+| [Your own certificate files](docs/https.md#your-own-certificate-files) | A name, and a trusted certificate from any tool |
+| [A reverse proxy](docs/https.md#reverse-proxy) | nginx, Caddy, Traefik or similar, with a trusted certificate |
+| [Tailscale](docs/https.md#tailscale) | A Tailscale account, and its app on each phone (not tried yet) |
+
+Then open the address in Chrome on each phone → ⋮ → *Add to home screen* →
+*Install*. The phones need Android with Chrome and Google Play services. The whole
+guide is in [docs/https.md](docs/https.md).
+
+Phones install Dogear for one exact address (host name and port). Choose it before
+installing; changing it later means reinstalling on every phone.
+
+## Run it as a Home Assistant app
+
+1. [![Show Dogear in Home Assistant](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=56fa3cb5_dogear&repository_url=https%3A%2F%2Fgithub.com%2FTZdybel%2Fdogear)
+   opens Dogear in your Home Assistant, after asking to add this repository. Or
+   add it yourself: *Settings* → *Apps* → *App store* → ⋮ → *Repositories* →
+   `https://github.com/TZdybel/dogear`.
+2. Install **Dogear** and start it. It works without any settings, in browser-only
+   mode.
+3. For imports and HTTPS, fill in the *Configuration* tab. See
+   [dogear/DOCS.md](dogear/DOCS.md).
+
+## Guides
+
+- [Using Dogear](docs/manual.md): everyday use, shopping lists, failed imports
+- [HTTPS](docs/https.md): installing Dogear on phones
+- [Gemini](docs/gemini.md): the key, limits, costs and what is sent to Google
+- [Home Assistant app](dogear/DOCS.md)
+- [Security](SECURITY.md)
 
 ## How it works
 
@@ -62,76 +152,9 @@ protect against is in [SECURITY.md](SECURITY.md).
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
   so Chrome on Android lists it in the share menu once installed.
-- Android only installs web apps served over HTTPS with a **trusted**
-  certificate. Dogear gets one itself from Let's Encrypt using the DNS check
-  in Cloudflare: it briefly writes a TXT record, so your server never has to
-  be reachable from the internet. You can switch this off if your own
-  reverse proxy handles HTTPS.
-
-## What you need
-
-- A domain whose DNS is hosted at **Cloudflare**.
-- A DNS **A record** for Dogear's name (for example `dogear.example.com`)
-  pointing to the server's **home network address** (for example
-  `192.168.1.47`), with Cloudflare's proxy **off** (grey cloud, "DNS only").
-  Give the server a fixed address in your router.
-- A **Cloudflare API token** limited to that domain:
-  1. Cloudflare dashboard → *My Profile* → *API Tokens* → *Create Token* →
-     *Create Custom Token*.
-  2. Permissions: **Zone · DNS · Edit** and **Zone · Zone · Read**.
-  3. Zone Resources: **Include · Specific zone · your domain**.
-  4. Create it and keep it secret. It goes into Dogear's settings only.
-- Android phones with Chrome and Google Play services.
-- For imports, a **Gemini API key** from [Google AI Studio](https://aistudio.google.com/).
-  Create it in its own Google project **without billing**: then nothing can be
-  charged, and imports wait when the free limit is reached. Without a key,
-  Dogear only saves links.
-
-**Privacy:** to import, Dogear sends the text of the post, the page or what you
-pasted to Google, and the **whole video** if it has to be watched or if you
-upload one. On the free tier Google may use all of it to improve its products.
-Dogear deletes Google's copy of a video after the import; if that fails, Google
-does after two days. For the calories, it also sends the **names of ingredients**
-that its own table lacks, from all recipes, also those written by hand. For
-scaling, it sends the names of ingredients that are counted without a unit, such
-as eggs. Nothing else of those recipes is sent. Don't paste or upload anything private.
-
-Phones install Dogear for one exact address (host name and port). Choose it
-before installing; changing it later means reinstalling on every phone.
-
-Some routers refuse DNS answers that point to home addresses ("DNS rebinding
-protection"). If phones cannot find Dogear's name, allow your domain in the
-router's DNS settings.
-
-## Install as a Home Assistant app
-
-1. [![Show Dogear in Home Assistant](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=56fa3cb5_dogear&repository_url=https%3A%2F%2Fgithub.com%2FTZdybel%2Fdogear)
-   opens Dogear in your Home Assistant, after asking to add this repository. Or
-   add it yourself: *Settings* → *Apps* → *App store* → ⋮ → *Repositories* →
-   `https://github.com/TZdybel/dogear`.
-2. Install **Dogear**, fill in *domain*, *cloudflare_api_token* and
-   *gemini_api_key* on the *Configuration* tab, choose the port under *Network* (443 gives an address
-   without a port), and start it.
-3. On each phone open `https://<your domain>` in Chrome → ⋮ → *Add to home
-   screen* → *Install*.
-
-See [dogear/DOCS.md](dogear/DOCS.md) for the details.
-
-## Run with Docker
-
-```sh
-docker run -d --name dogear --restart unless-stopped \
-  -p 443:8443 \
-  -v dogear-data:/data \
-  -e DOGEAR_DOMAIN=dogear.example.com \
-  -e DOGEAR_CLOUDFLARE_API_TOKEN_FILE=/run/secrets/cloudflare \
-  -v /path/to/cloudflare-token:/run/secrets/cloudflare:ro \
-  -e DOGEAR_GEMINI_API_KEY_FILE=/run/secrets/gemini \
-  -v /path/to/gemini-key:/run/secrets/gemini:ro \
-  ghcr.io/tzdybel/dogear:latest
-```
-
-The image runs on `linux/amd64` and `linux/arm64`.
+- For HTTPS, Dogear can get a certificate itself from Let's Encrypt, through
+  DuckDNS or Cloudflare: it briefly writes a TXT record there, so your server never
+  has to be reachable from the internet.
 
 ## Your data
 
@@ -139,23 +162,62 @@ Everything is in the data folder (`/data` in the container):
 
 | | |
 |---|---|
-| `dogear.db` | The database: recipes, links, drafts |
+| `dogear.db` | The database: recipes, links, drafts, and what is set in the app |
 | `pictures/` | Cover pictures |
 | `snapshots/` | A copy of the database from each of the last 7 days |
 | `videos/` | Videos while an import needs them, otherwise empty |
-| `certmagic/` | The certificate **with its private key**, if built-in HTTPS is on |
-| `options.json` | In Home Assistant: the settings **with both keys** |
+| `certmagic/` | The certificate **with its private key**, if Dogear gets it by itself |
+| `options.json` | In Home Assistant: the app's configuration **with all keys** |
+
+On Windows, use the current PowerShell 7 or a Linux shell (WSL) for the commands
+below. The older Windows PowerShell doesn't know `&&`.
 
 - **Backup:** stop Dogear and copy the folder, or let Home Assistant do it. Treat
   the copy as a secret, because of the last two rows. The daily copies are on the
-  same disk: they help after a mistake, not after a broken disk.
+  same disk: they help after a mistake, not after a broken disk. With the
+  `compose.yaml` from above, this makes a copy in a new folder `backup`. If that
+  folder exists already, nothing is copied, so that old and new files never mix.
+  Rename the old one first:
+
+  ```sh
+  docker compose stop
+  mkdir backup && docker compose cp dogear:/data/. ./backup
+  docker compose start
+  ```
+
+- **Update:** make a backup, then run `docker compose pull` and
+  `docker compose up -d`.
 - **Move to another machine, or restore a backup:** put the data folder there
   and start the same image, or a newer one. A newer version can open older data,
-  but not the other way round.
+  but not the other way round. With the folder `backup` next to `compose.yaml`,
+  these commands work on a new machine and on the same one. **They replace the
+  database that is there.** If there is no `backup`, or no `dogear.db` in it, your
+  data stays as it is:
+
+  ```sh
+  docker compose create
+  docker compose stop
+  docker compose run --rm --entrypoint sh dogear -c 'rm -rf /data/restore'
+  docker compose cp ./backup/. dogear:/data/restore && docker compose run --rm --entrypoint sh dogear -c 'cd /data && test -f restore/dogear.db || { rm -rf restore; echo "There is no dogear.db in this folder. Nothing was changed."; exit 1; }; rm -f dogear.db dogear.db-wal dogear.db-shm && mv restore/dogear.db* . && cp -r restore/. . && rm -rf restore'
+  docker compose start
+  ```
+
+  Newer daily copies stay in `snapshots/`. Dogear deletes pictures that no recipe
+  uses after a day.
+
 - **Go back to a daily copy:** stop Dogear, delete `dogear.db`, `dogear.db-wal`
   and `dogear.db-shm`, copy the file you want from `snapshots/` to `dogear.db`,
   and start Dogear. Pictures are not in these copies. One that was deleted in the
-  meantime stays gone.
+  meantime stays gone. With `compose.yaml`, the second command lists the copies, and
+  the third one takes the one that you name:
+
+  ```sh
+  docker compose stop
+  docker compose run --rm --entrypoint sh dogear -c 'ls /data/snapshots'
+  docker compose run --rm --entrypoint sh dogear -c 'cd /data && cp snapshots/dogear-2026-12-22.db new.db && rm -f dogear.db dogear.db-wal dogear.db-shm && mv new.db dogear.db'
+  docker compose start
+  ```
+
 - **Export:** *Settings* → *Download ZIP* gives everything in a form that other
   programs can read: `dogear.json` and the pictures. It holds no keys or
   settings.
@@ -163,7 +225,7 @@ Everything is in the data folder (`/data` in the container):
   a new or another Dogear. It only adds what is missing: nothing is changed,
   deleted or added twice, not even what is in the trash. Links that were in the
   queue wait for a tap. A backup of the data folder is still the better way back,
-  because it has the settings and the certificate too.
+  because it has the certificate and what is set in the app too.
 
 ### Restore a Home Assistant backup on a computer with Docker
 
@@ -173,90 +235,78 @@ Everything is in the data folder (`/data` in the container):
 2. Inside is one archive per app. Unpack the one whose name ends in `_dogear`:
    `mkdir restored && tar -xzf ./*_dogear.tar.gz -C restored`. The data folder is
    `restored/data`.
-3. Start the same version without a certificate and without the saved settings:
+3. Start Dogear with it. Without other settings it opens in browser-only mode:
 
    ```sh
    docker run --rm -p 127.0.0.1:8080:8443 -v "$PWD/restored/data:/data" \
-     -e DOGEAR_DOMAIN=127.0.0.1 -e DOGEAR_TLS=false \
-     ghcr.io/tzdybel/dogear:1.2.2
+     ghcr.io/tzdybel/dogear:latest
    ```
 
-4. Open `http://127.0.0.1:8080`. Delete the unpacked files when you are done: they
+4. Open `http://localhost:8080`. Delete the unpacked files when you are done: they
    hold your keys.
 
 ## Settings
 
-All settings are environment variables. `DOGEAR_OPTIONS_FILE` may name a
-JSON file with the same settings (Home Assistant uses `/data/options.json`);
-environment variables win over the file.
+Most things are set in the app, under *Settings* (the gear): language, time zone,
+shopping list and Gemini model. A change there counts at once for everyone at home.
+Outside the app is only what Dogear needs to start, and the keys.
+
+### Set outside the app
+
+These are environment variables. `DOGEAR_OPTIONS_FILE` may name a JSON file with the
+keys in the second column (Home Assistant uses `/data/options.json`); environment
+variables win over the file.
 
 | Variable | Options file key | Default | Meaning |
 |---|---|---|---|
-| `DOGEAR_DOMAIN` | `domain` | (required) | Host name Dogear is opened at. Used for the certificate and as the only accepted `Host`. |
-| `DOGEAR_TLS` | `builtin_https` | `true` | Built-in HTTPS. Set `false` behind your own reverse proxy. |
-| `DOGEAR_CLOUDFLARE_API_TOKEN` | `cloudflare_api_token` | | Token for the DNS check. Required with built-in HTTPS. Never logged. |
-| `DOGEAR_CLOUDFLARE_API_TOKEN_FILE` | | | Read the token from this file instead. |
-| `DOGEAR_GEMINI_API_KEY` | `gemini_api_key` | | Key for the AI that reads recipes. Without it, links are only saved. Never logged. |
-| `DOGEAR_GEMINI_API_KEY_FILE` | | | Read the key from this file instead. |
-| `DOGEAR_GEMINI_MODEL` | `gemini_model` | `gemini-3.5-flash-lite` | Gemini model. Only the default is tested. |
+| `DOGEAR_DOMAIN` | `domain` | | Host name Dogear is opened at, for the certificate and as the only accepted `Host`. Without it, Dogear runs in browser-only mode. |
+| `DOGEAR_TLS` | `builtin_https` | `true` with a domain | Built-in HTTPS. Set `false` behind a reverse proxy. |
+| `DOGEAR_DUCKDNS_TOKEN` | `duckdns_token` | | Gets a certificate through DuckDNS. |
+| `DOGEAR_CLOUDFLARE_API_TOKEN` | `cloudflare_api_token` | | Gets a certificate through Cloudflare. |
+| `DOGEAR_TLS_CERT_FILE` | `certfile` | | Your own certificate with its full chain. |
+| `DOGEAR_TLS_KEY_FILE` | `keyfile` | | Its private key. |
 | `DOGEAR_ACME_EMAIL` | `acme_email` | | Optional Let's Encrypt contact address. |
-| `DOGEAR_LANGUAGE` | `language` | `en` | Interface language: `en` or `pl`. |
-| `DOGEAR_TIMEZONE` | `timezone` | `$TZ`, else UTC | Time zone for displayed times, such as `Europe/Warsaw`. |
+| `DOGEAR_GEMINI_API_KEY` | `gemini_api_key` | | Key for the AI that reads recipes. Without it, links are only saved. |
+| `DOGEAR_HA_TOKEN` | `ha_token` | | A long-lived access token that you made in Home Assistant, for [shopping lists](docs/manual.md#shopping-lists). Without it, Dogear has no access to Home Assistant. |
 | `DOGEAR_LISTEN` | | `:8443` | Listen address inside the container. |
 | `DOGEAR_DATA_DIR` | | `/data` | The one folder where Dogear stores everything. |
-| `DOGEAR_SHOPPING_LIST_BUTTON` | `shopping_list_button` | `true` | *Add to shopping list* on recipe pages. Set `false` to hide it. |
-| `DOGEAR_SHOPPING_LIST` | `shopping_list` | | A Home Assistant script or to-do list for shopping lists, such as `todo.shopping_list`. See below. |
-| `DOGEAR_HA_URL` | `ha_url` | `http://homeassistant:8123` in the Home Assistant app | Home Assistant's address, such as `http://192.168.1.10:8123`. |
-| `DOGEAR_HA_TOKEN` | `ha_token` | | A long-lived access token that you made in Home Assistant. Without it, Dogear has no access to Home Assistant. Never logged. |
-| `DOGEAR_HA_TOKEN_FILE` | | | Read the token from this file instead. |
 
-### Shopping lists in Home Assistant
+- Built-in HTTPS needs a domain and **one** source for the certificate: DuckDNS,
+  Cloudflare or your own files.
+- In the options file, `certfile` and `keyfile` are names inside Home Assistant's
+  `ssl` folder. The variables take whole paths.
+- **Keys from files:** for the two DNS tokens, `DOGEAR_GEMINI_API_KEY` and
+  `DOGEAR_HA_TOKEN`, add `_FILE` to the name of the variable and name a file that
+  holds the key. Mount the folder with such files inside `/private`, which yt-dlp
+  can't read:
 
-*Add to shopping list* on every recipe page opens its shopping list. *Share*
-sends it to any app through the phone's share menu, which can also copy it; a
-browser without a share menu copies it. No setup is needed. To send it to Home
-Assistant as well, name one entity in `DOGEAR_SHOPPING_LIST`:
+  ```yaml
+      volumes:
+        - dogear-data:/data
+        - ./keys:/private/keys:ro
+      environment:
+        DOGEAR_GEMINI_API_KEY_FILE: /private/keys/gemini
+  ```
 
-- **A to-do list** (`todo.…`), such as Home Assistant's own list, Bring!,
-  Todoist or Google Tasks. Each ticked line becomes an item: the name, with the
-  quantity as its description.
-- **A script** (`script.…`), for any other list. It gets the variables `items`,
-  `recipe` and `url`. Each item has a `name` ("mąka pszenna"), a `quantity`
-  ("500 g") and the whole line as `text`. A line typed by hand, such as
-  "2 łyżki masła", comes whole as the `name`, with an empty `quantity`. Dogear
-  waits until the script has finished and shows if it failed.
+- Keys are never logged.
+- After a change in `compose.yaml`, run `docker compose up -d`. A restart doesn't
+  read that file again. If you changed only what is in a key file, run
+  `docker compose restart`.
 
-An example script that does what a to-do list gets directly. Change the action
-for your own list:
+### Starting values for the app
 
-```yaml
-alias: Dogear shopping list
-mode: queued
-fields:
-  items:
-    description: Each item has a name, a quantity and the whole line as text.
-  recipe:
-    description: The recipe's title.
-  url:
-    description: The recipe's address in Dogear.
-sequence:
-  - repeat:
-      for_each: "{{ items }}"
-      sequence:
-        - action: todo.add_item
-          target:
-            entity_id: todo.shopping_list
-          data:
-            item: "{{ repeat.item.name }}"
-            description: "{{ repeat.item.quantity }}"
-```
+These variables only give a setting its first value. Dogear stores it at the next
+start, and from then on the *Settings* page counts. The log says when a variable is
+ignored. You don't need them.
 
-Dogear also needs a token, which you make in Home Assistant under your
-profile, *Security*, *Long-lived access tokens*. Set it as `DOGEAR_HA_TOKEN`,
-and Home Assistant's address as `DOGEAR_HA_URL`. Dogear has no access to Home
-Assistant until you do. A token can do everything its user can, so keep it as
-safe as the other keys. Dogear uses it only to run that one script or to add
-to that one list.
+| Variable | Default | Meaning |
+|---|---|---|
+| `DOGEAR_LANGUAGE` | `en` | Interface language: `en` or `pl`. |
+| `DOGEAR_TIMEZONE` | `$TZ`, else UTC | Time zone for displayed times, such as `Europe/Warsaw`. |
+| `DOGEAR_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model. Only the default is tested. |
+| `DOGEAR_SHOPPING_LIST_BUTTON` | `true` | *Add to shopping list* on recipe pages. |
+| `DOGEAR_SHOPPING_LIST` | | A Home Assistant script or to-do list, such as `todo.shopping_list`. |
+| `DOGEAR_HA_URL` | `http://homeassistant:8123` in the Home Assistant app | Home Assistant's address, such as `http://192.168.1.10:8123`. |
 
 ## Development
 
@@ -264,15 +314,15 @@ Requires Go (see `go.mod`).
 
 ```sh
 go test -race ./...
-DOGEAR_DOMAIN=dogear.test DOGEAR_TLS=false DOGEAR_LISTEN=127.0.0.1:8080 \
-  DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
+DOGEAR_LISTEN=127.0.0.1:8080 DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
 ```
+
+The second command starts Dogear at `http://localhost:8080`, with empty data.
 
 - Interface text lives in `internal/i18n/locales/*.toml`, never in code. The
   words for units, which the ingredient splitter reads, are there too.
-- To try it on a phone in the same network, use the computer's address as the
-  domain: `DOGEAR_DOMAIN=192.168.1.20 DOGEAR_LISTEN=:8080`. Sharing and "keep
-  screen on" need HTTPS.
+- To try it on a phone in the same network, use `DOGEAR_LISTEN=:8080` and open the
+  computer's address. Sharing and "keep screen on" need HTTPS.
 - Database changes are goose migrations in `internal/store/migrations`;
   queries are in `internal/store/queries.sql`. After changing them, run
   `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate`.

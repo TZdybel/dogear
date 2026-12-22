@@ -1,0 +1,167 @@
+# Using Dogear
+
+This manual is for everyone at home, however Dogear was installed. How to install
+it is in the [README](../README.md), and what phones need is in
+[HTTPS](https.md).
+
+- [Install it on a phone](#install-it-on-a-phone)
+- [Everyday use](#everyday-use)
+- [Settings](#settings)
+- [Shopping lists](#shopping-lists)
+- [When an import fails](#when-an-import-fails)
+
+## Install it on a phone
+
+This needs [HTTPS](https.md). In browser-only mode, open Dogear in the browser
+instead.
+
+On each Android phone, open Dogear's address in Chrome, then ⋮ → *Add to home
+screen* → **Install**. If Android asks about access to devices on the local
+network, allow it. Dogear then appears in the share menu of other apps.
+
+You have to be in your home network, unless you use
+[Tailscale](https.md#tailscale).
+
+## Everyday use
+
+- **Share** a link to Dogear, or paste a link or the whole text of a recipe
+  under **+**. You can close Dogear, the import goes on.
+- **To review** shows how it went. Check a finished draft against the original
+  text and save it. Only then is it in the cookbook.
+- If a post's description is not the whole recipe, Dogear watches the video too.
+  That takes about half a minute longer.
+- A dashed line and the word "guessed" mark amounts that nobody stated. A dotted
+  line and "from the video, check" mark what was said or shown in the video, with
+  the words. The AI can mishear, so compare them. Change or confirm a marked line.
+  The mark stays until someone does.
+- Links and posts that were saved with an older version wait for a tap on
+  *Import* or *Watch the video*.
+- *Upload a video* takes a saved video or a screen recording of up to 200 MB, for
+  a link that could not be imported or under **+**.
+- *Write by hand* under **+** opens an empty recipe. Only the name is required.
+  Type one ingredient per line, such as "2 tbsp butter", or paste a whole list.
+- **Nutrition** on a recipe page is an estimate of calories, protein, fat and
+  carbohydrates, for one serving or, without a number of servings, for the whole
+  recipe. It says what is not counted and whether amounts are guessed. *How this
+  was calculated* shows every ingredient. Foods that Dogear doesn't know are
+  looked up by the AI, usually within a minute. It is no dietary advice.
+- Next to *Ingredients* on a recipe page, **−** and **+** change the number of
+  servings, and the amounts change with it. A recipe without a number of
+  servings offers ×½ to ×3 there. Nothing is saved, and amounts inside the steps
+  stay as written.
+  Names that change with the number, such as "3 jajka" and "6 jajek", are looked
+  up by the AI, usually within a minute; until then the line reads "jajko: 6".
+- **Add to shopping list**, under the heading of the ingredients, lists them at
+  the same number of servings. Water, salt, pepper and what is "to taste" start
+  unticked. Untick what you have, then share the rest to any app (the share menu
+  can also copy it), or send it to Home Assistant. See
+  [Shopping lists](#shopping-lists).
+- The folded corner shows the rating. Tap it on a recipe page to rate, or rate
+  a draft before you save it. From 8 up a corgi looks over the corner, happier
+  for a 9 and a 10.
+- Deleted recipes stay in the trash for 30 days.
+- The same link can't be imported twice. If its recipe is in the trash, Dogear
+  offers to restore it. Once it is gone from there, the link can be imported again.
+- Drag and zoom a picture on its plate in the form. The cookbook shows exactly
+  that part.
+- Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
+  camera to JPEG. Dogear stores a smaller copy without the photo's location.
+
+## Settings
+
+The gear on the first page opens the settings. Unless it says otherwise, a change
+counts at once and **for everyone at home**.
+
+- **Language** of the interface: English or Polish. Saved recipes keep their
+  language, and new drafts are in Polish for now, whatever you choose.
+- **Time zone** for the times that Dogear shows.
+- **Shopping list**: whether recipe pages have *Add to shopping list*, and where in
+  Home Assistant a list can be sent. See [Shopping lists](#shopping-lists).
+- **Imports**: another Gemini model. Leave it empty for the one that Dogear was
+  tested with.
+- **Corgi**: *Tori*, the newer drawing, or *Dango*, the first one, looks over the
+  pages. Each phone keeps its own choice.
+- **A copy of everything**: *Download ZIP* gives one file with all recipes, links
+  and pictures. *Load a ZIP* adds what is missing from such a file.
+
+Keys, the domain and HTTPS are not on this page. They are set where Dogear is
+started: see [Settings](../README.md#settings) in the README or, in Home
+Assistant, the app's *Configuration* tab.
+
+## Shopping lists
+
+*Add to shopping list* on a recipe page opens its shopping list. *Share* sends the
+ticked lines to any app through the phone's share menu, which can also copy them.
+A browser without a share menu copies them. This needs [HTTPS](https.md) and no
+other setup.
+
+### Send lists to Home Assistant
+
+Dogear has no access to Home Assistant until you give it a token:
+
+1. In Home Assistant, open your profile, then *Security*, and create a *Long-lived
+   access token*.
+2. Give it to Dogear. In a container, set `DOGEAR_HA_TOKEN` in `compose.yaml` and
+   run `docker compose up -d`. In Home Assistant, put it into `ha_token` on the app's
+   *Configuration* tab, save and restart the app.
+3. In Dogear, open *Settings* → *Shopping list*. Under *Send it to Home Assistant*,
+   enter the to-do list or script and Home Assistant's address, such as
+   `http://192.168.1.10:8123`. If Dogear runs as a Home Assistant app, leave the
+   address empty for `http://homeassistant:8123`.
+
+The shopping list then has a button *Send to Home Assistant*.
+
+**A token can do everything its user can.** Dogear uses it only for that one script
+or list. But anyone in your home network can change the script, the list and the
+address on the *Settings* page. If you don't trust everyone there that far, don't
+give Dogear a token. More about it is in [SECURITY.md](../SECURITY.md).
+
+What you can enter:
+
+- **A to-do list** (`todo.…`), such as Home Assistant's own list, Bring!,
+  Todoist or Google Tasks. Each ticked line becomes an item: the name, with the
+  quantity as its description.
+- **A script** (`script.…`), for any other list. It gets the variables `items`,
+  `recipe` and `url`. Each item has a `name` ("mąka pszenna"), a `quantity`
+  ("500 g") and the whole line as `text`. A line typed by hand, such as
+  "2 łyżki masła", comes whole as the `name`, with an empty `quantity`. Dogear
+  waits until the script has finished and shows if it failed.
+
+An example script that does the same as naming a to-do list. Change the action for
+your own list:
+
+```yaml
+alias: Dogear shopping list
+mode: queued
+fields:
+  items:
+    description: Each item has a name, a quantity and the whole line as text.
+  recipe:
+    description: The recipe's title.
+  url:
+    description: The recipe's address in Dogear.
+sequence:
+  - repeat:
+      for_each: "{{ items }}"
+      sequence:
+        - action: todo.add_item
+          target:
+            entity_id: todo.shopping_list
+          data:
+            item: "{{ repeat.item.name }}"
+            description: "{{ repeat.item.quantity }}"
+```
+
+## When an import fails
+
+The link is always kept. *Upload a video*, *Paste text* and *Write by hand* are
+ways out.
+
+| Message | What to do |
+|---|---|
+| The platform does not let Dogear in | Dogear tries again after 1 and 10 minutes. If it keeps failing, an update may help: TikTok and Instagram change often. |
+| The platform shows this post only after logging in | Save the video in the TikTok or Instagram app, or record the screen, and upload it. Or copy the description and paste it. |
+| The video was not checked | The draft comes from the description alone. Tap *Try the video again*, upload the video, or check the draft as it is. |
+| There is not enough free disk space for the video | Free some space. Dogear leaves at least 500 MB free for everything else. |
+| The AI is busy, or the limit is used up | Nothing. Dogear goes on by itself at the time shown. |
+| Google does not accept the Gemini API key | Check the key: `DOGEAR_GEMINI_API_KEY`, or `gemini_api_key` in Home Assistant. A new key can take a minute to work. |

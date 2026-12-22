@@ -1,7 +1,8 @@
 # Security
 
-Dogear is built for a home network and **has no login**. Never expose it to the
-internet.
+Dogear is built for a home network and **has no login**. Don't make it reachable
+from the internet. If you want to use it away from home, put something with a login
+in front of it: see the [README](README.md).
 
 ## Reporting a problem
 
