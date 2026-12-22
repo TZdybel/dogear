@@ -9,8 +9,20 @@ optional = "opcjonalnie"
 range_words = "do, lub, albo"
 about_words = "ok., około, ok, ~"
 number_words = "pół=0.5, półtora=1.5, półtorej=1.5, ćwierć=0.25, jeden=1, jedna=1, jedno=1, dwa=2, dwie=2, trzy=3, cztery=4, pięć=5, sześć=6"
+# Words that can stand between a unit and a name, and that are left out.
+after_unit_words = "-"
+# Words that count as 1 before a unit or the size of a package. Before anything
+# else they are part of the name.
+articles = "-"
+# Words after a unit that say that the amount goes on: "1 funt i pół mięsa".
+# Such a line stays as it is typed.
+amount_goes_on_words = "i, oraz, plus, minus"
+# Words that say that an amount counts for each of several foods. Such a line
+# stays as it is typed.
+each_words = "-"
 # On a shopping list, lines named only with these words start unticked,
 # such as "sól i pieprz". Give every form a name can take in a recipe.
+# The joiners also part the two foods of "2 szklanki mąki i cukru".
 staple_words = "woda, wody, wodę, sól, soli, pieprz, pieprzu"
 staple_joiners = "i, oraz, lub, albo"
 
@@ -136,8 +148,8 @@ many = "torebek"
 other = "torebki"
 also = "torebkę"
 
-# Units of other sources. Amounts in them are converted, and only a cup stays
-# in brackets: "240 g mąki (2 szklanki amerykańskie)".
+# Units that no recipe is stored with. Amounts in them are converted, and only a
+# cup stays in brackets: "240 g mąki (2 szklanki amerykańskie)".
 [unit.cup_us]
 one = "szklanka amerykańska"
 few = "szklanki amerykańskie"
@@ -164,7 +176,7 @@ one = "uncja płynu"
 few = "uncje płynu"
 many = "uncji płynu"
 other = "uncji płynu"
-also = "uncję płynu, fl oz"
+also = "uncję płynu, uncja płynna, uncje płynne, uncji płynnych, uncji płynnej, uncję płynną, fl oz"
 
 # Words that say how a spoon or a cup is filled: "2 czubate łyżki". A measure
 # in brackets with another word is not scaled, but left out.

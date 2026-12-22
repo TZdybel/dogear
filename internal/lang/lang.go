@@ -7,7 +7,6 @@ package lang
 import (
 	"cmp"
 	"embed"
-	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -40,15 +39,17 @@ type Pack struct {
 	Code string // such as "pl"; recipes are stored with it
 	Words
 	Grammar
-	// Cups are the foods whose weight for a US cup is known. A name can fit
-	// more than one: the first counts.
+	// Cups are names of foods, to find out what a US cup of them weighs. A name
+	// can fit more than one: the first counts.
 	Cups []Cup
 }
 
 // Cup is a food in the table of US cups, which package nutrition has.
 type Cup struct {
-	Key  string
+	Key  string   // or "-" for a food that isn't in the table
 	Name []string // the beginnings of words, all of which are in the food's name
+	// AfterAmount: this is the form after an amount, as in "2 szklanki mąki".
+	AfterAmount bool
 }
 
 // Words are the contents of a words.toml, which explains them.
@@ -60,6 +61,10 @@ type Words struct {
 	Ranges   List             `toml:"range_words"`
 	About    List             `toml:"about_words"`
 	Numbers  Numbers          `toml:"number_words"`
+	OfWords  List             `toml:"after_unit_words"`
+	Articles List             `toml:"articles"`
+	GoesOn   List             `toml:"amount_goes_on_words"`
+	Each     List             `toml:"each_words"`
 	Staples  List             `toml:"staple_words"`
 	Joiners  List             `toml:"staple_joiners"`
 	Units    map[string]Unit  `toml:"unit"` // by their codes
@@ -153,7 +158,7 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 
 // needed are the keys that every words.toml has.
 var needed = []string{
-	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "staple_words", "staple_joiners", "unit", "fill",
+	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners", "unit", "fill",
 }
 
 func (p *Pack) read(files fs.FS, name string) error {
@@ -175,12 +180,9 @@ func (p *Pack) read(files fs.FS, name string) error {
 	return nil
 }
 
-// readCups reads the names for the table of US cups, which a folder may lack.
+// readCups reads the names for the table of US cups.
 func (p *Pack) readCups(files fs.FS, file string) error {
 	text, err := fs.ReadFile(files, file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
 	if err != nil {
 		return err
 	}
@@ -188,16 +190,18 @@ func (p *Pack) readCups(files fs.FS, file string) error {
 		if row = strings.TrimSpace(row); row == "" || row[0] == '#' {
 			continue
 		}
-		key, names, ok := strings.Cut(row, "|")
-		if !ok {
+		fields := strings.Split(row, "|")
+		if len(fields) != 2 && len(fields) != 3 {
 			return fmt.Errorf("%s: %q must look like key | name, name", file, row)
 		}
-		for name := range strings.SplitSeq(names, ",") {
-			words := strings.Fields(name)
-			if len(words) == 0 {
-				return fmt.Errorf("%s: %q has an empty name, which would fit everything", file, row)
+		for i, names := range fields[1:] {
+			for name := range strings.SplitSeq(names, ",") {
+				words := strings.Fields(name)
+				if len(words) == 0 {
+					return fmt.Errorf("%s: %q has an empty name, which would fit everything", file, row)
+				}
+				p.Cups = append(p.Cups, Cup{Key: strings.TrimSpace(fields[0]), Name: words, AfterAmount: i == 1})
 			}
-			p.Cups = append(p.Cups, Cup{strings.TrimSpace(key), words})
 		}
 	}
 	return nil

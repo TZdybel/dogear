@@ -19,8 +19,8 @@ func TestReadMeasure(t *testing.T) {
 			"2": "", "2 czubate": "", "2 kubki": "", "typ 500": "", "do smaku": "", "2 pełne garście": "", "30 g lub 2 łyżki": "", "": "", ",": "", "g": "",
 		},
 		"en": {
-			"2 cups": "2 cup_250", "2 US cups": "2 cup_us", "8 oz": "8 oz", "8 ounces": "8 oz", "1 pound": "1 lb", "2 fl. oz.": "2 fl_oz", "1 cup packed": "1 cup_250",
-			"half cup": "0.5 cup_250", "1,500 g": "1500 g", "1,000–1,500 ml": "1000-1500 ml", "1,250 kg": "1.25 kg", "2 heaping tbsp": "2 tbsp", "about 1/2 cup": "0.5 cup_250",
+			"2 cups": "2 cup_us", "2 US cups": "2 cup_us", "8 oz": "8 oz", "8 ounces": "8 oz", "1 pound": "1 lb", "2 fl. oz.": "2 fl_oz", "1 cup packed": "1 cup_us",
+			"half cup": "0.5 cup_us", "1,500 g": "1500 g", "1,000–1,500 ml": "1000-1500 ml", "1,250 kg": "1.25 kg", "2 heaping tbsp": "2 tbsp", "about 1/2 cup": "0.5 cup_us",
 			"6 cups chopped": "", "1 can": "", "1-inch cubes": "", "2 large": "", "softened": "", "14-ounce": "",
 		},
 	} {
@@ -91,7 +91,7 @@ func TestScaleRemark(t *testing.T) {
 		{pl, "1 łyżeczka oregano (1 g)", 2, "2 łyżeczki oregano (2 g)"},
 		{pl, "1 łyżka miodu (25 g)", 2, "2 łyżki miodu (50 g)"},
 		{pl, "1 łyżeczka soli (8 g)", 2, "2 łyżeczki soli (16 g)"},
-		{en, "1 cup spinach (30 g)", 2, "2 cups spinach (60 g)"},
+		{en, "30 g spinach (1 cup)", 2, "60 g spinach (2 cups)"},
 		// Here it can, or it is something else.
 		{pl, "2 szklanki rukoli (40 g)", 2, "4 szklanki rukoli"},
 		{pl, "3 szklanki mąki (120 g)", 2, "6 szklanek mąki"},

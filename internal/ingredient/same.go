@@ -22,8 +22,8 @@ func Size(unit string) float64 { return sizes[unit].n }
 func Weight(unit string) bool { return sizes[unit].weight }
 
 // converted lists the units that no recipe is stored with, because amounts in
-// them are converted. They still appear in remarks. The codes are those of
-// the AI's answers.
+// them are converted. They still appear in typed lines and in remarks. The
+// codes are those of the AI's answers.
 var converted = []string{"cup_us", "oz", "lb", "fl_oz"}
 
 // Measured reports whether unit is a weight, a volume, a cup or a spoon. Next

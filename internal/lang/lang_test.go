@@ -159,16 +159,33 @@ func TestMistakes(t *testing.T) {
 		if c.old != "" && text == string(good) {
 			t.Fatalf("%s: %q is not in the file", name, c.old)
 		}
-		_, err := Load(fstest.MapFS{c.folder + "/words.toml": {Data: []byte(text)}})
+		_, err := Load(fstest.MapFS{c.folder + "/words.toml": {Data: []byte(text)}, c.folder + "/cups.txt": {}})
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for cups, ok := range map[string]bool{"# note\n\nflour | plain flour, flour\n": true, "flour": false, "flour | ": false, "flour | flour,": false} {
+	if _, err := Load(fstest.MapFS{"en/words.toml": {Data: good}}); err == nil || !strings.Contains(err.Error(), "en/cups.txt") {
+		t.Errorf("without a cups.txt: %v", err)
+	}
+	for cups, ok := range map[string]bool{"# note\n\nflour | plain flour, flour\n": true, "flour": false, "flour | ": false, "flour | a | ": false, "flour | a | b | c": false, "flour | flour,": false} {
 		p, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/cups.txt": {Data: []byte(cups)}})
 		if (err == nil) != ok || ok && (len(p["en"].Cups) != 2 || p["en"].Cups[0].Key != "flour" || len(p["en"].Cups[0].Name) != 2) {
 			t.Errorf("cups.txt with %q: %v", cups, err)
 		}
+	}
+}
+
+// TestCupForms: a third column has the names after an amount.
+func TestCupForms(t *testing.T) {
+	p := &Pack{}
+	if err := p.readCups(fstest.MapFS{"cups.txt": {Data: []byte("flour | maka | maki, make\n- | ser")}}, "cups.txt"); err != nil {
+		t.Fatal(err)
+	}
+	want := []Cup{{"flour", []string{"maka"}, false}, {"flour", []string{"maki"}, true}, {"flour", []string{"make"}, true}, {"-", []string{"ser"}, false}}
+	if !slices.EqualFunc(p.Cups, want, func(a, b Cup) bool {
+		return a.Key == b.Key && a.AfterAmount == b.AfterAmount && slices.Equal(a.Name, b.Name)
+	}) {
+		t.Errorf("%+v", p.Cups)
 	}
 }
 

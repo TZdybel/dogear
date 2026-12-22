@@ -9,8 +9,12 @@ optional = "nelo"
 range_words = "ka"
 about_words = "ume"
 number_words = "hop=0.5, un=1, dun=2"
+after_unit_words = "da"
+articles = "la"
+amount_goes_on_words = "kaj"
+each_words = "ciu"
 staple_words = "akva, salo"
-staple_joiners = "-"
+staple_joiners = "kaj"
 
 [unit.g]
 other = "gro"

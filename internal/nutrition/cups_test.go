@@ -38,12 +38,126 @@ func TestCup(t *testing.T) {
 	}
 }
 
+// TestEnglishCups: a US cup by English names, and other foods with such words.
+func TestEnglishCups(t *testing.T) {
+	const liquid, unknown = 0, -1
+	for name, want := range map[string]float64{
+		"flour": 120, "all-purpose flour": 120, "Cake flour": 120, "almond flour": 100, "corn flour": 120, "rice flour": 120, "semolina flour": 170,
+		"sugar": 200, "packed brown sugar": 200, "powdered sugar": 120, "confectioners' sugar": 120, "sugar snap peas": unknown, "sugar cookies": unknown,
+		"butter": 225, "peanut butter": 250, "buttermilk": liquid, "butternut squash": unknown, "butter lettuce": unknown, "cocoa butter": unknown,
+		"cream cheese": 230, "sour cream": 240, "crème fraîche": 240, "heavy cream": liquid, "ice cream": unknown, "whipped cream": unknown,
+		"milk": liquid, "coconut milk": liquid, "powdered milk": 120, "sweetened condensed milk": 300, "milk chocolate chips": 170, "chocolate milk": unknown,
+		"water": liquid, "watermelon": unknown, "water chestnuts": unknown, "chicken broth": liquid, "bouillon cubes": unknown,
+		"honey": 340, "honeydew melon": unknown, "maple syrup": 320, "corn syrup": 320, "corn": 165, "cornstarch": 125, "cornmeal": unknown, "corned beef": unknown,
+		"rice": 190, "rice vinegar": liquid, "rice noodles": unknown, "rolled oats": 90, "cooked oats": unknown, "breadcrumbs": 110, "fresh breadcrumbs": unknown,
+		"cocoa powder": 85, "hot cocoa mix": unknown, "onion powder": unknown, "chopped walnuts": 120, "nutmeg": unknown, "almond extract": unknown,
+		"shredded cheddar cheese": 115, "grated parmesan cheese": 100, "cottage cheese": 225, "feta cheese": unknown, "cheesecake": unknown,
+		"peas": 145, "split peas": unknown, "black beans": 180, "green beans": unknown, "coffee beans": unknown, "chocolate chip cookies": unknown,
+		"honey nut cheerios": unknown, "sugar substitute": unknown, "sugar peas": unknown, "raisin bran": unknown, "rice bran": unknown, "rice vermicelli": unknown,
+		"rice paper": unknown, "dried minced onion": unknown, "butter chicken": unknown, "sour cream and onion chips": unknown,
+		"kale": 65, "kale chips": unknown, "spinach": 30, "frozen spinach": unknown, "chopped onion": 150, "green onions": unknown, "chicken": unknown,
+	} {
+		got, known := Cup(lang.Get("en"), "cup_us", name)
+		if !known {
+			got = unknown
+		}
+		if got != want {
+			t.Errorf("a cup of %s: %g g, want %g", name, got, want)
+		}
+	}
+}
+
+// TestTypedCup: typed lines find a Polish food in the other table, but imports
+// must not.
+func TestTypedCup(t *testing.T) {
+	pl, en := lang.Get("pl"), lang.Get("en")
+	const unknown = -1
+	for _, c := range []struct {
+		words          *lang.Pack
+		unit, name     string
+		typed, imports float64
+	}{
+		{pl, "cup_us", "cukru", 200, unknown}, {pl, "cup_us", "mleka", 0, unknown}, {pl, "cup_us", "ananas", 167.3, unknown},
+		{pl, "cup_us", "cukier", 200, 200}, {pl, "cup_us", "mieszanka babci", unknown, unknown}, {pl, "cup_250", "mąki", 150, 150},
+		{en, "cup_us", "flour", 120, 120}, {en, "cup_us", "ananas", unknown, unknown}, {en, "cup_us", "kale chips", unknown, unknown},
+		{en, "cup_us", "onion, fried in butter", 150, 225},
+		// Two foods have a weight only if it is the same.
+		{en, "cup_us", "walnuts or chocolate chips", unknown, 170}, {en, "cup_us", "butter or margarine", 225, 225}, {en, "cup_us", "milk and water", 0, 0},
+		{en, "cup_us", "flour and something", 120, 120}, {pl, "cup_us", "mąki i cukru", unknown, unknown},
+		{en, "cup_us", "sugar or honey", unknown, 200}, {en, "cup_us", "kale or kale chips", unknown, unknown}, {en, "cup_us", "butter or green onions", unknown, 225}, {en, "cup_us", "sour cream and onion chips", unknown, unknown},
+		{en, "cup_us", "white or brown sugar", 200, 200}, {en, "cup_us", "all-purpose or bread flour", 120, 120}, {en, "cup_us", "drained and rinsed chickpeas", 165, 165},
+		{en, "cup_us", "melted and cooled butter", 225, 225}, {en, "cup_us", "peeled and diced carrots", 120, 120}, {en, "cup_us", "red or yellow onion", 150, 150},
+		{en, "cup_us", "flour or more", 120, 120}, {pl, "cup_us", "obranej i startej marchwi", 120, unknown}, {pl, "cup_us", "masła lub margaryny", 225, unknown},
+	} {
+		typed, known := TypedCup(c.words, c.unit, c.name)
+		if !known {
+			typed = unknown
+		}
+		imported, known := Cup(c.words, c.unit, c.name)
+		if !known {
+			imported = unknown
+		}
+		if math.Abs(typed-c.typed) > 0.1 || imported != c.imports {
+			t.Errorf("one %s of %s: %g g typed, %g g in an import; want %g and %g", c.unit, c.name, typed, imported, c.typed, c.imports)
+		}
+	}
+}
+
+// TestPolishForms: a typed line has the form after an amount, an import the
+// basic one. Both weigh the same.
+func TestPolishForms(t *testing.T) {
+	pl, tested := lang.Get("pl"), map[string]bool{}
+	for key, names := range map[string]string{
+		"milk_powder": "mleko w proszku, mleka w proszku", "peanut_butter": "masło orzechowe, masła orzechowego", "condensed_milk": "mleko skondensowane, mleka skondensowanego",
+		"milk": "mleko, mleka, mleczko kokosowe, mleczka kokosowego", "water": "woda, wody", "stock": "bulion, bulionu, rosół, rosołu, wywar, wywaru", "oil": "olej, oleju, oliwa, oliwy",
+		"cream": "śmietanka 30%, śmietanki 30%", "buttermilk": "maślanka, maślanki", "kefir": "kefir, kefiru", "juice": "sok z cytryny, soku z cytryny", "wine": "wino białe, wina białego",
+		"beer": "piwo, piwa", "vinegar": "ocet, octu", "soy_sauce": "sos sojowy, sosu sojowego", "passata": "passata, passaty",
+		"almond_flour": "mąka migdałowa, mąki migdałowej", "coconut_flour": "mąka kokosowa, mąki kokosowej", "potato_starch": "mąka ziemniaczana, mąki ziemniaczanej",
+		"corn_starch": "skrobia kukurydziana, skrobi kukurydzianej", "flour": "mąka, mąki, mąka pszenna, mąki pszennej, mąka żytnia, mąki żytniej, mąka ryżowa, mąki ryżowej",
+		"powdered_sugar": "cukier puder, cukru pudru", "sugar": "cukier, cukru, cukier brązowy, cukru brązowego", "honey": "miód, miodu", "syrup": "syrop klonowy, syropu klonowego",
+		"butter": "masło, masła, masło migdałowe, masła migdałowego, margaryna, margaryny", "lard": "smalec, smalcu", "rice": "ryż, ryżu", "semolina": "kasza manna, kaszy manny",
+		"groats": "kasza gryczana, kaszy gryczanej", "quinoa": "quinoa, quinoi, komosa biała, komosy białej", "couscous": "kuskus, kuskusu", "oats": "płatki owsiane, płatków owsianych",
+		"corn_flakes": "płatki kukurydziane, płatków kukurydzianych", "breadcrumbs": "bułka tarta, bułki tartej", "panko": "panko", "cocoa": "kakao",
+		"shredded_coconut": "wiórki kokosowe, wiórków kokosowych", "nuts": "orzechy włoskie, orzechów włoskich", "almonds": "migdały, migdałów", "raisins": "rodzynki, rodzynek",
+		"cranberries": "żurawina, żurawiny", "chocolate": "czekolada gorzka, czekolady gorzkiej", "yogurt": "jogurt naturalny, jogurtu naturalnego", "sour_cream": "śmietana 18%, śmietany 18%",
+		"mayonnaise": "majonez, majonezu", "ketchup": "ketchup, ketchupu", "cream_cheese": "serek śmietankowy, serka śmietankowego", "curd_cheese": "twaróg, twarogu",
+		"ricotta": "ricotta, ricotty", "parmesan": "parmezan, parmezanu", "cheese": "ser cheddar, sera cheddar, mozzarella, mozzarelli, cheddar, cheddara",
+		"blueberries": "borówki, borówek, jagody, jagód", "raspberries": "maliny, malin", "strawberries": "truskawki, truskawek", "corn": "kukurydza, kukurydzy",
+		"peas": "groszek, groszku", "chickpeas": "ciecierzyca, ciecierzycy", "lentils": "soczewica, soczewicy", "beans": "fasola, fasoli", "spinach": "szpinak, szpinaku",
+		"kale": "jarmuż, jarmużu", "onion": "cebula, cebuli", "carrot": "marchew, marchwi, marchewka, marchewki", "mushrooms": "pieczarki, pieczarek",
+	} {
+		tested[key] = true
+		for i, name := range strings.Split(names, ", ") {
+			if got, known := TypedCup(pl, "cup_us", name); !known || got != usCups[key] {
+				t.Errorf("a typed cup of %s: %g g %v, want %g", name, got, known, usCups[key])
+			}
+			if i%2 == 0 {
+				if got, known := Cup(pl, "cup_us", name); !known || got != usCups[key] {
+					t.Errorf("an imported cup of %s: %g g %v, want %g", name, got, known, usCups[key])
+				}
+			}
+		}
+	}
+	for key := range usCups {
+		if !tested[key] {
+			t.Errorf("%s has no test", key)
+		}
+	}
+	// In a basic name, the other form belongs to another food.
+	if _, known := Cup(pl, "cup_us", "kluski z mąki"); known {
+		t.Error("an import takes dumplings for flour")
+	}
+}
+
 // TestCupNames: the names in the folders and the weights here belong together.
 func TestCupNames(t *testing.T) {
 	for _, code := range lang.Codes() {
 		used := map[string]bool{}
 		for _, cup := range lang.Get(code).Cups {
 			used[cup.Key] = true
+			if cup.Key == "-" {
+				continue // another food
+			}
 			if _, ok := usCups[cup.Key]; !ok {
 				t.Errorf("%s: no weight for %s", code, cup.Key)
 			}
@@ -54,13 +168,10 @@ func TestCupNames(t *testing.T) {
 			}
 		}
 		for key := range usCups {
-			if len(used) > 0 && !used[key] {
+			if !used[key] {
 				t.Errorf("%s: no name for %s", code, key)
 			}
 		}
-	}
-	if len(lang.Get("pl").Cups) == 0 {
-		t.Error("no Polish names")
 	}
 	for _, row := range []string{"flour", "flour | heavy", "flour | 0", "flour | -1"} {
 		if _, err := readCups(row); err == nil {

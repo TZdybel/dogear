@@ -19,6 +19,7 @@ import (
 	"github.com/TZdybel/dogear/internal/fetch"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
+	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/share"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/video"
@@ -167,7 +168,7 @@ func New(w Worker) *Worker {
 	if w.Lines == nil {
 		w.Lines = map[string]*ingredient.Language{}
 		for _, code := range lang.Codes() {
-			w.Lines[code] = ingredient.New(lang.Get(code))
+			w.Lines[code] = ingredient.New(lang.Get(code), nutrition.TypedCup)
 		}
 	}
 	w.wake = make(chan struct{}, 1)
@@ -458,7 +459,7 @@ func (w *Worker) watch(ctx context.Context, i *store.Import) (*store.Result, *Pr
 	}
 	source := ai.Source{Text: i.SourceText, Extra: i.SourceExtra}
 	if i.Draft != nil {
-		lines := ingredient.New(w.Words)
+		lines := ingredient.New(w.Words, nutrition.TypedCup)
 		for _, sec := range i.Draft.Recipe.Sections {
 			for _, ing := range sec.Ingredients {
 				source.Known = append(source.Known, ai.Known{ID: ing.ID, Line: lines.String(ing.Parts)})

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/TZdybel/dogear/internal/lang"
 )
@@ -31,6 +32,12 @@ var units = []string{
 	"piece", "clove", "slice", "bunch", "sprig",
 	"can", "jar", "pack", "bag",
 }
+
+// MaxLine is how many characters a line can have in the form.
+const MaxLine = 300
+
+// packages are the units that can have a size, as in "one 400 g can of beans".
+var packages = []string{"can", "jar", "pack", "bag"}
 
 // Known reports whether unit is a code that lines can be built with.
 func Known(unit string) bool {
@@ -56,25 +63,26 @@ type Parts struct {
 
 // Language splits and builds lines in one language.
 type Language struct {
-	pack  *lang.Pack
-	units map[string]string // any form of a unit's name → code
-	// The same for remarks, which can have more units, and any form of a word
-	// such as "czubata" → its key.
-	measures, fills map[string]string
+	pack *lang.Pack
+	cups CupWeight
+	// Any form of a unit's name → its code, also one of converted, and any
+	// form of a word such as "czubata" → its key.
+	units, fills map[string]string
+	longest      int // how many words the name of a unit has at most
 
-	leading, trailing *regexp.Regexp
+	leading, trailing, sized *regexp.Regexp
 }
 
 // New prepares the words of one language.
-func New(pack *lang.Pack) *Language {
-	l := &Language{pack: pack, units: map[string]string{}, measures: map[string]string{}, fills: map[string]string{}}
-	for _, code := range slices.Concat(converted, units) {
+func New(pack *lang.Pack, cups CupWeight) *Language {
+	l := &Language{pack: pack, cups: cups, units: map[string]string{}, fills: map[string]string{}}
+	// If both cups have the same word, as in English, it means the later one
+	// here: the cup from the USA.
+	for _, code := range slices.Concat(units, converted) {
 		unit := pack.Units[code]
 		for _, form := range append(formsOf(unit.Forms), unit.Also...) {
-			l.measures[measureKey(form)] = code
-			if Known(code) {
-				l.units[strings.ToLower(form)] = code
-			}
+			l.units[unitKey(form)] = code
+			l.longest = max(l.longest, len(strings.Fields(form)))
 		}
 	}
 	for key, fill := range pack.Fills {
@@ -87,7 +95,8 @@ func New(pack *lang.Pack) *Language {
 		between += `|\s+(?i:` + regexp.QuoteMeta(word) + `)\s+`
 	}
 	l.leading = regexp.MustCompile(`^(` + number + `)(?:(?:` + between + `)(` + number + `))?`)
-	l.trailing = regexp.MustCompile(`^(.*?\pL.*?)(\s*[:–—]\s*|\s+-\s*|,?\s+)(` + number + `(?:(?:` + between + `)` + number + `)?)\s*(\pL+\.?)?$`)
+	l.trailing = regexp.MustCompile(`^(.*?\pL.*?)(\s*[:–—]\s*|\s+-\s*|,?\s+)(` + number + `(?:(?:` + between + `)` + number + `)?)\s*(\pL+\.?(?: \pL+\.?)*)?$`)
+	l.sized = regexp.MustCompile(`^(` + count + `)(?:(?:` + between + `)(` + count + `))?\s+(` + number + `)(?:\s*|-)(\pL.*)$`)
 	return l
 }
 
@@ -101,6 +110,9 @@ func formsOf(f lang.Forms) []string {
 // 300 g" the first number belongs to the name.
 const number = `(?:[1-9]\d?(?:[ \x{00a0}]\d{3})+|\d+\s+\d+/\d+|\d+/\d+|\d+[.,]\d+|\d*\s?[¼½¾⅓⅔⅛⅜⅝⅞]|\d+)`
 
+// count is a number of packages. A size can follow it, so "1 400" is not one.
+const count = `(?:\d{1,2}\s+\d+/\d+|\d+/\d+|\d{0,2}\s?[¼½¾⅓⅔⅛⅜⅝⅞]|\d{1,2})`
+
 var brackets = regexp.MustCompile(`\s*\(([^()]+)\)`)
 
 var fractions = []struct {
@@ -111,8 +123,19 @@ var fractions = []struct {
 	{"⅛", 1.0 / 8}, {"⅜", 3.0 / 8}, {"⅝", 5.0 / 8}, {"⅞", 7.0 / 8},
 }
 
-// Parse splits one line.
+// Parse splits one line. Amounts in ounces, pounds and US cups are converted.
+// A line of which only a part would be understood stays as it is typed.
 func (l *Language) Parse(line string) Parts {
+	p := l.read(line)
+	if l.halfRead(p) {
+		return Parts{Name: p.Original, Original: p.Original}
+	}
+	return l.stored(p)
+}
+
+// read splits one line and keeps the unit that it has, also if it is one of
+// converted.
+func (l *Language) read(line string) Parts {
 	original := strings.Join(strings.Fields(line), " ")
 	whole := Parts{Name: original, Original: original}
 	text := strings.TrimRight(original, " ,;")
@@ -147,14 +170,33 @@ func (l *Language) Parse(line string) Parts {
 		}
 	}
 
+	if packages, size, ok := l.cutPackages(text); ok {
+		if utf8.RuneCountInString(original)+len(" ()") > MaxLine {
+			return whole // the brackets need room
+		}
+		p.Amount, p.AmountMax, p.Unit, p.NameAfterAmount = packages.Amount, packages.AmountMax, packages.Unit, packages.NameAfterAmount
+		p.Remark = AddRemark(p.Remark, size)
+		return p
+	}
 	if amount, upper, rest, ok := l.cutAmount(text); ok {
 		p.Amount, p.AmountMax = amount, upper
-		p.Unit, rest = l.cutUnit(rest)
+		p.Unit, rest = l.cutUnit(l.skipArticle(rest)) // "half a cup of milk"
+		if more, upper, after, ok := l.cutAmount(rest); ok && upper == nil {
+			if unit, name := l.cutUnit(after); p.addOunces(more, unit) {
+				rest = name
+			}
+		}
 		p.NameAfterAmount = rest
 		return orWhole(p, whole)
 	}
-	// "szklanka mleka" means one.
-	if unit, rest := l.cutUnit(text); unit != "" && !decimalUnits[unit] && rest != "" {
+	if l.joins(text) {
+		return whole
+	}
+	// "szklanka mleka" and "a pinch of salt" mean one. Where articles are
+	// usual, "pound cake" without one is a cake.
+	noun := l.skipArticle(text)
+	if unit, rest := l.cutUnit(noun); unit != "" && rest != "" &&
+		(noun != text || !decimalUnits[unit] && (len(l.pack.Articles) == 0 || !Weight(unit))) {
 		one := 1.0
 		p.Amount, p.Unit, p.NameAfterAmount = &one, unit, rest
 		return orWhole(p, whole)
@@ -166,7 +208,15 @@ func (l *Language) Parse(line string) Parts {
 		unit, known := l.units[unitKey(m[4])]
 		separated := strings.ContainsAny(m[2], ":–—-")
 		if amount != nil && (known || (m[4] == "" && separated)) {
-			p.Amount, p.AmountMax, p.Unit, p.Name = amount, upper, unit, strings.TrimSpace(m[1])
+			p.Name = strings.TrimSpace(m[1])
+			// "beef 1 lb 4 oz", "flour 1 cup 2 tbsp"
+			if first := l.read(p.Name); slices.Contains(converted, first.Unit) {
+				if upper != nil || strings.Trim(m[2], " ,") != "" || !first.addOunces(amount, unit) {
+					return whole
+				}
+				amount, unit, p.Name = first.Amount, first.Unit, first.Name
+			}
+			p.Amount, p.AmountMax, p.Unit = amount, upper, unit
 			return orWhole(p, whole)
 		}
 	}
@@ -182,11 +232,29 @@ func (l *Language) Parse(line string) Parts {
 func (l *Language) Reads(lines []string) int {
 	n := 0
 	for _, line := range lines {
-		if l.Parse(line).Unit != "" {
+		// Other languages know the word "cup" too, but in their own recipes it
+		// is a "szklanka amerykańska".
+		if unit := l.read(line).Unit; unit != "" && (unit != "cup_us" || l.namesUSCup(line)) {
 			n++
 		}
 	}
 	return n
+}
+
+func (l *Language) namesUSCup(line string) bool {
+	line = strings.ToLower(line)
+	return slices.ContainsFunc(formsOf(l.pack.Units["cup_us"].Forms), func(form string) bool { return strings.Contains(line, strings.ToLower(form)) })
+}
+
+// addOunces adds the second half of "1 lb 4 oz". ok is false for everything
+// else.
+func (p *Parts) addOunces(more *float64, unit string) (ok bool) {
+	if p.Unit != "lb" || unit != "oz" || p.AmountMax != nil {
+		return false
+	}
+	ounces := *p.Amount*16 + *more
+	p.Amount, p.Unit = &ounces, unit
+	return true
 }
 
 // orWhole falls back to the line as typed when nothing is left as a name.
@@ -197,8 +265,68 @@ func orWhole(p, whole Parts) Parts {
 	return p
 }
 
+// cutPackages reads "one 400 g can of beans" and "1 14-ounce can tomatoes":
+// how many of what, and the size of each as it was typed.
+func (l *Language) cutPackages(typed string) (p Parts, size string, ok bool) {
+	s := l.inDigits(typed)
+	if first, rest, _ := strings.Cut(typed, " "); slices.Contains(l.pack.Articles, strings.ToLower(first)) {
+		s = "1 " + rest // "a 14 oz can of tomatoes"
+	}
+	m := l.sized.FindStringSubmatchIndex(s)
+	if m == nil {
+		return p, "", false
+	}
+	number := s[m[6]:m[7]]
+	// "1 1/2 lb" and "1 000 g" are one number, but "one 1/2 lb" is not.
+	if len(number) > 1 && number[0] == '0' && number[1] >= '0' && number[1] <= '9' ||
+		strings.ContainsAny(number, "/¼½¾⅓⅔⅛⅜⅝⅞") && strings.HasSuffix(l.leading.FindString(typed), number) {
+		return p, "", false
+	}
+	each, rest := l.cutUnit(s[m[8]:])
+	p.Unit, p.NameAfterAmount = l.cutUnit(rest)
+	low, ok := parseNumber(s[m[2]:m[3]])
+	if !ok || !Measured(each) || Spoon(each) || Cup(each) || !slices.Contains(packages, p.Unit) || p.NameAfterAmount == "" {
+		return p, "", false
+	}
+	p.Amount = &low
+	if m[4] >= 0 {
+		high, ok := parseNumber(s[m[4]:m[5]])
+		if !ok || high <= low {
+			return p, "", false
+		}
+		p.AmountMax = &high
+	}
+	return p, strings.TrimSpace(strings.TrimSuffix(s[m[6]:], rest)), true
+}
+
+// joins reports whether the number at the start of s would be put together
+// from a word and the digits after it: "one 500 g steak" is not 1500 g.
+func (l *Language) joins(s string) bool {
+	m := l.leading.FindStringSubmatch(l.inDigits(s))
+	if m == nil {
+		return false
+	}
+	words := strings.Split(s, " ")
+	inWords := func(i int) bool { _, ok := l.pack.Numbers[strings.ToLower(words[i])]; return ok }
+	return inWords(0) && strings.Contains(m[1], " ") || len(words) > 2 && inWords(2) && strings.Contains(m[2], " ")
+}
+
+// skipArticle leaves out an article before a unit: "a cup of milk", but not
+// "a few basil leaves".
+func (l *Language) skipArticle(s string) string {
+	if first, rest, ok := strings.Cut(s, " "); ok && slices.Contains(l.pack.Articles, strings.ToLower(first)) {
+		if unit, _ := l.cutUnit(rest); unit != "" {
+			return rest
+		}
+	}
+	return s
+}
+
 // cutAmount reads a number or a range from the start of s.
 func (l *Language) cutAmount(s string) (amount, upper *float64, rest string, ok bool) {
+	if l.joins(s) {
+		return nil, nil, s, false
+	}
 	s = l.inDigits(s)
 	m := l.leading.FindStringSubmatch(s)
 	if m == nil {
@@ -287,16 +415,37 @@ func parseNumber(s string) (float64, bool) {
 	return n, err == nil && n < 1e6
 }
 
-// cutUnit reads a unit from the start of s.
+// cutUnit reads a unit from the start of s, and a word such as "of" after it.
 func (l *Language) cutUnit(s string) (code, rest string) {
-	first, tail, _ := strings.Cut(s, " ")
-	if code, ok := l.units[unitKey(first)]; ok {
-		return code, strings.TrimSpace(tail)
+	code, rest = l.unitAt(s)
+	// In "uncje płynu/125 ml", a sign has hidden the second word.
+	if whole, _ := l.unitAt(apart(s)); whole != code && slices.Contains(converted, whole) {
+		return "", s
+	}
+	return code, rest
+}
+
+// unitAt is cutUnit for a unit that ends at a space or a comma.
+func (l *Language) unitAt(s string) (code, rest string) {
+	words := strings.Split(s, " ")
+	for n := min(l.longest, len(words)); n > 0; n-- {
+		word, sign := strings.CutSuffix(strings.Join(words[:n], " "), ",")
+		code, ok := l.units[unitKey(word)]
+		if !ok || sign && !slices.Contains(converted, code) { // "1 lb, 4 oz beef"
+			continue
+		}
+		words = words[n:]
+		if len(words) > 1 && slices.Contains(l.pack.OfWords, strings.ToLower(words[0])) {
+			words = words[1:]
+		}
+		return code, strings.TrimSpace(strings.Join(words, " "))
 	}
 	return "", s
 }
 
-func unitKey(word string) string { return strings.ToLower(strings.TrimRight(word, ".")) }
+// unitKey is how the name of a unit is looked up. It ignores the dots of
+// "szkl." and "fl. oz.".
+func unitKey(words string) string { return strings.ToLower(strings.ReplaceAll(words, ".", "")) }
 
 func cutPrefixFold(s, prefix string) (string, bool) {
 	if len(s) > len(prefix) && strings.EqualFold(s[:len(prefix)], prefix) && s[len(prefix)] == ' ' {

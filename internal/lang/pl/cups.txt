@@ -1,44 +1,45 @@
 # Names of the foods whose weight for a US cup is known, by the keys of internal/nutrition/cups.txt.
 #
-# key | names
+# key | names | names after an amount, if they begin differently
 #
 # A name lists the beginnings of words, without Polish letters. All of them must be in the food's name, in any order.
 # The first line that fits counts, so "maka migdalow" stands before "maka".
-milk_powder | mleko w proszku
-peanut_butter | maslo orzechow
-condensed_milk | mleko skondensowan
-milk | mleko, mleczko
-water | woda
+# The second names are for lines that people type, such as "2 szklanki amerykańskie mąki".
+milk_powder | mleko w proszku | mleka w proszku
+peanut_butter | maslo orzechow | masla orzechow
+condensed_milk | mleko skondensowan | mleka skondensowan
+milk | mleko, mleczko | mleka, mleczka
+water | woda | wody
 stock | bulion, rosol, wywar
-oil | olej, oliwa
-cream | smietanka
-buttermilk | maslanka
+oil | olej, oliwa | oliwy
+cream | smietanka | smietanki
+buttermilk | maslanka | maslanki
 kefir | kefir
 juice | sok
-wine | wino
-beer | piwo
-vinegar | ocet
-soy_sauce | sos sojow
-passata | passata
-almond_flour | maka migdalow
-coconut_flour | maka kokosow
-potato_starch | maka ziemniaczan
-corn_starch | skrobia
-flour | maka
-powdered_sugar | cukier puder
-sugar | cukier
-honey | miod
+wine | wino | wina
+beer | piwo | piwa
+vinegar | ocet | octu
+soy_sauce | sos sojow | sosu sojow
+passata | passata | passaty
+almond_flour | maka migdalow | maki migdalow
+coconut_flour | maka kokosow | maki kokosow
+potato_starch | maka ziemniaczan | maki ziemniaczan
+corn_starch | skrobia | skrobi
+flour | maka | maki
+powdered_sugar | cukier puder | cukru pudr
+sugar | cukier | cukru
+honey | miod | miodu
 syrup | syrop
-butter | maslo, margaryna
-lard | smalec
+butter | maslo, margaryna | masla, margaryny
+lard | smalec | smalcu
 rice | ryz
-semolina | kasza mann
-groats | kasza
-quinoa | quinoa, komosa
+semolina | kasza mann | kaszy mann
+groats | kasza | kaszy
+quinoa | quinoa, komosa | quinoi, komosy
 couscous | kuskus
-oats | platki owsian
-corn_flakes | platki kukurydz
-breadcrumbs | bulka tarta
+oats | platki owsian | platkow owsian
+corn_flakes | platki kukurydz | platkow kukurydz
+breadcrumbs | bulka tarta | bulki tart
 panko | panko
 cocoa | kakao
 shredded_coconut | wiork kokosow
@@ -48,24 +49,24 @@ raisins | rodzyn
 cranberries | zurawin
 chocolate | czekolad
 yogurt | jogurt
-sour_cream | smietana
+sour_cream | smietana | smietany
 mayonnaise | majonez
 ketchup | ketchup
-cream_cheese | serek
+cream_cheese | serek | serka
 curd_cheese | twarog
-ricotta | ricotta
+ricotta | ricotta | ricotty
 parmesan | parmezan
-cheese | mozzarella, cheddar, ser
-blueberries | borowk, jagod
+cheese | mozzarella, cheddar, ser | mozzarelli, sera
+blueberries | borowk, jagod | borowek
 raspberries | malin
-strawberries | truskawk
-corn | kukurydza
-peas | groszek
-chickpeas | ciecierzyca
-lentils | soczewica
-beans | fasola
+strawberries | truskawk | truskawek
+corn | kukurydza | kukurydzy
+peas | groszek | groszku
+chickpeas | ciecierzyca | ciecierzycy
+lentils | soczewica | soczewicy
+beans | fasola | fasoli
 spinach | szpinak
 kale | jarmuz
-onion | cebula
-carrot | marchew
-mushrooms | pieczark
+onion | cebula | cebuli
+carrot | marchew | marchwi
+mushrooms | pieczark | pieczarek

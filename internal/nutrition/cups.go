@@ -60,22 +60,86 @@ func GramsPerML(words *lang.Pack, unit, name string) (grams float64, liquid bool
 	return 0, false
 }
 
+// TypedCup is Cup for lines that people type. They have names in the form
+// after an amount: "mąki" weighs what "mąka" does. A US cup of a food that the
+// table of cups lacks weighs what foods.txt has for 1 ml. Imports don't do
+// that: there, the AI's guess is marked, and a person checks it.
+func TypedCup(words *lang.Pack, unit, name string) (grams float64, known bool) {
+	name, _, _ = strings.Cut(name, ", ") // "onion, fried in butter"
+	// "walnuts or chocolate chips" are two foods with different weights, but
+	// "peeled and diced carrots" and "white or brown sugar" are one.
+	const none = -1
+	first, found := 0.0, false
+	part := ""
+	for _, word := range append(strings.Fields(name), "") {
+		if word != "" && !slices.Contains(words.Joiners, strings.ToLower(word)) {
+			part += " " + word
+			continue
+		}
+		weight, listed, known := typedCup(words, unit, part)
+		if part = ""; !listed {
+			continue
+		}
+		if !known {
+			weight = none
+		}
+		if found && weight != first {
+			return 0, false
+		}
+		first, found = weight, true
+	}
+	grams, _, known = typedCup(words, unit, name)
+	return grams, known
+}
+
+// typedCup weighs one food. listed means that a table has it, perhaps only to
+// say that its weight isn't known.
+func typedCup(words *lang.Pack, unit, name string) (grams float64, listed, known bool) {
+	if unit == "cup_us" {
+		grams, listed, known = usCup(words, name, true)
+	} else {
+		grams, known = Cup(words, unit, name)
+	}
+	if listed || known || words.Code != tableLanguage {
+		return grams, listed || known, known
+	}
+	switch f := find(Key(name)); {
+	case f == nil:
+		return 0, false, false
+	case f.liquid:
+		return 0, true, true
+	default:
+		return f.grams[unitML] * ingredient.Size(unit), true, true
+	}
+}
+
+// usCup looks a food up in the table of US cups, on request also by the form
+// of its name after an amount. listed means that one of the names fits.
+func usCup(words *lang.Pack, name string, afterAmount bool) (grams float64, listed, known bool) {
+	have := strings.Fields(textfold.Fold(name))
+	for _, cup := range words.Cups {
+		if cup.AfterAmount && !afterAmount {
+			continue
+		}
+		missing := func(start string) bool {
+			return !slices.ContainsFunc(have, func(word string) bool { return strings.HasPrefix(word, start) })
+		}
+		if !slices.ContainsFunc(cup.Name, missing) {
+			grams, known = usCups[cup.Key] // it isn't there for "-"
+			return grams, true, known
+		}
+	}
+	return 0, false, false
+}
+
 // Cup says what one cup of a food weighs in grams: for the unit cup_us one
 // from the USA, for cup_250 a Polish szklanka. A liquid has 0 grams, because
 // it is measured in millilitres. The weights are not rounded.
 func Cup(words *lang.Pack, unit, name string) (grams float64, known bool) {
 	switch unit {
 	case "cup_us":
-		have := strings.Fields(textfold.Fold(name))
-		for _, cup := range words.Cups {
-			missing := func(start string) bool {
-				return !slices.ContainsFunc(have, func(word string) bool { return strings.HasPrefix(word, start) })
-			}
-			if !slices.ContainsFunc(cup.Name, missing) {
-				grams, known = usCups[cup.Key]
-				return grams, known
-			}
-		}
+		grams, _, known = usCup(words, name, false)
+		return grams, known
 	case "cup_250":
 		if words.Code != tableLanguage {
 			return 0, false

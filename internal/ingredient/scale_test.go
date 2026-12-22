@@ -132,3 +132,24 @@ func TestCheckForms(t *testing.T) {
 		t.Error("English needs only one and other")
 	}
 }
+
+// TestScaleTypedCups: a US cup that was typed is grams with the cup in
+// brackets, and both follow the servings. A cup of 250 ml, as version 1.3.0
+// stored the same words, is still shown as cups.
+func TestScaleTypedCups(t *testing.T) {
+	en := language(t, "en")
+	typed := en.Parse("2 cups flour")
+	stored := Parts{Amount: num(2), Unit: "cup_250", NameAfterAmount: "flour", Remark: "250 g"}
+	for factor, want := range map[float64][2]string{
+		1:   {"240 g flour (2 cups)", "2 cups flour (250 g)"},
+		0.5: {"120 g flour (1 cup)", "1 cup flour (125 g)"},
+		1.5: {"360 g flour (3 cups)", "3 cups flour (375 g)"},
+		3:   {"720 g flour (6 cups)", "6 cups flour (750 g)"},
+	} {
+		for i, p := range []Parts{typed, stored} {
+			if got := plain(en.String(en.Scale(p, factor, nil))); got != want[i] {
+				t.Errorf("× %g: %q, want %q", factor, got, want[i])
+			}
+		}
+	}
+}

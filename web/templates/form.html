@@ -13,6 +13,7 @@
   <form class="edit" id="edit" method="post" action="{{.Action}}" data-draft="{{.Action}}" data-version="{{.Revision}}" autocomplete="off">
     <input type="hidden" name="cover" value="{{.Cover}}">
     <input type="hidden" name="revision" value="{{.Revision}}">
+    <input type="hidden" name="language" value="{{.Language}}">
     {{range .Agreed}}<input type="hidden" name="agreed" value="{{.}}">{{end}}
     {{range .AgreedSteps}}<input type="hidden" name="agreed_step" value="{{.}}">{{end}}
     <figure class="placer" id="cover-preview"{{if not .CoverURL}} hidden{{end}}>

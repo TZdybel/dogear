@@ -92,13 +92,9 @@ func (l *Language) readMeasure(part string) (m measure, ok bool) {
 			words = words[:len(words)-1]
 		}
 	}
-	m.Unit = l.measures[measureKey(strings.Join(words, " "))]
+	m.Unit = l.units[unitKey(strings.Join(words, " "))]
 	return m, Measured(m.Unit)
 }
-
-// measureKey is how the name of a unit in a remark is looked up. It ignores
-// the dots of "fl. oz." and "szkl.".
-func measureKey(words string) string { return strings.ToLower(strings.ReplaceAll(words, ".", "")) }
 
 // scaleRemark makes the measures in the remark of p follow its amount. A
 // saved bracket must not be wrong afterwards: what tells an amount but can't
@@ -179,7 +175,7 @@ func (l *Language) tellsAmount(part string) bool {
 			number, next = true, true
 			continue
 		}
-		unit := l.measures[measureKey(word)]
+		unit := l.units[unitKey(word)]
 		// "2 szklanki", "jedna trzecia szklanki", but only "1 puszka": other
 		// words between them, as in "2 cm plasterki", tell something else.
 		if number && Measured(unit) || next && unit != "" && unit != "cm" {

@@ -16,42 +16,22 @@ import (
 // convert sets the amount and unit of p, in metric units where the source
 // has others. ok is false if the result is only an estimate.
 func convert(p *ingredient.Parts, unit string, cupGrams *float64, words *lang.Pack) (ok bool) {
-	factor, ok := ingredient.Size(unit), true
 	switch unit {
 	case ai.Piece:
 		p.Unit = "" // "2 jajka" reads better than "2 sztuki jajka"
-		return true
 	case ai.CupUS:
 		grams, known := nutrition.Cup(words, unit, p.Name)
-		switch {
-		case known && grams == 0:
-			unit = "ml"
-		case known:
-			unit, factor = "g", grams
-		case cupGrams != nil && *cupGrams >= 10 && *cupGrams <= 500:
-			unit, factor, ok = "g", *cupGrams, false
-		default:
-			unit, ok = "ml", false
+		if !known && cupGrams != nil && *cupGrams >= 10 && *cupGrams <= 500 {
+			grams = *cupGrams
 		}
-	case ai.Ounce, ai.Pound:
-		unit = "g"
-	case ai.FlOunce:
-		unit = "ml"
+		ingredient.Convert(p, unit, grams)
+		return known
+	case ai.Ounce, ai.Pound, ai.FlOunce:
+		ingredient.Convert(p, unit, 0)
 	default:
 		p.Unit = unit
-		return true
 	}
-
-	low := tidy(*p.Amount * factor)
-	p.Amount, p.Unit = &low, unit
-	if p.AmountMax != nil {
-		high := tidy(*p.AmountMax * factor)
-		p.AmountMax = &high
-		if high <= low {
-			p.AmountMax = nil
-		}
-	}
-	return ok
+	return true
 }
 
 // cupOf returns a cup from the AI's remark as the source has it: the AI
@@ -87,18 +67,6 @@ func cupOf(cup ingredient.Parts, original string) *ingredient.Parts {
 		cup.Unit = ai.CupUS
 	}
 	return &cup
-}
-
-// tidy rounds to what a kitchen scale and a cook can use.
-func tidy(n float64) float64 {
-	switch {
-	case n < 20:
-		return max(1, math.Round(n))
-	case n < 250:
-		return math.Round(n/5) * 5
-	default:
-		return math.Round(n/10) * 10
-	}
 }
 
 var fahrenheit = regexp.MustCompile(`(\d{2,3})(?:\s*[-–]\s*(\d{2,3}))?\s*(?:°\s*F|º\s*F|F|(?:stopni|st\.)\s+F(?:ahrenheita)?)\b(?:\s*[(/]\s*(\d{2,3}\s*[°º]\s*C)\)?)?`)

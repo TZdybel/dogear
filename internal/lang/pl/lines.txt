@@ -25,3 +25,31 @@ trochę oleju | none | some | oleju | | = | =
 1.500 g mąki | 1500 | g | mąki | | 1500 g mąki | 3000 g mąki
 0,250 l mleka | 0.25 | l | mleka | | 0,25 l mleka | 0,5 l mleka
 1.250 kg mąki | 1.25 | kg | mąki | | 1,25 kg mąki | 2,5 kg mąki
+
+# Uncje, funty and US cups become grams and millilitres. A szklanka is stored as it is.
+2 szklanki mąki | 2 | cup_250 | mąki | | = | 4 szklanki mąki
+2 szklanki (250 g) mąki | 2 | cup_250 | mąki | 250 g | 2 szklanki mąki (250 g) | 4 szklanki mąki (500 g)
+funt wołowiny | 450 | g | wołowiny | | 450 g wołowiny | 900 g wołowiny
+8 uncji sera | 225 | g | sera | | 225 g sera | 450 g sera
+2 uncje płynu śmietanki | 60 | ml | śmietanki | | 60 ml śmietanki | 120 ml śmietanki
+1 funt 4 uncje wołowiny | 570 | g | wołowiny | | 570 g wołowiny | 1140 g wołowiny
+wołowina 1 funt 4 uncje | 570 | g | wołowina | | wołowina 570 g | wołowina 1140 g
+1 funt i pół mięsa | none | | 1 funt i pół mięsa | | = | =
+1 szklanka amerykańska i pół mąki | none | | 1 szklanka amerykańska i pół mąki | | = | =
+funt oraz ćwierć mięsa | none | | funt oraz ćwierć mięsa | | = | =
+1 funt minus łyżka cukru | none | | 1 funt minus łyżka cukru | | = | =
+funt lub dwa ziemniaków | none | | funt lub dwa ziemniaków | | = | =
+1 szklanka amerykańska 2 łyżki mąki | none | | 1 szklanka amerykańska 2 łyżki mąki | | = | =
+mąka typ 45 2 funty | none | | mąka typ 45 2 funty | | = | =
+8 uncji płynnych mleka | 240 | ml | mleka | | 240 ml mleka | 480 ml mleka
+2 szklanki amerykańskie mąki | 240 | g | mąki | 2 szklanki amerykańskie | 240 g mąki (2 szklanki amerykańskie) | 480 g mąki (4 szklanki amerykańskie)
+1 szklanka amerykańska serka śmietankowego | 230 | g | serka śmietankowego | 1 szklanka amerykańska | 230 g serka śmietankowego (1 szklanka amerykańska) | 460 g serka śmietankowego (2 szklanki amerykańskie)
+2 szklanki amerykańskie ryżu | 380 | g | ryżu | 2 szklanki amerykańskie | 380 g ryżu (2 szklanki amerykańskie) | 760 g ryżu (4 szklanki amerykańskie)
+mąka 1 szklanka amerykańska | 120 | g | mąka | 1 szklanka amerykańska | mąka 120 g (1 szklanka amerykańska) | mąka 240 g (2 szklanki amerykańskie)
+
+# The size of a package. A number as a word never joins the digits after it.
+jedna 400 g puszka fasoli | 1 | can | fasoli | 400 g | 1 puszka fasoli (400 g) | 2 puszki fasoli (400 g)
+jedna 500 g wołowina | none | | jedna 500 g wołowina | | = | =
+1 400 g ziemniaków | 1400 | g | ziemniaków | | 1400 g ziemniaków | 2800 g ziemniaków
+1 000 g puszka fasoli | 1000 | g | puszka fasoli | | 1000 g puszka fasoli | 2000 g puszka fasoli
+1 kg i pół mięsa | 1 | kg | i pół mięsa | | = | 2 kg i pół mięsa

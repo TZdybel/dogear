@@ -22,6 +22,7 @@ import (
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
+	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/web"
@@ -128,7 +129,7 @@ func New(opts Options) (http.Handler, error) {
 		s.languages = append(s.languages, option{Value: code, Text: tr.T("language_name")})
 	}
 	for _, code := range lang.Codes() {
-		s.ingredients[code] = ingredient.New(lang.Get(code))
+		s.ingredients[code] = ingredient.New(lang.Get(code), nutrition.TypedCup)
 	}
 
 	static, err := fs.Sub(web.Static, "static")

@@ -266,6 +266,7 @@ type formPage struct {
 	Cook        string
 	SourceURL   string
 	Original    string   // the text the recipe was read from
+	Language    string   // of the lines, or "" for a new form
 	Note        string   // what to look at in a draft
 	Guesses     bool     // some lines are guessed
 	Heard       bool     // some lines are from the video

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/store"
 )
@@ -56,6 +57,7 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 		Cook:        numberText(recipe.CookMinutes),
 		SourceURL:   recipe.SourceURL,
 		Original:    recipe.Original,
+		Language:    recipe.Language,
 	}
 	if recipe.ID != 0 {
 		p.PageTitle = t.T("form_edit")
@@ -190,14 +192,24 @@ func (s *server) readRecipe(f url.Values, current *store.Recipe) (recipe *store.
 			recipe.Categories = append(recipe.Categories, c)
 		}
 	}
-	preferred := ""
+	// The language that the lines of the form are in. It is another one than
+	// the recipe's if the form came back with an error and lines in another
+	// language had been typed.
+	shown := f.Get("language")
 	if current != nil { // what the form does not show
 		recipe.Author, recipe.Original, recipe.Calories = current.Author, current.Original, current.Calories
-		preferred = current.Language
+		if s.ingredients[shown] == nil {
+			shown = current.Language
+		}
 	}
 	recipe.Steps = readSteps(f, current)
-	recipe.Language = s.recipeLanguage(f["row_text"], preferred)
-	recipe.Sections = s.readIngredients(f, recipe.Language, current)
+	stored := s.untouched(f, shown, current)
+	if current != nil && current.Language != "" && !stored.changed {
+		recipe.Language = current.Language
+	} else {
+		recipe.Language = s.recipeLanguage(f["row_text"], shown)
+	}
+	recipe.Sections = s.readIngredients(f, recipe.Language, stored)
 
 	var ok [3]bool
 	recipe.Servings, ok[0] = readNumber(f.Get("servings"), 999)
@@ -221,21 +233,48 @@ func (s *server) readRecipe(f url.Values, current *store.Recipe) (recipe *store.
 	return recipe, ""
 }
 
-// readIngredients reads the lines in order: section names, and the
-// ingredients below them.
-func (s *server) readIngredients(f url.Values, lang string, current *store.Recipe) []store.Section {
-	stored := map[string]store.Ingredient{}
+// storedLines are the ingredients of the recipe that a form is about.
+type storedLines struct {
+	byID    map[string]store.Ingredient
+	same    map[int]bool // the rows of the form that still say what is stored
+	changed bool         // a line was changed or added
+}
+
+// untouched compares the lines of a form with what is stored. They were shown
+// in the recipe's language or, after an error, perhaps in the language shown.
+func (s *server) untouched(f url.Values, shown string, current *store.Recipe) storedLines {
+	out := storedLines{byID: map[string]store.Ingredient{}, same: map[int]bool{}}
+	languages := []string{shown}
 	if current != nil {
+		languages = append(languages, current.Language)
 		for _, sec := range current.Sections {
 			for _, i := range sec.Ingredients {
-				stored[strconv.FormatInt(i.ID, 10)] = i
+				out.byID[strconv.FormatInt(i.ID, 10)] = i
 			}
 		}
 	}
 	kinds, ids, texts := f["row_kind"], f["row_id"], f["row_text"]
+	for n := range min(len(kinds), len(ids), len(texts)) {
+		line := cleanLine(texts[n], ingredient.MaxLine)
+		if line == "" || kinds[n] == "section" {
+			continue
+		}
+		i, known := out.byID[ids[n]]
+		for _, lang := range languages {
+			out.same[n] = out.same[n] || known && cleanLine(s.lineText(lang, i), ingredient.MaxLine) == line
+		}
+		out.changed = out.changed || !out.same[n]
+	}
+	return out
+}
+
+// readIngredients reads the lines in order: section names, and the
+// ingredients below them.
+func (s *server) readIngredients(f url.Values, lang string, stored storedLines) []store.Section {
+	kinds, ids, texts := f["row_kind"], f["row_id"], f["row_text"]
 	var out []store.Section
 	for n := range min(len(kinds), len(ids), len(texts)) {
-		line := cleanLine(texts[n], 300)
+		line := cleanLine(texts[n], ingredient.MaxLine)
 		switch {
 		case line == "": // an emptied line is a removed line
 		case kinds[n] == "section":
@@ -244,11 +283,11 @@ func (s *server) readIngredients(f url.Values, lang string, current *store.Recip
 			if len(out) == 0 {
 				out = append(out, store.Section{})
 			}
-			ing, known := stored[ids[n]]
+			ing, known := stored.byID[ids[n]]
 			switch {
 			case !known:
 				ing = store.Ingredient{Parts: s.lines(lang).Parse(line)}
-			case s.lineText(current.Language, ing) != line:
+			case !stored.same[n]:
 				old := ing
 				ing = store.Ingredient{ID: old.ID, Parts: s.lines(lang).Parse(line)}
 				// Another amount of the same thing: its basic name is known.

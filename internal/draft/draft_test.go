@@ -10,6 +10,7 @@ import (
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
+	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -59,7 +60,7 @@ cały zaczyn (z powyżej)|zaczyn|zaczynu|1|piece| → 1 zaczyn|stated
 
 func TestIngredients(t *testing.T) {
 	words := lang.Get("pl")
-	lines := ingredient.New(words)
+	lines := ingredient.New(words, nutrition.TypedCup)
 	for row := range strings.Lines(strings.TrimSpace(cases)) {
 		given, want, _ := strings.Cut(strings.TrimSpace(row), " → ")
 		f := strings.Split(given, "|")
@@ -90,7 +91,7 @@ func TestIngredients(t *testing.T) {
 // amount | unit | remark, all as the AI gives them, → line, source.
 func TestBrackets(t *testing.T) {
 	words := lang.Get("pl")
-	lines := ingredient.New(words)
+	lines := ingredient.New(words, nutrition.TypedCup)
 	for row := range strings.Lines(strings.TrimSpace(`
 2 cups flour|mąka|mąki|2|cup_us| → 240 g mąki (2 szklanki amerykańskie)|stated
 240 g (2 cups) flour|mąka|mąki|240|g|2 szklanki → 240 g mąki (2 szklanki amerykańskie)|stated

@@ -3,8 +3,8 @@
 # "=" stands for the line as typed. A counted name whose other forms are not
 # known goes before the number.
 
-1/2 cup sugar | 0.5 | cup_250 | sugar | | ½ cup sugar | 1 cup sugar
-¾ cup sugar | 0.75 | cup_250 | sugar | | = | 1½ cups sugar
+1/2 cup sugar | 100 | g | sugar | ½ cup | 100 g sugar (½ cup) | 200 g sugar (1 cup)
+¾ cup sugar | 150 | g | sugar | ¾ cup | 150 g sugar (¾ cup) | 300 g sugar (1½ cups)
 half pinch salt | 0.5 | pinch | salt | | ½ pinch salt | 1 pinch salt
 1 tablespoon butter (soft) | 1 | tbsp | butter | soft | 1 tbsp butter (soft) | 2 tbsp butter (soft)
 1.5 kg potatoes | 1.5 | kg | potatoes | | = | 3 kg potatoes
@@ -23,3 +23,134 @@ some oil | none | some | oil | | = | =
 1,000 to 1,500 ml stock | 1000-1500 | ml | stock | | 1000–1500 ml stock | 2000–3000 ml stock
 flour 1,500 g | 1500 | g | flour | | flour 1500 g | flour 3000 g
 1.250 kg flour | 1.25 | kg | flour | | 1.25 kg flour | 2.5 kg flour
+
+# Cups become grams, or millilitres for liquids and foods whose weight isn't known. The cup stays in brackets.
+2 cups flour | 240 | g | flour | 2 cups | 240 g flour (2 cups) | 480 g flour (4 cups)
+2 cups flour (sifted) | 240 | g | flour | sifted, 2 cups | 240 g flour (sifted, 2 cups) | 480 g flour (sifted, 4 cups)
+1/2 cup of sugar | 100 | g | sugar | ½ cup | 100 g sugar (½ cup) | 200 g sugar (1 cup)
+half a cup of milk | 120 | ml | milk | ½ cup | 120 ml milk (½ cup) | 240 ml milk (1 cup)
+A cup of milk | 240 | ml | milk | 1 cup | 240 ml milk (1 cup) | 480 ml milk (2 cups)
+2 cups kale chips | 480 | ml | kale chips | 2 cups | 480 ml kale chips (2 cups) | 960 ml kale chips (4 cups)
+2 to 3 US cups flour | 240-360 | g | flour | 2–3 cups | 240–360 g flour (2–3 cups) | 480–720 g flour (4–6 cups)
+flour 2 cups | 240 | g | flour | 2 cups | flour 240 g (2 cups) | flour 480 g (4 cups)
+about 2 cups flour | 240 | g | flour | about 2 cups | 240 g flour (about 2 cups) | 480 g flour (about 4 cups)
+
+# An amount in brackets counts if it can be the same one.
+1 cup (240 ml) milk | 240 | ml | milk | 1 cup | 240 ml milk (1 cup) | 480 ml milk (2 cups)
+1 cup (240 ml) milk (warm) | 240 | ml | milk | warm, 1 cup | 240 ml milk (warm, 1 cup) | 480 ml milk (warm, 2 cups)
+2 cups (250 g) flour | 250 | g | flour | 2 cups | 250 g flour (2 cups) | 500 g flour (4 cups)
+2 cups flour (250 ml) | 240 | g | flour | 250 ml, 2 cups | 240 g flour (250 ml, 2 cups) | 480 g flour (250 ml, 4 cups)
+3 cups flour (120 g) | 360 | g | flour | 120 g, 3 cups | 360 g flour (120 g, 3 cups) | 720 g flour (6 cups)
+1 cup (8 oz) cream cheese | 230 | g | cream cheese | 1 cup | 230 g cream cheese (1 cup) | 460 g cream cheese (2 cups)
+8 oz cream cheese (1 cup) | 225 | g | cream cheese | 1 cup | 225 g cream cheese (1 cup) | 450 g cream cheese (2 cups)
+1 cup milk (120 g) | 240 | ml | milk | 120 g, 1 cup | 240 ml milk (120 g, 1 cup) | 480 ml milk (240 g, 2 cups)
+1 cup walnuts or chocolate chips | 240 | ml | walnuts or chocolate chips | 1 cup | 240 ml walnuts or chocolate chips (1 cup) | 480 ml walnuts or chocolate chips (2 cups)
+3 lb beef (1,500 g) | 1500 | g | beef | | 1500 g beef | 3000 g beef
+
+# Ounces and pounds
+8 oz cream cheese | 225 | g | cream cheese | | 225 g cream cheese | 450 g cream cheese
+cream cheese 8 oz | 225 | g | cream cheese | | cream cheese 225 g | cream cheese 450 g
+1 lb beef | 450 | g | beef | | 450 g beef | 900 g beef
+1 pound ground beef | 450 | g | ground beef | | 450 g ground beef | 900 g ground beef
+a pound of ground beef | 450 | g | ground beef | | 450 g ground beef | 900 g ground beef
+2 fl oz cream | 60 | ml | cream | | 60 ml cream | 120 ml cream
+2 fl. oz. cream | 60 | ml | cream | | 60 ml cream | 120 ml cream
+cream 2 fl oz | 60 | ml | cream | | cream 60 ml | cream 120 ml
+1 lb 4 oz beef | 570 | g | beef | | 570 g beef | 1140 g beef
+2 pounds 8 ounces of pork shoulder | 1130 | g | pork shoulder | | 1130 g pork shoulder | 2260 g pork shoulder
+1 lb 4 oz, beef | 570 | g | beef | | 570 g beef | 1140 g beef
+1 lb, 4 oz beef | 570 | g | beef | | 570 g beef | 1140 g beef
+1 lb chicken, cut into 8 pieces | 450 | g | chicken, cut into 8 pieces | | 450 g chicken, cut into 8 pieces | 900 g chicken, cut into 8 pieces
+1 can tomatoes, 14 oz | 1 | can | tomatoes, 14 oz | | 1 can tomatoes, 14 oz | 2 cans tomatoes, 14 oz
+two 8-ounce steaks | 2 | | 8-ounce steaks | | 2 8-ounce steaks | 4 8-ounce steaks
+beef 1 lb 4 oz | 570 | g | beef | | beef 570 g | beef 1140 g
+1 lb 2 oz (510 g) flour | 510 | g | flour | | 510 g flour | 1020 g flour
+
+# A line with more than one amount, or with one that isn't understood, stays as it is.
+1 lb 4 oz/570 g beef | none | | 1 lb 4 oz/570 g beef | | = | =
+1lb 4oz/570g beef | none | | 1lb 4oz/570g beef | | = | =
+1 lb/450 g beef | none | | 1 lb/450 g beef | | = | =
+1 lb: beef | none | | 1 lb: beef | | = | =
+450g/1lb beef | none | | 450g/1lb beef | | = | =
+1 cup 2 tbsp/150 g flour | none | | 1 cup 2 tbsp/150 g flour | | = | =
+beef 1 lb / 450 g | none | | beef 1 lb / 450 g | | = | =
+flour 1 cup plus 2 tbsp | none | | flour 1 cup plus 2 tbsp | | = | =
+1 lb 4-6 oz beef | none | | 1 lb 4-6 oz beef | | = | =
+beef 1 lb 4-6 oz | none | | beef 1 lb 4-6 oz | | = | =
+1 lb 4 fl oz stock | none | | 1 lb 4 fl oz stock | | = | =
+2 cups of of flour | none | | 2 cups of of flour | | = | =
+99999 lb beef | none | | 99999 lb beef | | = | =
+1 pound and a half of beef | none | | 1 pound and a half of beef | | = | =
+a pound and a half of beef | none | | a pound and a half of beef | | = | =
+1 cup and a half of flour | none | | 1 cup and a half of flour | | = | =
+2 pounds and a half ground beef | none | | 2 pounds and a half ground beef | | = | =
+1 cup and 1/2 flour | none | | 1 cup and 1/2 flour | | = | =
+1 cup, and a half flour | none | | 1 cup, and a half flour | | = | =
+1 lb (450 g) and a half beef | none | | 1 lb (450 g) and a half beef | | = | =
+1 cup plus a tablespoon of sugar | none | | 1 cup plus a tablespoon of sugar | | = | =
+1 cup plus half a cup of sugar | none | | 1 cup plus half a cup of sugar | | = | =
+1 cup minus a tablespoon of sugar | none | | 1 cup minus a tablespoon of sugar | | = | =
+1 cup less a tablespoon of sugar | none | | 1 cup less a tablespoon of sugar | | = | =
+1 cup & a half flour | none | | 1 cup & a half flour | | = | =
+1 cup +half flour | none | | 1 cup +half flour | | = | =
+1 lb 1/2 beef | none | | 1 lb 1/2 beef | | = | =
+1 lb ½ beef | none | | 1 lb ½ beef | | = | =
+1 lb 4 beef | none | | 1 lb 4 beef | | = | =
+a cup or two of flour | none | | a cup or two of flour | | = | =
+1 cup to 2 of flour | none | | 1 cup to 2 of flour | | = | =
+1 lb x 2 beef | none | | 1 lb x 2 beef | | = | =
+all-purpose flour 1 cup plus 2 tbsp | none | | all-purpose flour 1 cup plus 2 tbsp | | = | =
+1-2 lb 4 oz beef | none | | 1-2 lb 4 oz beef | | = | =
+2 lb beef 4 oz | none | | 2 lb beef 4 oz | | = | =
+1 lb ground beef 4 oz | none | | 1 lb ground beef 4 oz | | = | =
+1 cup 2 tablespoons flour | none | | 1 cup 2 tablespoons flour | | = | =
+flour 1 cup 2 tbsp | none | | flour 1 cup 2 tbsp | | = | =
+flour 200 g 1 cup | none | | flour 200 g 1 cup | | = | =
+1 cup / 240 ml milk | none | | 1 cup / 240 ml milk | | = | =
+1/2 cup each sugar and flour | none | | 1/2 cup each sugar and flour | | = | =
+1 cup sugar and flour, each | none | | 1 cup sugar and flour, each | | = | =
+0 cups flour | none | | 0 cups flour | | = | =
+1 cup plus 2 tbsp flour | none | | 1 cup plus 2 tbsp flour | | = | =
+pound cake | none | | pound cake | | = | =
+
+# These words and numbers belong to the name, or are too vague to matter.
+1 cup half and half | 240 | ml | half and half | 1 cup | 240 ml half and half (1 cup) | 480 ml half and half (2 cups)
+1 lb half-ripe tomatoes | 450 | g | half-ripe tomatoes | | 450 g half-ripe tomatoes | 900 g half-ripe tomatoes
+1 lb 80/20 ground beef | 450 | g | 80/20 ground beef | | 450 g 80/20 ground beef | 900 g 80/20 ground beef
+1 lb 2 cm pieces of beef | 450 | g | 2 cm pieces of beef | | 450 g 2 cm pieces of beef | 900 g 2 cm pieces of beef
+8 oz 1/2-inch pasta | 225 | g | 1/2-inch pasta | | 225 g 1/2-inch pasta | 450 g 1/2-inch pasta
+1 cup 00 flour | 120 | g | 00 flour | 1 cup | 120 g 00 flour (1 cup) | 240 g 00 flour (2 cups)
+2 cups 2% milk | 480 | ml | 2% milk | 2 cups | 480 ml 2% milk (2 cups) | 960 ml 2% milk (4 cups)
+1 cup, heaping flour | 120 | g | heaping flour | 1 cup | 120 g heaping flour (1 cup) | 240 g heaping flour (2 cups)
+1 cup or more flour | 120 | g | or more flour | 1 cup | 120 g or more flour (1 cup) | 240 g or more flour (2 cups)
+2 ozs cheese | 55 | g | cheese | | 55 g cheese | 110 g cheese
+2 Tbl butter | 2 | tbsp | butter | | 2 tbsp butter | 4 tbsp butter
+2 cups mac and cheese | 480 | ml | mac and cheese | 2 cups | 480 ml mac and cheese (2 cups) | 960 ml mac and cheese (4 cups)
+2 cups macaroni and cheese | 480 | ml | macaroni and cheese | 2 cups | 480 ml macaroni and cheese (2 cups) | 960 ml macaroni and cheese (4 cups)
+
+# "of", and an article before a unit
+a pinch of salt | 1 | pinch | salt | | 1 pinch salt | 2 pinches salt
+2 tablespoons of olive oil | 2 | tbsp | olive oil | | 2 tbsp olive oil | 4 tbsp olive oil
+a few basil leaves | none | | a few basil leaves | | = | =
+a little oil | none | | a little oil | | = | =
+an egg | none | | an egg | | = | =
+half an onion | 0.5 | | an onion | | ½ an onion | 1 an onion
+
+# The size of a package. A number as a word never joins the digits after it.
+1 (14 oz) can tomatoes | 1 | can | tomatoes | 14 oz | 1 can tomatoes (14 oz) | 2 cans tomatoes (14 oz)
+1 14-ounce can tomatoes | 1 | can | tomatoes | 14-ounce | 1 can tomatoes (14-ounce) | 2 cans tomatoes (14-ounce)
+one 400 g can of beans | 1 | can | beans | 400 g | 1 can beans (400 g) | 2 cans beans (400 g)
+1 400 g can of beans | 1 | can | beans | 400 g | 1 can beans (400 g) | 2 cans beans (400 g)
+1 8-oz package cream cheese | 1 | pack | cream cheese | 8-oz | 1 pack cream cheese (8-oz) | 2 packs cream cheese (8-oz)
+2 (8 oz) packages cream cheese | 2 | pack | cream cheese | 8 oz | 2 packs cream cheese (8 oz) | 4 packs cream cheese (8 oz)
+a 14 oz can of tomatoes | 1 | can | tomatoes | 14 oz | 1 can tomatoes (14 oz) | 2 cans tomatoes (14 oz)
+An 8-ounce package of cream cheese | 1 | pack | cream cheese | 8-ounce | 1 pack cream cheese (8-ounce) | 2 packs cream cheese (8-ounce)
+1 400g tin chopped tomatoes | 1 | can | chopped tomatoes | 400g | 1 can chopped tomatoes (400g) | 2 cans chopped tomatoes (400g)
+2 tins tomatoes | 2 | can | tomatoes | | 2 cans tomatoes | 4 cans tomatoes
+a 14 oz steak | none | | a 14 oz steak | | = | =
+one or two 400 g cans of beans (drained) | 1-2 | can | beans | drained, 400 g | 1–2 cans beans (drained, 400 g) | 2–4 cans beans (drained, 400 g)
+one 1/2 lb bag of rice | 1 | bag | rice | 1/2 lb | 1 bag rice (1/2 lb) | 2 bags rice (1/2 lb)
+1 400 g potatoes | 1400 | g | potatoes | | 1400 g potatoes | 2800 g potatoes
+1 1/2 lb potatoes | 680 | g | potatoes | | 680 g potatoes | 1360 g potatoes
+one 500 g steak | none | | one 500 g steak | | = | =
+2 sticks butter | 2 | | sticks butter | | = | 4 sticks butter

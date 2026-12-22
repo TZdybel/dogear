@@ -9,8 +9,21 @@ optional = "optional"
 range_words = "to, or"
 about_words = "about, approx., ca., ~"
 number_words = "half=0.5, one=1, two=2, three=3, four=4, five=5, six=6"
+# Words that can stand between a unit and a name, and that are left out:
+# "a pinch of salt".
+after_unit_words = "of"
+# Words that count as 1 before a unit or the size of a package. Before anything
+# else they are part of the name: "a few basil leaves".
+articles = "a, an"
+# Words after a unit that say that the amount goes on: "1 pound and a half of
+# beef", "1 cup minus a tablespoon". Such a line stays as it is typed.
+amount_goes_on_words = "and, plus, minus, less"
+# Words that say that an amount counts for each of several foods. Such a line
+# stays as it is typed: "1/2 cup each sugar and flour".
+each_words = "each"
 # On a shopping list, lines named only with these words start unticked,
 # such as "salt and pepper". Give every form a name can take in a recipe.
+# The joiners also part the two foods of "1 cup walnuts or raisins".
 staple_words = "water, salt, pepper"
 staple_joiners = "and, or"
 
@@ -46,7 +59,7 @@ also = "teaspoon, teaspoons"
 
 [unit.tbsp]
 other = "tbsp"
-also = "tablespoon, tablespoons, tbs"
+also = "tablespoon, tablespoons, tbs, tbl"
 
 [unit.cup_250]
 one = "cup"
@@ -84,6 +97,7 @@ other = "sprigs"
 [unit.can]
 one = "can"
 other = "cans"
+also = "tin, tins"
 
 [unit.jar]
 one = "jar"
@@ -92,14 +106,15 @@ other = "jars"
 [unit.pack]
 one = "pack"
 other = "packs"
+also = "package, packages"
 
 [unit.bag]
 one = "bag"
 other = "bags"
 
-# Units of other sources. Amounts in them are converted, and only a cup stays
-# in brackets: "240 g flour (2 cups)". A cup in brackets has the same word,
-# whether it holds 240 or 250 ml.
+# Units that no recipe is stored with. Amounts in them are converted, and only a
+# cup stays in brackets: "240 g flour (2 cups)". It has the same word as the cup
+# of 250 ml above, which older recipes have. A cup that is typed is this one.
 [unit.cup_us]
 one = "cup"
 other = "cups"
@@ -107,7 +122,7 @@ also = "US cup, US cups"
 
 [unit.oz]
 other = "oz"
-also = "ounce, ounces"
+also = "ounce, ounces, ozs"
 
 [unit.lb]
 other = "lb"

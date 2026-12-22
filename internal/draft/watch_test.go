@@ -8,6 +8,7 @@ import (
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
+	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -77,7 +78,7 @@ func heard(same int64, name, after string, amount float64, unit, quote string) a
 }
 
 func show(d *store.Draft) string {
-	lines := ingredient.New(lang.Get("pl"))
+	lines := ingredient.New(lang.Get("pl"), nutrition.TypedCup)
 	var out []string
 	for _, s := range d.Recipe.Sections {
 		if s.Name != "" {

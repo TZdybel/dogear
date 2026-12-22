@@ -1,0 +1,94 @@
+# Names of the foods whose weight for a US cup is known, by the keys of internal/nutrition/cups.txt.
+#
+# key | names
+#
+# A name lists the beginnings of words. All of them must be in the food's name, in any order.
+# The first line that fits counts, so "almond flour" stands before "flour".
+# The key "-" is for other foods with such a name: "kale chips" don't weigh what kale does. Their weight isn't known.
+flour | cake flour, pastry flour, bread flour, pasta flour
+- | cookie, cake, cheesecake, cracker, pudding, ice cream, frosting, soup, salad, cereal, granola
+- | tortilla, noodle, pasta, ravioli, tortellini, jam, jelly, preserves, extract, seasoning, pie filling, freeze-dried
+chocolate | chocolate chip, chocolate chunk
+- | mac and cheese, cheerio, sugar substitute, sugar pea, raisin bran, rice bran, butter chicken, sour cream onion
+- | sugar-free, chocolate milk, peanut butter powder, peanut butter cup, butter lettuce, butter bean, butterscotch, butternut
+- | buttercup, cocoa butter, cacao butter, apple butter, cookie butter, whipped cream, clotted cream, cream of tartar, creamed, cream-style
+milk_powder | milk powder, buttermilk powder, dry milk, dried milk
+condensed_milk | condensed milk
+peanut_butter | peanut butter, almond butter, cashew butter, nut butter
+cream_cheese | cream cheese, mascarpone
+sour_cream | sour cream, creme fraiche
+- | watermelon, watercress, water chestnut, water-packed, oil-packed, stock cube, broth cube, bouillon cube, stock powder, bouillon powder, creamy
+milk | milk
+water | water
+buttermilk | buttermilk
+kefir | kefir
+stock | stock, broth, bouillon
+juice | juice
+wine | wine
+beer | beer
+vinegar | vinegar
+soy_sauce | soy sauce, tamari
+passata | passata, tomato puree, tomato sauce
+oil | oil
+cream | cream, half-and-half
+- | sauce, snap pea, sugar cookie, sugar cane, sugarcane, sugar pumpkin, honeydew, honeycomb, honeycrisp, honey mustard, honey-roasted
+semolina | semolina, cream of wheat
+almond_flour | almond flour, almond meal, ground almond
+coconut_flour | coconut flour
+potato_starch | potato starch, potato flour
+corn_starch | cornstarch, corn starch, cornflour, tapioca starch
+flour | flour
+powdered_sugar | powdered sugar, confectioner, icing sugar
+sugar | sugar
+syrup | syrup, molasses
+honey | honey
+butter | butter, margarine
+lard | lard, shortening
+cocoa | cocoa powder, cacao powder, unsweetened cocoa
+- | powder, hot cocoa, cocoa nib, cacao nib, cocoa bean, cacao bean, almond paste, chocolate-covered
+cocoa | cocoa
+panko | panko
+- | fresh bread, soft bread
+breadcrumbs | breadcrumb, bread crumb
+- | rice paper, vermicelli, puffed rice, crispy rice, rice krispies, cauliflower rice
+rice | rice
+groats | groats, buckwheat, barley, millet
+quinoa | quinoa
+couscous | couscous
+- | cooked oats, overnight oats
+oats | oats
+corn_flakes | corn flakes, cornflakes
+shredded_coconut | shredded coconut, desiccated coconut, grated coconut, coconut flake
+almonds | almond
+nuts | nuts, walnut, pecan, hazelnut, cashew, pistachio
+raisins | raisin, sultana
+cranberries | cranberr
+chocolate | chocolate
+- | frozen yogurt, yogurt-covered
+yogurt | yogurt, yoghurt
+mayonnaise | mayo
+ketchup | ketchup
+ricotta | ricotta
+parmesan | parmesan, pecorino
+curd_cheese | cottage cheese, farmer cheese, quark
+- | feta, goat cheese, cheese curl, cheese puff, cheese stick
+cheese | cheese, mozzarella, cheddar
+blueberries | blueberr
+raspberries | raspberr
+strawberries | strawberr
+- | cornmeal, corn meal, cornbread, corned, cornichon, corn chip, corn dog, corn nut, corn husk, corn grits, candy corn, popping corn
+corn | corn
+chickpeas | chickpea, chick pea, garbanzo
+- | black-eyed, split peas, dried peas, dry peas
+peas | peas
+lentils | lentil
+- | green beans, string beans, runner beans, wax beans, beansprout, coffee beans, vanilla beans, jelly beans, refried beans, baked beans
+beans | beans
+- | cooked spinach, frozen spinach, canned spinach, cooked kale, frozen kale, kale chip
+spinach | spinach
+kale | kale
+- | green onion, dried onion, spring onion, fried onion, crispy onion, caramelized onion, onion ring, onion flake
+onion | onion
+carrot | carrot
+- | dried mushroom, cooked mushroom, sauteed mushroom
+mushrooms | mushroom

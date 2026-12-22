@@ -3,7 +3,9 @@ package ingredient
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -11,13 +13,16 @@ import (
 	"github.com/TZdybel/dogear/internal/lang"
 )
 
+// RealCups are the weights of cups from package nutrition: see weights_test.go.
+var RealCups CupWeight
+
 func language(t testing.TB, code string) *Language {
 	t.Helper()
 	pack := lang.Get(code)
 	if pack == nil {
 		t.Fatalf("no language %q", code)
 	}
-	return New(pack)
+	return New(pack, RealCups)
 }
 
 // Each case: typed line | amount | unit | name | name after amount | remark | shown as.
@@ -90,9 +95,9 @@ var english = `
 2 tbsp butter|2|tbsp||butter||=
 2 tablespoons butter|2|tbsp||butter||2 tbsp butter
 1.5 kg potatoes|1.5|kg||potatoes||=
-1 1/2 cups milk|1.5|cup_250||milk||1½ cups milk
-1/2 cup sugar|0.5|cup_250||sugar||½ cup sugar
-¼ to ½ cup sugar|0.25-0.5|cup_250||sugar||¼–½ cup sugar
+1 1/2 cups milk|360|ml||milk|1½ cups|360 ml milk (1½ cups)
+1/2 cup sugar|100|g||sugar|½ cup|100 g sugar (½ cup)
+¼ to ½ cup sugar|50-100|g||sugar|¼–½ cup|50–100 g sugar (¼–½ cup)
 2 to 3 cloves garlic|2-3|clove||garlic||2–3 cloves garlic
 3 eggs|3|||eggs||=
 1 or 2 onions|1-2|||onions||1–2 onions
@@ -167,7 +172,7 @@ func packs(t *testing.T) map[string]*lang.Pack {
 // no two units share a word, except the two cups.
 func TestUnits(t *testing.T) {
 	for folder, pack := range packs(t) {
-		l, names := New(pack), map[string]string{}
+		l, names := New(pack, RealCups), map[string]string{}
 		complete := func(code string, u lang.Forms) {
 			for _, e := range l.Examples() {
 				form := map[string]string{"one": u.One, "few": u.Few, "many": u.Many, "other": u.Other}[e.Category]
@@ -205,7 +210,7 @@ func TestLines(t *testing.T) {
 			t.Error(err)
 			continue
 		}
-		l, count := New(pack), 0
+		l, count := New(pack, RealCups), 0
 		for row := range strings.Lines(string(table)) {
 			if row = strings.TrimSpace(row); row == "" || row[0] == '#' {
 				continue
@@ -237,6 +242,66 @@ func TestLines(t *testing.T) {
 	}
 }
 
+// TestTwoAmounts: a line with two amounts, one of them in a US unit, is
+// understood completely or stays as it is typed, whatever stands between them.
+func TestTwoAmounts(t *testing.T) {
+	for code, c := range map[string]struct {
+		units []string
+		name  string
+		and   []string
+	}{
+		"en": {[]string{"lb", "ounces", "fl. oz.", "cups", "g", "tbsp"}, "beef", []string{" and ", " plus ", " or "}},
+		"pl": {[]string{"funt", "uncje", "uncje płynu", "szklanka amerykańska", "g", "szklanki"}, "mąki", []string{" i ", " plus ", " lub "}},
+	} {
+		l := language(t, code)
+		var words []string
+		for word, unit := range l.units {
+			if Measured(unit) {
+				words = append(words, regexp.QuoteMeta(word))
+			}
+		}
+		slices.SortFunc(words, func(a, b string) int { return len(b) - len(a) })
+		amount := `[\d½][\s\-]*(?:` + strings.ReplaceAll(strings.Join(words, "|"), " ", `\.? `) + `)`
+		half := regexp.MustCompile(`(?i)^[^\pL\d½]*[\d,./-]*` + amount + `(?:\PL|$)|` + amount + `[^\pL\d]*$`)
+		separators := append([]string{" ", "/", " / ", ",", ", ", "; ", ";", ": ", "+", " + ", "-", " - ", "–", " – ", " & ", "|", " = ", "\\", ". "}, c.and...)
+		lines, sums := 0, 0
+		for _, first := range c.units {
+			for _, second := range c.units {
+				a, b := l.units[unitKey(first)], l.units[unitKey(second)]
+				if !slices.Contains(converted, a) && !slices.Contains(converted, b) {
+					continue
+				}
+				for _, separator := range separators {
+					for _, glue := range []string{" ", "", "-"} {
+						for _, n := range []string{"4", "4-6"} {
+							amounts := "1" + glue + first + separator + n + glue + second
+							for _, line := range []string{
+								amounts + " " + c.name, amounts + ", " + c.name, amounts + "/" + c.name, amounts + "/9 g " + c.name,
+								c.name + " " + amounts, c.name + ": " + amounts,
+							} {
+								lines++
+								p := l.Parse(line)
+								name := p.Name + p.NameAfterAmount
+								if name == line && p.Amount == nil {
+									continue
+								}
+								if a == "lb" && b == "oz" && !half.MatchString(name) && p.Unit == "g" && math.Abs(*p.Amount-453.6) > 5 {
+									sums++
+									continue
+								}
+								t.Errorf("%s: %q is %s %s of %q", code, line, amountText(p), p.Unit, name)
+							}
+						}
+					}
+				}
+			}
+		}
+		if lines < 20_000 || sums < 20 {
+			t.Errorf("%s: only %d lines and %d sums", code, lines, sums)
+		}
+	}
+}
+
 // TestPolishWordForms covers how units and names change with the amount.
 func TestPolishWordForms(t *testing.T) {
 	l := language(t, "pl")
@@ -250,18 +315,30 @@ func TestPolishWordForms(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	for row := range strings.Lines(polish) {
+	for row := range strings.Lines(polish + english) {
 		f.Add(strings.Split(row, "|")[0])
 	}
-	l := New(lang.Get("pl"))
+	for _, line := range []string{"jedna 400 g puszka fasoli", "one or two 14-ounce cans of beans", "1 cup (240 ml) milk (warm)", "2 cups (250 g) flour", "about 3 lb beef (1,500 g)", "2 fl. oz. cream"} {
+		f.Add(line)
+	}
+	languages := []*Language{New(lang.Get("pl"), RealCups), New(lang.Get("en"), RealCups)}
 	f.Fuzz(func(t *testing.T, line string) {
-		p := l.Parse(line)
-		if strings.TrimSpace(line) != "" && p.Name == "" && p.NameAfterAmount == "" {
-			t.Errorf("%q lost its name: %+v", line, p)
+		for _, l := range languages {
+			p := l.Parse(line)
+			if strings.TrimSpace(line) != "" && p.Name == "" && p.NameAfterAmount == "" {
+				t.Errorf("%q lost its name: %+v", line, p)
+			}
+			if p.AmountMax != nil && (p.Amount == nil || *p.AmountMax <= *p.Amount) {
+				t.Errorf("%q: bad range", line)
+			}
+			if !Known(p.Unit) {
+				t.Errorf("%q would be stored with the unit %s", line, p.Unit)
+			}
+			// A converted line must read back as what is stored.
+			if again := l.Parse(l.String(p)); slices.Contains(converted, l.read(line).Unit) &&
+				(l.String(again) != l.String(p) || again.Unit != p.Unit || again.Remark != p.Remark) {
+				t.Errorf("%q is shown as %q, which reads back as %+v", line, l.String(p), again)
+			}
 		}
-		if p.AmountMax != nil && (p.Amount == nil || *p.AmountMax <= *p.Amount) {
-			t.Errorf("%q: bad range", line)
-		}
-		_ = l.String(p)
 	})
 }

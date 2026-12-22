@@ -1,0 +1,5 @@
+# Names of foods for the table of US cups, as in the folders of real languages.
+#
+- | farun kuko
+flour | farun | farin
+milk | lakt

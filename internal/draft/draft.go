@@ -87,7 +87,7 @@ type builder struct {
 }
 
 func newBuilder(source string, words *lang.Pack) builder {
-	return builder{source: readable(source), words: words, lines: ingredient.New(words)}
+	return builder{source: readable(source), words: words, lines: ingredient.New(words, nutrition.TypedCup)}
 }
 
 // item is an ingredient on its way into a draft.
@@ -332,47 +332,29 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 		cup = &said
 	}
 	if parts := b.lines.Remark(p.Remark); ingredient.Measured(unit) {
+		rest := parts
 		quoted := p.Original
 		if heard {
 			quoted = quote
 		}
-		density, liquid := nutrition.GramsPerML(b.words, unit, p.Name)
-		var rest []string
-		for _, part := range parts {
-			m := part.Measure
-			switch {
-			case m != nil && cup == nil && ingredient.Cup(m.Unit) && !ingredient.Cup(unit) && !ingredient.Spoon(unit):
-				cup = cupOf(*m, quoted)
-				continue
-			case m == nil || !ingredient.Same(said, *m, density):
-				rest = append(rest, part.Text)
-				continue
-			}
-			// "2 szklanki (260 g) mąki", "1 lb (500 g)": what the author gives
-			// in grams is better than what we calculate. Millilitres are so
-			// only for liquids and foods that we don't know.
-			weight := ingredient.Weight(m.Unit)
-			if ingredient.Metric(unit) || ingredient.Spoon(unit) || !ingredient.Metric(m.Unit) {
-				continue
-			}
-			if !weight && !liquid && density > 0 {
-				// "1 szklanka (200 ml) cukru" is a smaller glass than ours.
-				ours := *said.Amount * ingredient.Size(unit)
-				if !ingredient.Weight(unit) && math.Abs(*m.Amount*ingredient.Size(m.Unit)-ours) > ours/20 {
-					rest = append(rest, part.Text)
-				}
-				continue
-			}
-			m.Original = p.Original
-			if better != nil && (weight == liquid || ingredient.Weight(better.Unit) != liquid) {
-				continue // the one before is as good
-			}
-			if found, from := proven(*m, m.Unit); found == m.Unit && from != store.Guessed {
-				better, out.Source = m, from
+		if !ingredient.Cup(unit) && !ingredient.Spoon(unit) {
+			var found *ingredient.RemarkPart
+			if found, rest = ingredient.CutCup(parts); found != nil {
+				cup = cupOf(*found.Measure, quoted)
 			}
 		}
+		density, liquid := nutrition.GramsPerML(b.words, unit, p.Name)
+		rest, better = ingredient.Repeated(said, rest, density, liquid, func(m ingredient.Parts) bool {
+			m.Original = p.Original
+			found, from := proven(m, m.Unit)
+			if found != m.Unit || from == store.Guessed {
+				return false
+			}
+			out.Source = from
+			return true
+		})
 		if len(rest) < len(parts) {
-			if p.Remark = strings.Join(rest, ", "); repeats(p.Name+" "+p.NameAfterAmount, p.Remark) {
+			if p.Remark = ingredient.JoinRemark(rest); repeats(p.Name+" "+p.NameAfterAmount, p.Remark) {
 				p.Remark = ""
 			}
 		}
@@ -390,7 +372,7 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 		out.Source, out.Quote = store.Guessed, ""
 	}
 	if cup != nil {
-		p.Remark = strings.TrimPrefix(p.Remark+", "+b.lines.Measure(*cup), ", ")
+		p.Remark = ingredient.AddRemark(p.Remark, b.lines.Measure(*cup))
 	}
 	if p.Unit == "" && *p.Amount == 1 && p.AmountMax == nil && p.Name != "" {
 		p.NameAfterAmount = p.Name // "1 szalotka": after one, always the basic form

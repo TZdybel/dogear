@@ -17,6 +17,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
+	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 )
@@ -117,7 +118,7 @@ func TestExport(t *testing.T) {
 		}
 	}
 	// A recipe that is deleted for good meanwhile doesn't break the rest.
-	lost := &server{Options: Options{Store: st, Pictures: noPictures{}, Settings: openSettings(t, st, settings.Options{}), Logger: slog.New(slog.DiscardHandler)}, ingredients: map[string]*ingredient.Language{"pl": ingredient.New(lang.Get("pl"))}}
+	lost := &server{Options: Options{Store: st, Pictures: noPictures{}, Settings: openSettings(t, st, settings.Options{}), Logger: slog.New(slog.DiscardHandler)}, ingredients: map[string]*ingredient.Language{"pl": ingredient.New(lang.Get("pl"), nutrition.TypedCup)}}
 	if _, err := lost.export(ctx, io.Discard, []int64{id, 99}, now); err != nil {
 		t.Errorf("with a recipe and a picture gone: %v", err)
 	}
