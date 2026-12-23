@@ -185,7 +185,7 @@ func TestSimilarPolishNames(t *testing.T) {
 	}
 	for name, want := range map[string]float64{"bagietka": 250, "kajzerka": 60, "sałata": 250, "liście sałaty": 10, "pomidorki": 15, "pomidory": 150, "granat": 200, "pestki granatu": 0} {
 		grams := 0.0
-		if e := Of(recipe(nil, ing(name, "", 1, "")), nil); len(e.Lines) > 0 {
+		if e := estimate(recipe(nil, ing(name, "", 1, "")), nil); len(e.Lines) > 0 {
 			grams = e.Lines[0].Grams
 		}
 		if grams != want {
@@ -334,10 +334,10 @@ func TestWordsThatMatter(t *testing.T) {
 // TestEnglishRecipe: calories need no AI and are those of the same recipe in
 // Polish.
 func TestEnglishRecipe(t *testing.T) {
-	pl := Of(recipe(ptr(8), ing("mąka pszenna", "g", 240, ""), ing("jajko", "", 2, ""), ing("cukier", "cup_250", 0.5, ""), ing("masło", "g", 115, ""), ing("mleko", "tbsp", 2, "")), nil)
+	pl := estimate(recipe(ptr(8), ing("mąka pszenna", "g", 240, ""), ing("jajko", "", 2, ""), ing("cukier", "cup_250", 0.5, ""), ing("masło", "g", 115, ""), ing("mleko", "tbsp", 2, "")), nil)
 	r := recipe(ptr(8), ing("all-purpose flour", "g", 240, ""), ing("large eggs", "", 2, ""), ing("sugar", "cup_250", 0.5, ""), ing("unsalted butter", "g", 115, ""), ing("milk", "tbsp", 2, ""))
 	r.Language = "en"
-	en := Of(r, nil)
+	en := estimate(r, nil)
 	if !en.Enough || len(en.Lines) != 5 || len(en.Unknown)+len(en.Skipped) != 0 || en.Total.Kcal < 250 || math.Abs(en.Total.Kcal-pl.Total.Kcal) > pl.Total.Kcal/50 {
 		t.Errorf("%+v\nin Polish %+v", en, pl)
 	}
@@ -351,16 +351,16 @@ func TestEnglishRecipe(t *testing.T) {
 // TestPacks: the table has the packs of Polish shops. An American one has
 // another size, which the AI knows. What is in the food stays ours.
 func TestPacks(t *testing.T) {
-	if e := Of(recipe(nil, ing("serek śmietankowy", "pack", 1, "")), nil); len(e.Lines) != 1 || !near(e.Lines[0].Grams, 125) {
+	if e := estimate(recipe(nil, ing("serek śmietankowy", "pack", 1, "")), nil); len(e.Lines) != 1 || !near(e.Lines[0].Grams, 125) {
 		t.Errorf("in Polish %+v", e)
 	}
 	r := recipe(nil, ing("cream cheese", "pack", 1, ""))
 	r.Language = "en"
-	if e := Of(r, nil); !reflect.DeepEqual(e.Unknown, []string{"cream cheese"}) {
+	if e := estimate(r, nil); !reflect.DeepEqual(e.Unknown, []string{"cream cheese"}) {
 		t.Errorf("in English %+v", e)
 	}
 	key := store.FoodKey{Language: "en", Name: "cream cheese", Unit: "pack"}
-	if e := Of(r, Foods{key: {FoodKey: key, Known: true, Kcal: 999, Grams: 226, Model: "test"}}); len(e.Lines) != 1 || !near(e.Lines[0].Kcal, 226*3.5) || !e.Lines[0].AI {
+	if e := estimate(r, Foods{key: {FoodKey: key, Known: true, Kcal: 999, Grams: 226, Model: "test"}}); len(e.Lines) != 1 || !near(e.Lines[0].Kcal, 226*3.5) || !e.Lines[0].AI {
 		t.Errorf("with an answer %+v", e)
 	}
 }
@@ -404,6 +404,11 @@ func ing(name, unit string, amount float64, source store.AmountSource) store.Ing
 	return i
 }
 
+// estimate is Of with the lines of the recipe's language.
+func estimate(r *store.Recipe, foods Foods) Estimate {
+	return Of(r, foods, ingredient.New(lang.Of(r.Language), TypedCup))
+}
+
 func recipe(servings *int, list ...store.Ingredient) *store.Recipe {
 	return &store.Recipe{Language: "pl", Servings: servings, Sections: []store.Section{{Ingredients: list}}}
 }
@@ -411,7 +416,7 @@ func recipe(servings *int, list ...store.Ingredient) *store.Recipe {
 func near(a, b float64) bool { return math.Abs(a-b) < 0.01 }
 
 func TestOf(t *testing.T) {
-	e := Of(recipe(ptr(2),
+	e := estimate(recipe(ptr(2),
 		ing("mąka pszenna", "g", 200, store.Stated),
 		ing("jajko", "", 2, ""),
 		ing("sól", ingredient.ToTaste, 0, store.Stated),
@@ -431,10 +436,10 @@ func TestOf(t *testing.T) {
 		t.Errorf("lines %+v", e.Lines)
 	}
 
-	if e := Of(recipe(nil, ing("mąka", "g", 100, store.FromVideo)), nil); e.PerServing || !e.Unchecked || !near(e.Total.Kcal, 364) {
+	if e := estimate(recipe(nil, ing("mąka", "g", 100, store.FromVideo)), nil); e.PerServing || !e.Unchecked || !near(e.Total.Kcal, 364) {
 		t.Errorf("without servings: %+v", e)
 	}
-	if e := Of(recipe(nil, ing("masło", "g", 100, store.Confirmed), ing("sól", "tsp", 1, store.Guessed)), nil); e.Unchecked {
+	if e := estimate(recipe(nil, ing("masło", "g", 100, store.Confirmed), ing("sól", "tsp", 1, store.Guessed)), nil); e.Unchecked {
 		t.Error("a guess without calories needs no warning")
 	}
 }
@@ -452,7 +457,7 @@ func TestEnough(t *testing.T) {
 		{[]store.Ingredient{ing("woda", "l", 1, "")}, false}, // nothing to show
 		{nil, false},
 	} {
-		if e := Of(recipe(nil, c.list...), nil); e.Enough != c.want {
+		if e := estimate(recipe(nil, c.list...), nil); e.Enough != c.want {
 			t.Errorf("%d ingredients: enough = %v", len(c.list), e.Enough)
 		}
 	}
@@ -470,7 +475,7 @@ func TestRememberedFoods(t *testing.T) {
 	add(store.Food{Known: true, Kcal: 999, Grams: 1}, "masło", "g")                               // the table comes first
 	add(store.Food{Known: true, Kcal: 999, Protein: 1, Fat: 1, Carbs: 1, Grams: 12}, "por", "cm") // only the weight is needed
 
-	e := Of(recipe(nil, ing("twaróg", "g", 200, ""), ing("masło", "g", 100, ""), ing("por", "cm", 10, ""), ing("coś", "g", 5, ""), ing("skyr", "g", 5, "")), foods)
+	e := estimate(recipe(nil, ing("twaróg", "g", 200, ""), ing("masło", "g", 100, ""), ing("por", "cm", 10, ""), ing("coś", "g", 5, ""), ing("skyr", "g", 5, "")), foods)
 	if len(e.Lines) != 3 || !near(e.Lines[0].Kcal, 260) || !e.Lines[0].AI || !near(e.Lines[1].Kcal, 717) || e.Lines[1].AI ||
 		!near(e.Lines[2].Grams, 120) || !near(e.Lines[2].Kcal, 1.2*61) || !e.Lines[2].AI {
 		t.Errorf("lines %+v", e.Lines)
@@ -483,7 +488,7 @@ func TestRememberedFoods(t *testing.T) {
 	for language, want := range map[string][]string{"en": {"masło"}, "pl": {"butter"}, "xx": {"butter", "masło"}} {
 		r := recipe(nil, ing("butter", "g", 100, ""), ing("masło", "g", 100, ""))
 		r.Language = language
-		if e := Of(r, nil); !reflect.DeepEqual(e.Unknown, want) {
+		if e := estimate(r, nil); !reflect.DeepEqual(e.Unknown, want) {
 			t.Errorf("unknown in %s: %q, want %q", language, e.Unknown, want)
 		}
 	}

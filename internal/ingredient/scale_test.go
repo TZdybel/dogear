@@ -135,7 +135,7 @@ func TestCheckForms(t *testing.T) {
 
 // TestScaleTypedCups: a US cup that was typed is grams with the cup in
 // brackets, and both follow the servings. A cup of 250 ml, as version 1.3.0
-// stored the same words, is still shown as cups.
+// stored the same words, stays cups here: Show converts it.
 func TestScaleTypedCups(t *testing.T) {
 	en := language(t, "en")
 	typed := en.Parse("2 cups flour")

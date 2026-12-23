@@ -27,6 +27,7 @@
     <section class="cook" aria-labelledby="steps">
       <h2 id="steps">{{t "steps"}}</h2>
       <ol class="steps">{{range .Steps}}<li>{{if .Mark}}<span><span class="unchecked {{.Mark}}">{{.Text}}</span>{{template "unchecked-word" .Mark}}</span>{{else}}{{.Text}}{{end}}</li>{{end}}</ol>
+      {{if .StepsMetric}}<p class="scaled muted">{{t "steps_not_scaled_times"}}</p>{{end}}
     </section>
     {{end}}
     {{template "nutrition" .Nutrition}}

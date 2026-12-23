@@ -146,9 +146,9 @@ func TestScaledBrackets(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := recipeAddress(id)
-	wantText(t, body(t, h, at, nil), "(przesiana, 2 szklanki amerykańskie)", "(400 g)")
-	wantText(t, body(t, h, at+"?servings=4", nil), "<b>480\u00a0g</b> mąki", "(przesiana, 4 szklanki amerykańskie)", "<b>2\u00a0puszki</b> pomidorów", "(400 g)")
-	wantText(t, body(t, h, at+"/shopping?servings=4", nil), "(przesiana, 4 szklanki amerykańskie)", "(400 g)")
+	wantText(t, body(t, h, at, nil), "(przesiana, 2\u00a0szklanki amerykańskie)", "(400\u00a0g)")
+	wantText(t, body(t, h, at+"?servings=4", nil), "<b>480\u00a0g</b> mąki", "(przesiana, 4\u00a0szklanki amerykańskie)", "<b>2\u00a0puszki</b> pomidorów", "(400\u00a0g)")
+	wantText(t, body(t, h, at+"/shopping?servings=4", nil), "480 g mąki (przesiana)", "(400 g)")
 	wantText(t, body(t, h, at+"/edit", nil), ">240 g mąki (przesiana, 2 szklanki amerykańskie)</textarea>")
 	if after, err := st.GetRecipe(ctx, id); err != nil || !reflect.DeepEqual(before, after) {
 		t.Errorf("stored as %+v, was %+v, %v", after, before, err)

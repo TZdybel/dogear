@@ -80,8 +80,8 @@ func TestTypedCups(t *testing.T) {
 	if got := r.Sections[0].Ingredients; r.Language != "en" || !reflect.DeepEqual(got, want) {
 		t.Errorf("stored in %s as %+v", r.Language, got)
 	}
-	wantText(t, body(t, h, at, nil), "<b>480\u00a0ml</b> kale chips", "<b>240\u00a0g</b> flour", "(2 cups)")
-	wantText(t, body(t, h, at+"?servings=3", nil), "<b>720\u00a0ml</b> kale chips", "<b>360\u00a0g</b> flour", "(3 cups)")
+	wantText(t, body(t, h, at, nil), "<b>480\u00a0ml</b> kale chips", "<b>240\u00a0g</b> flour", "(2\u00a0cups)")
+	wantText(t, body(t, h, at+"?servings=3", nil), "<b>720\u00a0ml</b> kale chips", "<b>360\u00a0g</b> flour", "(3\u00a0cups)")
 
 	// Without a key nobody is asked.
 	wantText(t, body(t, h, at, nil), "still looking up: kale chips")

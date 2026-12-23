@@ -64,7 +64,7 @@ func TestFirstStart(t *testing.T) {
 	st := openStore(t)
 	s, log := open(t, st, Options{})
 	v := s.Current()
-	if v.Language != "en" || v.Translator.Lang() != "en" || v.GeminiModel != "" ||
+	if v.Language != "en" || v.Translator.Lang() != "en" || v.Units != Imperial || v.GeminiModel != "" ||
 		!v.ShoppingListButton || !v.BrowserOnlyNote || v.ShoppingList != "" || v.HomeAssistantURL != "" || v.HomeAssistant != nil {
 		t.Errorf("defaults: %+v", v)
 	}
@@ -72,7 +72,7 @@ func TestFirstStart(t *testing.T) {
 		t.Errorf("stored %v, logged %s", got, log)
 	}
 	// Saving the form as it is changes nothing either.
-	save(t, s, map[Key]string{Language: "en", ShoppingListButton: "true", ShoppingList: "", HomeAssistantURL: " ", GeminiModel: ""})
+	save(t, s, map[Key]string{Language: "en", Units: "imperial", ShoppingListButton: "true", ShoppingList: "", HomeAssistantURL: " ", GeminiModel: ""})
 	if got := stored(t, st); len(got) != 0 {
 		t.Errorf("defaults were stored: %v", got)
 	}
@@ -122,7 +122,7 @@ func TestStoredValueWins(t *testing.T) {
 func TestBadStoredValue(t *testing.T) {
 	st := openStore(t)
 	bad := map[string]string{
-		"language": "xx", "gemini_model": "../x", "shopping_list_button": "", "browser_only_note": "?", "shopping_list": "light.kitchen", "ha_url": "http://a:pass-word@b",
+		"language": "xx", "gemini_model": "../x", "shopping_list_button": "", "browser_only_note": "?", "units": "cups", "shopping_list": "light.kitchen", "ha_url": "http://a:pass-word@b",
 		"from_a_newer_version": "?",
 	}
 	if err := st.SaveSettings(ctx, bad); err != nil {
@@ -303,6 +303,54 @@ func TestTranslated(t *testing.T) {
 	}
 	if len(seen) != len(i18n.Languages()) || seen["language_name"] {
 		t.Errorf("%v", seen)
+	}
+}
+
+// TestUnits: they follow the language until someone chooses, and stay after that.
+func TestUnits(t *testing.T) {
+	st := openStore(t)
+	s, _ := open(t, st, Options{})
+	is := func(want string, inDatabase bool) {
+		t.Helper()
+		value, there := stored(t, st)["units"]
+		if got := s.Current().Units; got != want || there != inDatabase || there && value != want {
+			t.Errorf("%s counts and %q is stored, want %s", got, value, want)
+		}
+	}
+	is(Imperial, false)
+	save(t, s, map[Key]string{Language: "pl"})
+	is(Metric, false)
+	save(t, s, map[Key]string{Units: "metric"}) // the form as it was
+	is(Metric, false)
+	save(t, s, map[Key]string{Language: "en"})
+	is(Imperial, false)
+	save(t, s, map[Key]string{Units: " Metric "})
+	is(Metric, true)
+	for _, language := range []string{"pl", "en"} {
+		save(t, s, map[Key]string{Language: language})
+		is(Metric, true)
+	}
+	s, _ = open(t, st, Options{Start: map[Key]string{Language: "pl"}}) // also after a restart
+	is(Metric, true)
+	save(t, s, map[Key]string{Units: "imperial"})
+	is(Imperial, true)
+
+	// Both at once: what is chosen counts, and not the language of before.
+	for range 20 { // the order of a map is random
+		st = openStore(t)
+		s, _ = open(t, st, Options{Start: map[Key]string{Language: "pl"}})
+		save(t, s, map[Key]string{Language: "en", Units: "metric"})
+		is(Metric, true)
+	}
+	// Every version before had no such setting.
+	st = openStore(t)
+	if err := st.SaveSettings(ctx, map[string]string{"language": "pl"}); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = open(t, st, Options{})
+	is(Metric, false)
+	if got := initial(Units, "de"); got != Metric {
+		t.Errorf("a language without recipes starts with %s", got)
 	}
 }
 

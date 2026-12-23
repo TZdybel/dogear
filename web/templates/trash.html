@@ -36,6 +36,19 @@
       <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
     </form>
   </section>
+  <section class="card-box" id="units">
+    <h2>{{t "units_label"}}</h2>
+    {{if eq .Saved "units"}}{{template "setting-saved"}}{{end}}
+    <form method="post" action="/settings#units" autocomplete="off" data-choice>
+      <fieldset class="field"><legend class="sr-only">{{t "units_label"}}</legend>
+        <p class="hint">{{t "units_text"}}</p>
+        <div class="pills">{{range .Units}}
+          <label class="pill"><input class="sr-only" type="radio" name="units" value="{{.Value}}"{{if .On}} checked{{end}}><span>{{.Text}}</span></label>{{end}}
+        </div>
+      </fieldset>
+      <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
+    </form>
+  </section>
   <section class="card-box" id="shopping-list">
     <h2>{{t "shopping_title"}}</h2>
     {{if eq .Saved "shopping-list"}}{{template "setting-saved"}}{{end}}

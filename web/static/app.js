@@ -584,7 +584,7 @@ function setUpShopping() {
 function tidyAddress() {
   const url = new URL(location.href);
   const before = url.search;
-  for (const name of ["saved", "restored", "trashed", "added", "existing", "started", "removed", "error", "loaded", "links", "known", "broken"]) url.searchParams.delete(name);
+  for (const name of ["saved", "restored", "trashed", "added", "existing", "started", "removed", "error", "loaded", "links", "known", "broken", "changed"]) url.searchParams.delete(name);
   if (url.search !== before) history.replaceState(history.state, "", url);
 }
 

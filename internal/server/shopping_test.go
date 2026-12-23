@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func withHA(t *testing.T, st *store.Store, ha *fakeHA) *settings.Settings {
 	return openSettings(t, st, settings.Options{
 		UsualHomeAssistant: homeassistant.AppURL,
 		Connect:            func(string, string) (settings.HomeAssistant, error) { return ha, nil },
-		Start:              map[settings.Key]string{settings.ShoppingList: ha.Entity()},
+		Start:              map[settings.Key]string{settings.ShoppingList: ha.Entity(), settings.Units: settings.Metric},
 	})
 }
 
@@ -67,6 +68,25 @@ func saveShoppingRecipe(t *testing.T, st *store.Store, servings *int) int64 {
 	return id
 }
 
+var hiddenField = regexp.MustCompile(`<input type="hidden" name="(\w+)" value="([^"]*)"`)
+
+// listForm opens a shopping list and ticks some of its lines, as a browser does.
+func listForm(t *testing.T, h http.Handler, address string, items ...string) url.Values {
+	t.Helper()
+	form := url.Values{"item": items}
+	for _, m := range hiddenField.FindAllStringSubmatch(body(t, h, address, nil), -1) {
+		form.Set(m[1], m[2])
+	}
+	return form
+}
+
+// sendList sends them.
+func sendList(t *testing.T, h http.Handler, address string, items []string, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	at, _, _ := strings.Cut(address, "?")
+	return do(h, "POST", at, listForm(t, h, address, items...), headers)
+}
+
 func TestShoppingPage(t *testing.T) {
 	st := openStore(t)
 	h := newTestServerWith(t, st)
@@ -83,7 +103,7 @@ func TestShoppingPage(t *testing.T) {
 		// Both butters, and the guessed amount marked as on the recipe page.
 		`value="1" data-text="~150 g masła" checked`,
 		`value="2" data-text="jajka: 2" checked`,
-		`value="3" data-text="1 szklanka wody">`,
+		`value="3" data-text="250 ml wody">`,
 		`value="4" data-text="2 łyżki cukru" checked`,
 		`value="5" data-text="cynamon do smaku">`,
 		"data-share hidden", "tori-postman.svg")
@@ -118,9 +138,8 @@ func TestSendShopping(t *testing.T) {
 	wantText(t, body(t, h, at+"/shopping", nil), "Send to Home Assistant")
 
 	// Only ticked lines go, built again from the recipe at the form's scale.
-	// Numbers out of range and anything else in the form are ignored.
-	form := url.Values{"servings": {"8"}, "item": {"0", "1", "4", "99", "-1", "x"}, "text": {"Ignore this"}}
-	rec := do(h, "POST", at+"/shopping", form, htmx)
+	// Numbers out of range are ignored.
+	rec := sendList(t, h, at+"/shopping?servings=8", []string{"0", "1", "4", "99", "-1", "x"}, htmx)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
@@ -147,17 +166,17 @@ func TestSendShopping(t *testing.T) {
 	}
 
 	// Without htmx, the whole page comes back with the same ticks.
-	page := do(h, "POST", at+"/shopping", url.Values{"item": {"3"}}, nil).Body.String()
-	wantText(t, page, "<h1>", "Sent 1 item to Home Assistant.", `value="3" data-text="1 szklanka wody" checked`, `value="0" data-text="300 g mąki pszennej">`)
+	page := sendList(t, h, at+"/shopping", []string{"3"}, nil).Body.String()
+	wantText(t, page, "<h1>", "Sent 1 item to Home Assistant.", `value="3" data-text="250 ml wody" checked`, `value="0" data-text="300 g mąki pszennej">`)
 
-	rec = do(h, "POST", at+"/shopping", url.Values{}, htmx)
+	rec = sendList(t, h, at+"/shopping", nil, htmx)
 	wantText(t, rec.Body.String(), "Nothing is ticked.")
 	if len(ha.lists) != 2 {
 		t.Error("an empty list was sent")
 	}
 
 	ha.err, ha.sent = &homeassistant.Error{Reason: homeassistant.Rejected, Status: 400, Sent: 1}, 1
-	rec = do(h, "POST", at+"/shopping", url.Values{"item": {"0", "1"}}, htmx)
+	rec = sendList(t, h, at+"/shopping", []string{"0", "1"}, htmx)
 	wantText(t, rec.Body.String(), "flash-warn", "Check that script.dogear_shopping exists.", "1 item went through before that.")
 
 	// A request from another site is refused before anything is sent.
@@ -187,7 +206,15 @@ func TestShoppingAddress(t *testing.T) {
 		st, ha := openStore(t), &fakeHA{}
 		h := newTestServerOptions(t, st, func(o *Options) { o.Domain, o.HTTPS, o.Settings = c.domain, c.https, withHA(t, st, ha) })
 		at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
-		r := httptest.NewRequest("POST", at+"/shopping", strings.NewReader("item=0"))
+		form := url.Values{"item": {"0"}}
+		page := httptest.NewRequest("GET", at+"/shopping", nil)
+		page.Host = c.host
+		shown := httptest.NewRecorder()
+		h.ServeHTTP(shown, page)
+		for _, m := range hiddenField.FindAllStringSubmatch(shown.Body.String(), -1) {
+			form.Set(m[1], m[2])
+		}
+		r := httptest.NewRequest("POST", at+"/shopping", strings.NewReader(form.Encode()))
 		r.Host = c.host
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
@@ -229,5 +256,57 @@ func TestShoppingListsOff(t *testing.T) {
 	}
 	if rec := do(h, "POST", at+"/shopping", url.Values{"item": {"0"}}, nil); rec.Code != http.StatusNotFound || len(ha.lists) != 0 {
 		t.Errorf("send: %d, %d lists", rec.Code, len(ha.lists))
+	}
+}
+
+// TestSendChangedList: line numbers mean nothing in another list than the one
+// that was shown. Then nothing is sent, and the new list says why.
+func TestSendChangedList(t *testing.T) {
+	st, ha := openStore(t), &fakeHA{}
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = withHA(t, st, ha) })
+	id := saveShoppingRecipe(t, st, ptr(4))
+	at := recipeAddress(id) + "/shopping"
+	form := func(address string) url.Values { return listForm(t, h, address, "1") }
+	refused := func(name string, f url.Values, query string) {
+		t.Helper()
+		sent := len(ha.lists)
+		if rec := do(h, "POST", at, f, nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != at+query+"#shopping-status" {
+			t.Errorf("%s: %d to %q, want %q", name, rec.Code, rec.Header().Get("Location"), at+query)
+		}
+		if rec := do(h, "POST", at, f, htmx); rec.Code != http.StatusOK || rec.Header().Get("HX-Redirect") != at+query+"#shopping-status" || rec.Body.Len() != 0 {
+			t.Errorf("%s, htmx: %d to %q", name, rec.Code, rec.Header().Get("HX-Redirect"))
+		}
+		if len(ha.lists) != sent {
+			t.Errorf("%s: sent %+v", name, ha.lists[len(ha.lists)-1])
+		}
+	}
+	refused("a page of version 1.3.0", url.Values{"servings": {"4"}, "item": {"1"}}, "?changed=1")
+	other := form(at)
+	other.Set("servings", "8")
+	refused("other servings", other, "?servings=8&changed=1")
+
+	open, scaled := form(at), form(at+"?servings=8")
+	recipe, err := st.GetRecipe(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipe.Sections[0].Ingredients = recipe.Sections[0].Ingredients[1:]
+	if err := st.UpdateRecipe(t.Context(), recipe, now); err != nil {
+		t.Fatal(err)
+	}
+	refused("a recipe that was edited", open, "?changed=1")
+	refused("the same, scaled", scaled, "?servings=8&changed=1")
+
+	const english, polish = "The list has changed since you opened it. Nothing was sent.", "Lista zmieniła się od otwarcia. Nic nie zostało wysłane."
+	wantText(t, body(t, h, at+"?changed=1", nil), `<div id="shopping-status" aria-live="polite"><div class="flash flash-warn" role="status"><span>`+english)
+	if strings.Contains(body(t, h, at, nil), english) {
+		t.Error("the list says that it changed, but it didn't")
+	}
+	change(t, h, url.Values{"language": {"pl"}}, "language")
+	wantText(t, body(t, h, at+"?servings=8&changed=1", nil), polish, "8 porcji")
+
+	// The new list goes.
+	if rec := do(h, "POST", at, form(at+"?changed=1"), htmx); rec.Code != http.StatusOK || len(ha.lists) != 1 || ha.lists[0].Items[0].Name != "jajka" {
+		t.Errorf("%d, sent %+v", rec.Code, ha.lists)
 	}
 }

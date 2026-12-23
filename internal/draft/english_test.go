@@ -210,13 +210,13 @@ func TestEnglishTemperatures(t *testing.T) {
 		"until 165°F inside": "until 74°C inside", "Bake at 180°C.": "Bake at 180°C.", "Cook for 20 to 30 minutes.": "Cook for 20 to 30 minutes.",
 		"Fry 12 fritters.": "Fry 12 fritters.", "350 g flour": "350 g flour", "Cut into 24 Fingers": "Cut into 24 Fingers", "at 350 degrees": "at 350 degrees",
 	} {
-		if got := b.heat.celsius(in); got != want {
+		if got := b.heat.Celsius(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
 	// Both of the plan's examples in Polish steps.
 	b = newBuilder("", lang.Get("pl"))
-	if got := b.heat.celsius("Piecz w 350F/180C."); got != "Piecz w 180°C." {
+	if got := b.heat.Celsius("Piecz w 350F/180C."); got != "Piecz w 180°C." {
 		t.Error(got)
 	}
 }

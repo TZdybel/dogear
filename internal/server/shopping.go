@@ -2,7 +2,10 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,6 +13,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/homeassistant"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -32,6 +36,8 @@ type shoppingPage struct {
 	Scale         string // "4 servings" or "×2", or ""
 	Servings      string // the scale again, for the form
 	Times         string
+	Units         string // the units of the lines, so that the same ones are sent
+	List          string // tells whether the lines are still these when they are sent
 	Items         []shoppingItem
 	HomeAssistant bool
 	Status        *flash // after sending
@@ -73,16 +79,16 @@ func (s *server) nameForms(ctx context.Context, recipe *store.Recipe, sc scale) 
 // amounts the recipe page shows at the same scale. Lines of the same thing
 // are added together where that can't go wrong, and staples such as salt
 // start unticked.
-func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scale) []shoppingItem {
+func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scale, units string) []shoppingItem {
 	type entry struct {
-		parts   ingredient.Parts
+		ingredient.Purchase
 		guessed bool
 	}
-	lines, forms := s.lines(recipe.Language), s.nameForms(ctx, recipe, sc)
+	lines, view := s.lines(recipe.Language), s.view(ctx, recipe, sc, units)
 	var entries []entry
-	add := func(p ingredient.Parts, guessed bool) {
+	add := func(p ingredient.Purchase, guessed bool) {
 		for k, e := range entries {
-			if sum, ok := ingredient.Add(e.parts, p); ok {
+			if sum, ok := e.Add(p); ok {
 				entries[k] = entry{sum, e.guessed || guessed}
 				return
 			}
@@ -91,14 +97,15 @@ func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scal
 	}
 	for _, sec := range recipe.Sections {
 		for _, i := range sec.Ingredients {
-			add(lines.Scale(i.Parts, sc.factor(), forms), i.Source == store.Guessed)
+			add(lines.ToBuy(i.Parts, view), i.Source == store.Guessed)
 		}
 	}
 	items := make([]shoppingItem, 0, len(entries))
 	for k, e := range entries {
-		name, quantity := lines.Shopping(e.parts)
-		line := lines.Format(e.parts)
-		if e.guessed && e.parts.Amount != nil {
+		p := e.Shown()
+		name, quantity := lines.Shopping(p)
+		line := lines.Format(p)
+		if e.guessed && p.Amount != nil {
 			// As on the recipe page: nobody has checked this amount.
 			line.Amount = "~" + line.Amount
 			if quantity != "" {
@@ -112,19 +119,30 @@ func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scal
 		items = append(items, shoppingItem{
 			Item:    homeassistant.Item{Name: name, Quantity: quantity, Text: text},
 			Index:   k,
-			Checked: !lines.Staple(e.parts),
+			Checked: !lines.Staple(p),
 		})
 	}
 	return items
 }
 
-func (s *server) shoppingPage(r *http.Request, recipe *store.Recipe, sc scale, items []shoppingItem) shoppingPage {
+// fingerprint changes with every line of a list, and with their order.
+func fingerprint(items []shoppingItem) string {
+	sum := sha256.New()
+	for _, i := range items {
+		_, _ = fmt.Fprintf(sum, "%q %q %q\n", i.Name, i.Quantity, i.Text)
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:16])
+}
+
+func (s *server) shoppingPage(r *http.Request, recipe *store.Recipe, sc scale, units string, items []shoppingItem) shoppingPage {
 	t := s.tr()
 	p := shoppingPage{
 		page:          s.page(r, "", t.T("shopping_title")),
 		ID:            recipe.ID,
 		RecipeTitle:   recipe.Title,
 		Back:          recipeAddress(recipe.ID) + sc.query(),
+		Units:         units,
+		List:          fingerprint(items),
 		Items:         items,
 		HomeAssistant: s.set.HomeAssistant != nil,
 	}
@@ -153,11 +171,15 @@ func (s *server) handleShopping(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sc := readScale(r.URL.Query(), recipe.Servings)
-	s.render(w, http.StatusOK, "shopping", s.shoppingPage(r, recipe, sc, s.shoppingList(r.Context(), recipe, sc)))
+	p := s.shoppingPage(r, recipe, sc, s.set.Units, s.shoppingList(r.Context(), recipe, sc, s.set.Units))
+	if r.URL.Query().Has("changed") {
+		p.Status = &flash{Kind: "warn", Text: s.tr().T("shopping_changed")} // the next answer replaces it
+	}
+	s.render(w, http.StatusOK, "shopping", p)
 }
 
 // handleSendShopping sends the ticked items to Home Assistant. The form says
-// only which lines are ticked; the items are built again from the recipe, so
+// only which lines are ticked, and which list they are from; the items are built again from the recipe, so
 // nothing else a request holds reaches Home Assistant.
 func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 	ha := s.set.HomeAssistant
@@ -174,7 +196,29 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 	}
 	t := s.tr()
 	sc := readScale(r.PostForm, recipe.Servings)
-	items := s.shoppingList(r.Context(), recipe, sc)
+	// Someone may have changed the units since the page was opened. The lines
+	// can be others then, because fewer or more of them add up.
+	units, err := settings.Check(settings.Units, r.PostForm.Get("units"))
+	if err != nil {
+		units = s.set.Units
+	}
+	items := s.shoppingList(r.Context(), recipe, sc, units)
+	if r.PostForm.Get("list") != fingerprint(items) {
+		// The recipe was changed since, or the page is from an older version. The
+		// numbers would mean other lines, so the person ticks the new list.
+		address := shoppingAddress(recipe.ID, sc)
+		if strings.Contains(address, "?") {
+			address += "&changed=1#shopping-status"
+		} else {
+			address += "?changed=1#shopping-status"
+		}
+		if fromHTMX(r) {
+			w.Header().Set("HX-Redirect", address)
+			return
+		}
+		http.Redirect(w, r, address, http.StatusSeeOther) //nolint:gosec // always our own page: the only variable parts are numbers
+		return
+	}
 	ticked := map[int]bool{}
 	for _, v := range r.PostForm["item"] {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 && n < len(items) {
@@ -215,7 +259,7 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusOK, "shopping-status", &status)
 		return
 	}
-	p := s.shoppingPage(r, recipe, sc, items)
+	p := s.shoppingPage(r, recipe, sc, units, items)
 	p.Status = &status
 	s.render(w, http.StatusOK, "shopping", p)
 }

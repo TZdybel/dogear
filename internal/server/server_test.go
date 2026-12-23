@@ -84,7 +84,8 @@ func newTestServerOptions(t *testing.T, st *store.Store, change func(*Options)) 
 	}
 	change(&opts)
 	if opts.Settings == nil {
-		opts.Settings = openSettings(t, st, settings.Options{})
+		// The tests are in English and mostly name metric amounts.
+		opts.Settings = openSettings(t, st, settings.Options{Start: map[settings.Key]string{settings.Units: settings.Metric}})
 	}
 	h, err := New(opts)
 	if err != nil {

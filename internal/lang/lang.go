@@ -89,17 +89,28 @@ type Words struct {
 	Staples  List    `toml:"staple_words"`
 	Joiners  List    `toml:"staple_joiners"`
 	Times    Numbers `toml:"time_words"` // in minutes
-	// Fahrenheit and Celsius have the words for °F and °C, TemperatureRanges
-	// those between two temperatures, and Or those between two forms of one.
+	// Fahrenheit and Celsius have the words for °F and °C, and Degrees those that
+	// don't say which. TemperatureRanges are between two temperatures, Or between
+	// two forms of one, and Ovens are about the same heat in another oven. The
+	// others tell differences from temperatures.
 	Fahrenheit        List             `toml:"fahrenheit_words"`
 	Celsius           List             `toml:"celsius_words"`
+	Degrees           List             `toml:"degree_words"`
 	TemperatureRanges List             `toml:"temperature_range_words"`
+	Ovens             List             `toml:"oven_words"`
+	Changes           List             `toml:"temperature_change_words"`
+	By                List             `toml:"temperature_by_words"`
+	Less              List             `toml:"temperature_less_words"`
+	Adds              List             `toml:"temperature_add_words"`
+	Minus             List             `toml:"minus_words"`
 	Or                List             `toml:"or_words"`
 	Common            List             `toml:"common_words"`
 	Lunch             bool             `toml:"lunch"`
 	Rewords           bool             `toml:"rewords_sources"`
 	UnitEndsName      bool             `toml:"unit_ends_name"`
 	NameInOrder       bool             `toml:"name_in_order"`
+	BasicAfterUnit    bool             `toml:"basic_after_unit"`
+	Imperial          bool             `toml:"imperial"`
 	Units             map[string]Unit  `toml:"unit"` // by their codes
 	Fills             map[string]Forms `toml:"fill"` // how a spoon or a cup is filled
 }
@@ -216,7 +227,7 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 // needed are the keys that every words.toml has.
 var needed = []string{
 	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners",
-	"time_words", "fahrenheit_words", "celsius_words", "temperature_range_words", "or_words", "common_words", "lunch", "rewords_sources", "unit_ends_name", "name_in_order", "unit", "fill",
+	"time_words", "fahrenheit_words", "celsius_words", "degree_words", "temperature_range_words", "oven_words", "temperature_change_words", "temperature_by_words", "temperature_less_words", "temperature_add_words", "minus_words", "or_words", "common_words", "lunch", "rewords_sources", "unit_ends_name", "name_in_order", "basic_after_unit", "imperial", "unit", "fill",
 }
 
 // neededRules are the keys that every rules.toml has.

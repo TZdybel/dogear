@@ -324,16 +324,16 @@ func TestCelsius(t *testing.T) {
 		"Piecz w 180°C (350°F) 20 minut.": "Piecz w 180°C 20 minut.", "w 350°F (180 °C)": "w 180 °C", "w 180°C/350°F.": "w 180°C.", "w 350F / 180C.": "w 180°C.", "w 180°C lub 350°F": "w 180°C", "w 350°F albo 180°C": "w 180°C",
 		"180 stopni C (350 stopni F)": "180 stopni C", "180–190°C (350–375°F)": "180–190°C", "350–375°F (180°C)": "180°C", "180°C (350°F, termoobieg)": "180°C (termoobieg)", "350°F (180°C termoobieg)": "180°C (termoobieg)",
 		// The same without the sign of the °C.
-		"w 180 lub 350°F": "w 180°C", "w 180 albo 350°F": "w 180°C", "w 180/350°F": "w 180°C", "w 180 (350°F) 20 minut": "w 180°C 20 minut", "w 180° (350°F).": "w 180°C.",
+		"w 180 lub 350°F": "w 180°C", "w 180 albo 350°F": "w 180°C", "w 180/350°F": "w 180°C", "w 180 (350°F) 20 minut": "w 180°C 20 minut", "w 180° (350°F).": "w 180°C.", "180 stopni (350°F)": "180°C", "w 180 stopniach/350°F": "w 180°C", "w 180 stopniach (350–375°F)": "w 180°C",
 		"w 350 stopniach Fahrenheita": "w 175°C", "w 350 stopniach F.": "w 175°C.", "w 350 ℉": "w 175°C", "w 180 stopniach Celsjusza (350°F)": "w 180 stopniach Celsjusza",
 		// Two temperatures.
 		"200 do 350°F": "93 do 175°C", "180 do 350°F": "82 do 175°C", "180–350 °F": "82–175°C", "z 250 do 500°F": "z 120 do 260°C", "między 225 a 450°F": "między 105 a 230°C", "200-400°F": "93–205°C",
-		"30 (350°F)": "30 (175°C)", "24/350°F": "24/175°C",
+		"30 (350°F)": "30 (175°C)", "30 stopni (350°F)": "30 stopni (175°C)", "zmniejsz o 25°F": "zmniejsz o 15°C", "w -4°F": "w -20°C", "24/350°F": "24/175°C",
 		"Piecz w 180°C, potem w 450°F.": "Piecz w 180°C, potem w 230°C.", "w 200°C (350°F)": "w 200°C (175°C)", "w 350°F lub 220°C": "w 175°C lub 220°C", "180°C, 350°F": "180°C, 175°C",
 		"od 180°C do 350°F": "od 180°C do 175°C", "180C i 24 cm": "180C i 24 cm", "w 180 stopniach": "w 180 stopniach",
 		"12 Frytek": "12 Frytek", "300 g farszu": "300 g farszu",
 	} {
-		if got := b.heat.celsius(in); got != want {
+		if got := b.heat.Celsius(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}

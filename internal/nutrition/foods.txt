@@ -8,7 +8,7 @@
 #
 # A szklanka (cup_250) of a food is 250 ml of it, weighed by the grams in 1 ml. After "liquid" it is measured in millilitres
 # and not weighed. For some kinds of flour the USDA's grams in 1 ml give less or more than other tables say. Those rows have
-# a weight for cup_250, with its source above them. Calories don't use it.
+# a weight for cup_250, with its source above them. The page shows it, and calories use it as well.
 # "?" stands for foods that nobody measures by volume, such as meat and fish. What 1 ml of them weighs isn't known, so the AI is
 # asked for it, and a cup of them gets no weight.
 # Dairy and eggs

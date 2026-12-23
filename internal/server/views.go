@@ -98,6 +98,7 @@ type recipePage struct {
 	Sections    []sectionView
 	Shopping    string // the shopping list at the same scale, or "" if it is off
 	Steps       []stepView
+	StepsMetric bool // steps name metric amounts between imperial ones
 	Nutrition   nutritionView
 	Original    string // the text the recipe was read from
 	Notes       notesView
@@ -367,6 +368,7 @@ type settingsPage struct {
 	Saved          string // the part of the page whose form was just saved
 	Languages      []option
 	LanguageText   string
+	Units          []option
 	ShoppingButton bool
 	ShoppingList   fieldView
 	HomeAssistant  fieldView // its address

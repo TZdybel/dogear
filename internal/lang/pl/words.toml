@@ -31,8 +31,27 @@ time_words = "pół godziny=30, półtorej godziny=90, kwadrans*=15, godzinę=60
 # How a step can write "°F" and "°C" in words.
 fahrenheit_words = "stopni Fahrenheita, stopni F, stopniach Fahrenheita, stopniach F, st. Fahrenheita, st. F"
 celsius_words = "stopni Celsjusza, stopni C, stopniach Celsjusza, stopniach C, st. Celsjusza, st. C"
+# The same without the scale. Next to the same temperature in °F it is °C:
+# "180 stopni (350°F)".
+degree_words = "stopni, stopniach, stopnie, st."
 # Words between two temperatures with one sign: "350 do 375°F".
 temperature_range_words = "do, i, a, lub, albo"
+# Words that can stand in brackets with the same temperature:
+# "180°C (350°F, termoobieg)".
+# With other words, as in "80°C w środku", it is another one.
+oven_words = "termoobieg*, gaz*, góra-dół, góra/dół, góra dół"
+# Differences are converted in another way than temperatures. They have a verb and
+# a word before the number, as in "zmniejsz temperaturę o 20°C", or a word after
+# it, as in "o 20°C mniej". Two such words, as in "40°C mniej więcej", change nothing.
+# If such words are near and it isn't clear, the number stays as it is written:
+# "do 40°C więcej nie grzej". A star stands for any ending.
+temperature_change_words = "zmniejsz*, zwiększ*, obniż*, podnieś*, podnieść, podniesi*, podnos*, podwyższ*, podkręc*, podkręć*, skręc*, skręć*, przykręc*, przykręć*, redukuj*, redukcj*, zreduk*, schłodz*, schłódź, ochłodz*, ochłódź"
+temperature_by_words = "o"
+temperature_less_words = "mniej, więcej, niżej, wyżej, chłodniej, goręcej, cieplej, niższ*, wyższ*, mniejsz*, większ*, chłodniejsz*, cieplejsz*, gorętsz*"
+# With these right before the number it isn't clear what is meant.
+temperature_add_words = "dodaj*, dodać, odejm*, odjąć, dolicz*"
+# A sign as a word: "minus 18°C".
+minus_words = "minus"
 # Words between the same temperature in °C and °F: "180°C lub 350°F".
 or_words = "lub, albo"
 # Common words that tell whether a text is in this language. Polish has a check
@@ -49,6 +68,12 @@ unit_ends_name = false
 # Whether the order of its words belongs to a name in foods.txt, as in "milk
 # chocolate" and "chocolate milk".
 name_in_order = false
+# Whether a name after a unit is in its basic form, as in "300 g beef". Then
+# shopping lists can take it from there. In Polish it is not: "300 g wołowiny".
+basic_after_unit = false
+# Whether people who use this language start with ounces, pounds and °F. Everyone
+# can choose in the settings.
+imperial = false
 
 # Units, by the codes that recipes are stored with. A unit has a form for each
 # plural category of the language (CLDR), or only "other" if it never changes.

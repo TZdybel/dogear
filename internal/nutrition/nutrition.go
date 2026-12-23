@@ -58,8 +58,8 @@ type Line struct {
 	AI    bool // the AI gave the values or the weight
 }
 
-// Of estimates a recipe.
-func Of(r *store.Recipe, foods Foods) Estimate {
+// Of estimates a recipe. lines reads the ones of its language.
+func Of(r *store.Recipe, foods Foods, lines *ingredient.Language) Estimate {
 	var e Estimate
 	for _, sec := range r.Sections {
 		for _, i := range sec.Ingredients {
@@ -80,6 +80,9 @@ func Of(r *store.Recipe, foods Foods) Estimate {
 				}
 			default:
 				grams := m.count * f.Grams
+				if held := lines.Holds(i.Parts); held > 0 {
+					grams = held // two weights on one page would look like a mistake
+				}
 				v := Values{f.Kcal, f.Protein, f.Fat, f.Carbs}.times(grams / 100)
 				e.Total = e.Total.plus(v)
 				e.Lines = append(e.Lines, Line{Name: name, Grams: grams, Kcal: v.Kcal, AI: f.Model != ""})

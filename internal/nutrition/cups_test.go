@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 )
@@ -162,21 +161,21 @@ func TestWeighedFoods(t *testing.T) {
 	}{{"pl", "szynka", "cup_250", 1, 150}, {"pl", "boczek", "tbsp", 2, 18}, {"en", "ham", "ml", 480, 288}, {"en", "ground beef", "tbsp", 1, 9}} {
 		r := recipe(nil, ing(c.name, c.unit, c.amount, ""))
 		r.Language = c.language
-		if e := Of(r, nil); !slices.Equal(e.Unknown, []string{c.name}) || len(e.Lines) != 0 {
+		if e := estimate(r, nil); !slices.Equal(e.Unknown, []string{c.name}) || len(e.Lines) != 0 {
 			t.Errorf("%s without an answer: %+v", c.name, e)
 		}
 		if needs := Missing([]store.UsedIngredient{{Language: c.language, Name: c.name, Unit: c.unit, HasAmount: true}}, nil); len(needs) != 1 || needs[0].Unit != unitML {
 			t.Errorf("%s: the AI is asked about %+v", c.name, needs)
 		}
 		key := store.FoodKey{Language: c.language, Name: Key(c.name), Unit: unitML}
-		e := Of(r, Foods{key: {FoodKey: key, Known: true, Kcal: 999, Grams: 0.6, Model: "test"}})
+		e := estimate(r, Foods{key: {FoodKey: key, Known: true, Kcal: 999, Grams: 0.6, Model: "test"}})
 		if own := find(lang.Get(c.language), key.Name, unitG); len(e.Lines) != 1 || !near(e.Lines[0].Grams, c.grams) || !near(e.Lines[0].Kcal, c.grams*own.values.Kcal/100) {
 			t.Errorf("%s with an answer: %+v", c.name, e)
 		}
 	}
 	// These are crumbled into spoons.
 	for name, want := range map[string]float64{"świeże drożdże": 10.5, "kostka rosołowa": 13.5} {
-		if e := Of(recipe(nil, ing(name, "tbsp", 1, "")), nil); len(e.Lines) != 1 || !near(e.Lines[0].Grams, want) {
+		if e := estimate(recipe(nil, ing(name, "tbsp", 1, "")), nil); len(e.Lines) != 1 || !near(e.Lines[0].Grams, want) {
 			t.Errorf("a spoon of %s: %+v", name, e)
 		}
 	}
@@ -325,16 +324,36 @@ func TestSourceOfWeights(t *testing.T) {
 	}
 }
 
-// TestCaloriesOfCups: a szklanka of flour still counts by the USDA's grams in
-// 1 ml, as before.
+// TestCaloriesOfCups: a szklanka counts with the weight that the page shows. For
+// most foods that is what it always was: the USDA's grams in 1 ml.
 func TestCaloriesOfCups(t *testing.T) {
-	two := 2.0
-	r := &store.Recipe{Language: "pl", Sections: []store.Section{{Ingredients: []store.Ingredient{
-		{Parts: ingredient.Parts{Amount: &two, Unit: "cup_250", NameAfterAmount: "mąki"}},
-		{Parts: ingredient.Parts{Amount: &two, Unit: "cup_250", NameAfterAmount: "mleka"}},
-	}}}}
-	e := Of(r, nil)
-	if len(e.Lines) != 2 || !near(e.Lines[0].Grams, 264) || !near(e.Lines[0].Kcal, 960.96) || !near(e.Lines[1].Grams, 515) {
+	for _, c := range []struct {
+		language, name, unit string
+		amount               float64
+		remark               string
+		grams, kcal          float64
+	}{
+		{"pl", "mąki", "cup_250", 2, "", 300, 1092}, {"pl", "mąki pełnoziarnistej", "cup_250", 1, "", 140, 476}, {"pl", "mąki żytniej", "cup_250", 1, "", 130, 453.7},
+		{"pl", "mąki ryżowej", "cup_250", 1, "", 150, 549}, {"en", "flour", "cup_250", 2, "", 300, 1092},
+		// As in version 1.3.0.
+		{"pl", "mleka", "cup_250", 2, "", 515, 314.15}, {"pl", "cukru", "cup_250", 2, "", 422.5, 1635.075}, {"pl", "masła", "cup_250", 0.5, "", 120, 860.4}, {"pl", "mąki", "tbsp", 2, "", 15.84, 57.6576},
+		{"pl", "mąki", "g", 240, "2 szklanki amerykańskie", 240, 873.6}, {"pl", "mąki", "ml", 500, "", 264, 960.96},
+		// What the recipe says itself is on the page as well.
+		{"pl", "mąki", "cup_250", 2, "250 g", 250, 910}, {"pl", "mąki", "cup_250", 2, "przesiana", 300, 1092}, {"pl", "mąki", "cup_250", 2, "250 ml", 300, 1092},
+	} {
+		i := ing("", c.unit, c.amount, "")
+		i.NameAfterAmount, i.Remark = c.name, c.remark
+		r := recipe(nil, i)
+		r.Language = c.language
+		if e := estimate(r, nil); len(e.Lines) != 1 || !near(e.Lines[0].Grams, c.grams) || !near(e.Lines[0].Kcal, c.kcal) {
+			t.Errorf("%g %s %s (%s): %+v, want %g g, %g kcal", c.amount, c.unit, c.name, c.remark, e.Lines, c.grams, c.kcal)
+		}
+	}
+	// The AI knows a food that the table lacks, and the recipe its weight.
+	i := ing("ostropest", "cup_250", 1, "")
+	i.Remark = "120 g"
+	key := store.FoodKey{Language: "pl", Name: "ostropest", Unit: unitML}
+	if e := estimate(recipe(nil, i), Foods{key: {FoodKey: key, Known: true, Kcal: 100, Grams: 0.6, Model: "test"}}); len(e.Lines) != 1 || !near(e.Lines[0].Grams, 120) {
 		t.Errorf("%+v", e.Lines)
 	}
 }

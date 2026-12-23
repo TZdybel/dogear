@@ -15,6 +15,7 @@ import (
 // The parts of the settings page that a saved form leads back to.
 const (
 	languagePart = "language"
+	unitsPart    = "units"
 	shoppingPart = "shopping-list"
 	importsPart  = "imports"
 	homePart     = "home" // on the first page
@@ -23,6 +24,7 @@ const (
 // partOf tells which part of the page holds a setting.
 var partOf = map[settings.Key]string{
 	settings.Language:           languagePart,
+	settings.Units:              unitsPart,
 	settings.ShoppingListButton: shoppingPart, settings.ShoppingList: shoppingPart, settings.HomeAssistantURL: shoppingPart,
 	settings.GeminiModel:     importsPart,
 	settings.BrowserOnlyNote: homePart,
@@ -49,6 +51,9 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 	for _, l := range s.languages {
 		l.On = l.Value == set.Language
 		p.Languages = append(p.Languages, l)
+	}
+	for _, units := range []string{settings.Metric, settings.Imperial} {
+		p.Units = append(p.Units, option{Value: units, Text: t.T("units_" + units), On: units == set.Units})
 	}
 	p.LanguageText = t.T("language_text")
 	if lang.Get(set.Language) == nil {
@@ -106,7 +111,7 @@ func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	var refused settings.Refused
 	switch {
-	case errors.As(err, &refused) && (refused[settings.Language] != nil || refused[settings.ShoppingListButton] != nil || refused[settings.BrowserOnlyNote] != nil):
+	case errors.As(err, &refused) && (refused[settings.Language] != nil || refused[settings.Units] != nil || refused[settings.ShoppingListButton] != nil || refused[settings.BrowserOnlyNote] != nil):
 		// The page offers only what can be chosen.
 		http.Error(w, s.tr().T("error_generic"), http.StatusBadRequest)
 	case refused != nil:

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/picture"
+	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -58,6 +60,24 @@ func (s *server) lines(lang string) *ingredient.Language {
 		return l
 	}
 	return s.ingredients[s.newLanguage()]
+}
+
+// view is how the lines of a recipe are shown: at this scale, and
+// in these units.
+func (s *server) view(ctx context.Context, recipe *store.Recipe, sc scale, units string) ingredient.View {
+	return ingredient.View{Factor: sc.factor(), Imperial: units == settings.Imperial, Forms: s.nameForms(ctx, recipe, sc)}
+}
+
+// heat writes the temperatures in a step in the units of the setting.
+func (s *server) heat(lang, step string) string {
+	r, ok := s.temperatures[lang]
+	if !ok {
+		r = s.temperatures[s.newLanguage()]
+	}
+	if s.set.Units == settings.Imperial {
+		return r.Fahrenheit(step)
+	}
+	return r.Celsius(step)
 }
 
 func (s *server) failRecipe(w http.ResponseWriter, r *http.Request, what string, err error) {
@@ -114,23 +134,28 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	if s.set.ShoppingListButton {
 		p.Shopping = shoppingAddress(recipe.ID, sc)
 	}
-	forms := s.nameForms(r.Context(), recipe, sc)
+	view := s.view(r.Context(), recipe, sc, s.set.Units)
 	lines := s.lines(recipe.Language)
 	for _, sec := range recipe.Sections {
 		v := sectionView{Name: sec.Name}
 		for _, i := range sec.Ingredients {
-			v.Items = append(v.Items, ingredientView{Line: lines.Format(lines.Scale(i.Parts, sc.factor(), forms)), Mark: amountMark(i.Source), Quote: i.Quote})
+			v.Items = append(v.Items, ingredientView{Line: lines.Format(lines.Show(i.Parts, view)), Mark: amountMark(i.Source), Quote: i.Quote})
 		}
 		p.Sections = append(p.Sections, v)
 	}
 	for _, st := range recipe.Steps {
-		p.Steps = append(p.Steps, stepView{Text: st.Text, Mark: stepMark(st)})
+		p.Steps = append(p.Steps, stepView{Text: s.heat(recipe.Language, st.Text), Mark: stepMark(st)})
+		// Only temperatures are converted there.
+		p.StepsMetric = p.StepsMetric || view.Imperial && lines.NamesMetric(st.Text)
+	}
+	if p.StepsMetric && sc.stated == 0 {
+		p.Servings.StepsNote = "" // the one under the steps says the same
 	}
 	// The recipe matters more than its calories.
 	if foods, err := s.Store.Foods(r.Context()); err != nil {
 		s.Logger.Error("loading foods", "err", err)
 	} else {
-		p.Nutrition.fill(nutrition.Of(recipe, foods), s.Wake != nil, sc.times)
+		p.Nutrition.fill(nutrition.Of(recipe, foods, lines), s.Wake != nil, sc.times)
 	}
 	if fromHTMX(r) {
 		// Only what the scale changes.

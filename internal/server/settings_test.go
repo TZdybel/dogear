@@ -75,6 +75,7 @@ func TestCheckModel(t *testing.T) {
 	var asked []string
 	var answer error
 	h := newTestServerOptions(t, st, func(o *Options) {
+		o.Settings = openSettings(t, st, settings.Options{})
 		o.CheckModel = func(_ context.Context, name string) error {
 			asked = append(asked, name)
 			return answer
@@ -143,7 +144,7 @@ func TestChangeHomeAssistant(t *testing.T) {
 		}})
 	})
 	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
-	send := func() int { return do(h, "POST", at+"/shopping", url.Values{"item": {"0"}}, htmx).Code }
+	send := func() int { return sendList(t, h, at+"/shopping", []string{"0"}, htmx).Code }
 
 	if code := send(); code != http.StatusNotFound {
 		t.Errorf("nothing is set: %d", code)
@@ -199,7 +200,7 @@ func TestInsideHomeAssistant(t *testing.T) {
 
 func TestRefusedSettings(t *testing.T) {
 	st := openStore(t)
-	h := newTestServerWith(t, st)
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = openSettings(t, st, settings.Options{}) })
 	for _, c := range []struct {
 		form url.Values
 		want []string
@@ -229,7 +230,7 @@ func TestRefusedSettings(t *testing.T) {
 		}
 		wantText(t, rec.Body.String(), "This is too long. At most 300 characters fit.", `value="`+long+`"`)
 	}
-	for _, form := range []url.Values{{}, {"language": {"xx"}}, {"shopping_list_button": {"maybe"}}, {"browser_only_note": {"maybe"}}, {"domain": {"evil.example"}}, {"ha_token": {"x"}}} {
+	for _, form := range []url.Values{{}, {"language": {"xx"}}, {"units": {"cups"}}, {"units": {""}}, {"shopping_list_button": {"maybe"}}, {"browser_only_note": {"maybe"}}, {"domain": {"evil.example"}}, {"ha_token": {"x"}}} {
 		if rec := do(h, "POST", "/settings", form, nil); rec.Code != http.StatusBadRequest {
 			t.Errorf("%v: %d", form, rec.Code)
 		}
@@ -244,7 +245,7 @@ func TestRefusedSettings(t *testing.T) {
 		}
 		for _, d := range settings.All {
 			key := "refused_" + string(d.Key)
-			if d.Key != settings.Language && d.Key != settings.ShoppingListButton && d.Key != settings.BrowserOnlyNote && tr.T(key) == key {
+			if d.Key != settings.Language && d.Key != settings.Units && d.Key != settings.ShoppingListButton && d.Key != settings.BrowserOnlyNote && tr.T(key) == key {
 				t.Errorf("%s lacks %s", lang, key)
 			}
 			if tr.T("refused_long") == "refused_long" {
@@ -265,10 +266,10 @@ func TestSettingsFromOtherWebsites(t *testing.T) {
 	if err := st.SaveSettings(context.Background(), before); err != nil {
 		t.Fatal(err)
 	}
-	h := newTestServerWith(t, st)
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = openSettings(t, st, settings.Options{}) })
 	for _, headers := range []map[string]string{{"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "https://evil.example"}, {"Origin": "null"}} {
 		for key, value := range map[string]string{
-			"language": "pl", "browser_only_note": "false", "gemini_model": "x", "shopping_list_button": "false", "shopping_list": "script.unlock", "ha_url": "http://evil.example",
+			"language": "pl", "units": "imperial", "browser_only_note": "false", "gemini_model": "x", "shopping_list_button": "false", "shopping_list": "script.unlock", "ha_url": "http://evil.example",
 		} {
 			if rec := do(h, "POST", "/settings", url.Values{key: {value}}, headers); rec.Code != http.StatusForbidden {
 				t.Errorf("%s with %v: %d", key, headers, rec.Code)
@@ -439,6 +440,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 	worker := importer.New(importer.Worker{Store: st, AI: gemini, Videos: films, Language: func() *lang.Pack { return lang.Of(set.Current().Language) }, Logger: slog.New(slog.DiscardHandler)})
 	h := newTestServerOptions(t, st, func(o *Options) { o.Settings, o.Wake = set, worker.Wake })
 	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4)))
+	list := listForm(t, h, at+"/shopping", "0")
 
 	var imports []int64
 	for n := range 5 {
@@ -458,7 +460,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 		people.Go(func() {
 			for n := range rounds {
 				form := url.Values{
-					"language": {i18n.Languages()[n%2]}, "gemini_model": {fmt.Sprint("model-", n%3)},
+					"language": {i18n.Languages()[n%2]}, "units": {[]string{"metric", "imperial"}[n%2]}, "gemini_model": {fmt.Sprint("model-", n%3)},
 					"shopping_list_button": {fmt.Sprint(n%4 != 0)}, "shopping_list": {fmt.Sprintf("todo.list%d_%d", person, n%3)}, "ha_url": {ha.URL},
 				}
 				if rec := do(h, "POST", "/settings", form, nil); rec.Code != http.StatusSeeOther {
@@ -481,7 +483,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 	}
 	people.Go(func() {
 		for range rounds {
-			if rec := do(h, "POST", at+"/shopping", url.Values{"item": {"0"}}, htmx); rec.Code != http.StatusOK && rec.Code != http.StatusNotFound {
+			if rec := do(h, "POST", at+"/shopping", list, htmx); rec.Code != http.StatusOK && rec.Code != http.StatusNotFound {
 				t.Errorf("sending: %d", rec.Code)
 			}
 		}

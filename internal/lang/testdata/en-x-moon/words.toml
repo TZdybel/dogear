@@ -18,13 +18,22 @@ staple_joiners = "kaj"
 time_words = "hop horo=30, minuto*=1"
 fahrenheit_words = "gradoj F"
 celsius_words = "gradoj C"
+degree_words = "gradoj"
 temperature_range_words = "zis"
+oven_words = "forno-vento"
+temperature_change_words = "malpliig*"
+temperature_by_words = "per"
+temperature_less_words = "malpli, pli"
+temperature_add_words = "aldonu"
+minus_words = "minus"
 or_words = "au"
 common_words = "la, kaj, da, en, zum, miksu, baku, aldonu"
 lunch = true
 rewords_sources = false
 unit_ends_name = false
 name_in_order = true
+basic_after_unit = true
+imperial = false
 
 [unit.g]
 other = "gro"

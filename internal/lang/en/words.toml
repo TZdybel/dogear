@@ -32,8 +32,27 @@ time_words = "half an hour=30, half hour=30, an hour=60, one hour=60, two hours=
 # How a step can write "°F" and "°C" in words.
 fahrenheit_words = "degrees Fahrenheit, degrees F, degree F, -degree F, deg. F, deg F, Fahrenheit"
 celsius_words = "degrees Celsius, degrees C, degree C, -degree C, deg. C, deg C, Celsius"
+# The same without the scale. Next to the same temperature in °F it is °C:
+# "180 degrees (350°F)".
+degree_words = "degrees, degree, -degree, deg., deg"
 # Words between two temperatures with one sign: "350 to 375°F".
 temperature_range_words = "to, and, or"
+# Words that can stand in brackets with the same temperature:
+# "180°C (350°F, fan)".
+# With other words, as in "80°C inside", it is another one.
+oven_words = "fan, convection, conventional, gas, forced"
+# Differences are converted in another way than temperatures. They have a verb and
+# a word before the number, as in "reduce the heat by 20°C", or a word after it, as
+# in "25°F less". Two such words, as in "40°C more or less", change nothing.
+# If such words are near and it isn't clear, the number stays as it is written:
+# "when it reaches 40°C lower the heat". A star stands for any ending.
+temperature_change_words = "reduc*, lower*, decreas*, increas*, raise, raises, raised, raising, drop*, turn*, adjust*, bump*"
+temperature_by_words = "by"
+temperature_less_words = "less, more, lower, higher, cooler, hotter, warmer"
+# With these right before the number it isn't clear what is meant.
+temperature_add_words = "add, subtract*, deduct*"
+# A sign as a word: "minus 18°C".
+minus_words = "minus"
 # Words between the same temperature in °C and °F: "180°C or 350°F".
 or_words = "or"
 # Common words that tell whether the steps of a recipe are in this language.
@@ -50,6 +69,12 @@ unit_ends_name = true
 # Whether the order of its words belongs to a name in foods.txt: "chocolate
 # milk" is not "milk chocolate".
 name_in_order = true
+# Whether a name after a unit is in its basic form, as in "300 g beef". Then
+# shopping lists can take it from there. In Polish it is not: "300 g wołowiny".
+basic_after_unit = true
+# Whether people who use this language start with ounces, pounds and °F. Everyone
+# can choose in the settings.
+imperial = true
 
 # Units, by the codes that recipes are stored with. A unit has a form for each
 # plural category of the language (CLDR), or only "other" if it never changes.

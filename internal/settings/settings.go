@@ -22,6 +22,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/homeassistant"
 	"github.com/TZdybel/dogear/internal/i18n"
+	"github.com/TZdybel/dogear/internal/lang"
 )
 
 // Key names a setting in the database and in the form. Don't rename one: the
@@ -31,6 +32,7 @@ type Key string
 // The settings.
 const (
 	Language           Key = "language"
+	Units              Key = "units"
 	GeminiModel        Key = "gemini_model"
 	ShoppingListButton Key = "shopping_list_button"
 	ShoppingList       Key = "shopping_list"
@@ -45,12 +47,19 @@ var All = []struct {
 	Variable string
 }{
 	{Language, "DOGEAR_LANGUAGE"},
+	{Units, ""},
 	{GeminiModel, "DOGEAR_GEMINI_MODEL"},
 	{ShoppingListButton, "DOGEAR_SHOPPING_LIST_BUTTON"},
 	{ShoppingList, "DOGEAR_SHOPPING_LIST"},
 	{HomeAssistantURL, "DOGEAR_HA_URL"},
 	{BrowserOnlyNote, ""},
 }
+
+// The values of Units.
+const (
+	Metric   = "metric"   // g, ml, °C
+	Imperial = "imperial" // oz, lb, fl oz, °F
+)
 
 // modelName allows what names of models are made of, because the name
 // becomes part of an address.
@@ -78,6 +87,10 @@ func Check(key Key, value string) (string, error) {
 			return "", fmt.Errorf("unsupported language %q, choose one of %v", value, known)
 		}
 		value = known[at]
+	case Units:
+		if value = strings.ToLower(value); value != Metric && value != Imperial {
+			return "", fmt.Errorf("must be %s or %s, got %q", Metric, Imperial, value)
+		}
 	case GeminiModel:
 		if value != "" && !modelName.MatchString(value) {
 			return "", fmt.Errorf("%q must be a model name such as gemini-3.5-flash-lite", value)
@@ -117,6 +130,9 @@ type Values struct {
 	Language string
 	// Translator writes in the interface language.
 	Translator *i18n.Translator
+	// Units are Metric or Imperial. Until someone chooses, they follow the
+	// language.
+	Units string
 	// GeminiModel is the AI model, or "" for the one Dogear was tested with.
 	GeminiModel string
 	// ShoppingListButton shows the shopping list under a recipe's
@@ -171,12 +187,12 @@ func Open(ctx context.Context, st Store, o Options) (*Settings, error) {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
 	s := &Settings{Options: o, store: st, translators: map[string]*i18n.Translator{}, stored: map[Key]string{}}
-	for _, lang := range i18n.Languages() {
-		tr, err := i18n.New(lang)
+	for _, code := range i18n.Languages() {
+		tr, err := i18n.New(code)
 		if err != nil {
 			return nil, err
 		}
-		s.translators[lang] = tr
+		s.translators[code] = tr
 	}
 	rows, err := st.Settings(ctx)
 	if err != nil {
@@ -232,6 +248,10 @@ func (s *Settings) Save(ctx context.Context, values map[Key]string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next, changed, refused := maps.Clone(s.stored), map[string]string{}, Refused{}
+	language := s.Current().Language
+	if v, err := Check(Language, values[Language]); err == nil {
+		language = v
+	}
 	for key, value := range values {
 		v, err := Check(key, value)
 		if err != nil {
@@ -240,7 +260,7 @@ func (s *Settings) Save(ctx context.Context, values map[Key]string) error {
 		}
 		// A default that nobody changed isn't stored, so that a variable
 		// that is added later still counts.
-		if old, ok := s.stored[key]; ok && v == old || !ok && v == s.initial(key) {
+		if old, ok := s.stored[key]; ok && v == old || !ok && v == initial(key, language) {
 			continue
 		}
 		next[key], changed[string(key)] = v, v
@@ -266,11 +286,19 @@ func (s *Settings) Save(ctx context.Context, values map[Key]string) error {
 	return nil
 }
 
-// initial is the value of a setting that nobody set.
-func (s *Settings) initial(key Key) string {
+// initial is the value of a setting that nobody set, in an installation with
+// this language.
+func initial(key Key, language string) string {
 	switch key {
 	case Language:
 		return "en"
+	case Units:
+		// Hardly any country but the USA cooks in ounces, so a language that
+		// recipes can't be written in starts with metric.
+		if words := lang.Get(language); words != nil && words.Imperial {
+			return Imperial
+		}
+		return Metric
 	case ShoppingListButton, BrowserOnlyNote:
 		return "true"
 	}
@@ -278,16 +306,19 @@ func (s *Settings) initial(key Key) string {
 }
 
 func (s *Settings) build(stored map[Key]string) (*Values, error) {
+	language := ""
 	value := func(key Key) string {
 		if v, ok := stored[key]; ok {
 			if v, err := Check(key, v); err == nil {
 				return v
 			}
 		}
-		return s.initial(key)
+		return initial(key, language)
 	}
+	language = value(Language)
 	v := &Values{
-		Language:           value(Language),
+		Language:           language,
+		Units:              value(Units),
 		GeminiModel:        value(GeminiModel),
 		ShoppingListButton: value(ShoppingListButton) == "true",
 		ShoppingList:       value(ShoppingList),
@@ -316,6 +347,7 @@ func (s *Settings) build(stored map[Key]string) (*Values, error) {
 func (v *Values) LogAttrs() []any {
 	return []any{
 		"language", v.Language,
+		"units", v.Units,
 		"gemini_model", v.GeminiModel,
 		"shopping_list_button", v.ShoppingListButton,
 		"shopping_list", v.ShoppingList,

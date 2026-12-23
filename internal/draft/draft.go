@@ -17,6 +17,7 @@ import (
 	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/store"
+	"github.com/TZdybel/dogear/internal/temperature"
 	"github.com/TZdybel/dogear/internal/textfold"
 )
 
@@ -81,7 +82,7 @@ type builder struct {
 	source string // in readable form
 	words  *lang.Pack
 	lines  *ingredient.Language // of words
-	heat   thermometer
+	heat   *temperature.Reader
 	times  timeWords  // of words, for steps
 	told   []wordTime // times that the source has in words
 	// home: the source is in the language of the recipe. abroad: it is in
@@ -101,7 +102,7 @@ func newBuilder(source string, words *lang.Pack) builder {
 	return builder{
 		home: home && (!abroad || words.OwnLetters(source) > 0), abroad: abroad && !home,
 		source: source, words: words, lines: ingredient.New(words, nutrition.TypedCup),
-		heat: newThermometer(words), times: newTimeWords(words), told: toldInWords(source, words),
+		heat: temperature.New(words), times: newTimeWords(words), told: toldInWords(source, words),
 	}
 }
 
@@ -154,7 +155,7 @@ func (b builder) steps(a *ai.Answer) []store.Step {
 	var out []store.Step
 	stated := false
 	for _, st := range a.Steps[:min(len(a.Steps), maxSteps)] {
-		text := b.heat.celsius(block(st.Text, 3000))
+		text := b.heat.Celsius(block(st.Text, 3000))
 		if text == "" {
 			continue
 		}
