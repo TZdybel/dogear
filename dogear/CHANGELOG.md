@@ -1,5 +1,54 @@
 # Changelog
 
+## 1.4.0
+
+**Before this update:** make a Home Assistant backup. The database keeps its format,
+and saved recipes are not rewritten. But some things look different afterwards:
+
+- If Dogear is in English, new recipes come in English. Until now all drafts were in
+  Polish. Saved recipes and waiting drafts keep their language.
+- If Dogear is in English, it shows ounces, pounds and °F. *Settings* → *Units*
+  switches to metric. In Polish it stays metric.
+- Some calories change, and for some minutes a few foods can be missing in them,
+  while Dogear asks Gemini about them once.
+
+New:
+
+- **English recipes:** Dogear writes recipes in English or Polish, whatever the
+  language of the post. English recipes show calories at once for about 290 foods.
+- **Units:** one setting shows all recipes, drafts and shopping lists in metric or
+  imperial units, with the temperatures in the steps.
+- **Cups and szklanki** are shown as weight or volume, with the original in brackets:
+  "240 g flour (2 cups)", "300 g mąki (2 szklanki)".
+- **Typing ingredients:** cups, ounces, pounds and fluid ounces are understood, also
+  "half a cup of milk", "1 lb 4 oz" or "dwie i pół łyżki".
+- **More languages** can be added with text files. A new guide explains how.
+
+Changed:
+
+- **Servings:** amounts in brackets change too, also in saved recipes. For twice as
+  much, "6 yolks (110 g)" is "12 yolks (220 g)", and "2 cans (400 g)" is "4 cans
+  (800 g)". Only what says that it is the size of one stays: "(400 g each)".
+- **Shopping list:** no more brackets, so more lines are added together, such as
+  soft and cold butter. The kind of a food stays, behind its name: "śmietana 18%",
+  "chocolate, dark".
+- **Imports:** the kind of a food is in its name and not in brackets. What is in
+  brackets is translated too.
+- **The form** shows the units that you chose. Lines that you don't touch stay as
+  they were saved.
+- **A szklanka of wheat flour** counts as 150 g, also for calories. Rye, whole wheat
+  and rice flour change too.
+
+Fixed:
+
+- Oven temperatures such as "350 to 375 °F" or "350F/180C" were converted wrongly in
+  some imports. Saved steps are not corrected: check recipes from American sources
+  for steps like "350 do 190°C".
+- Amounts such as "1,000 g" and "1 and 1/2 cups" were marked as guesses.
+- Some foods had the calories or the weight of another one: oyster mushrooms, small
+  tomatoes, baguettes, cooked rice, and US cups of pasta, grapes and quinoa.
+- Times told in words, such as "half an hour", are recognised.
+
 ## 1.3.0
 
 **Before this update:** make a Home Assistant backup, because it changes the
