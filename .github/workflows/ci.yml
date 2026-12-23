@@ -146,7 +146,7 @@ jobs:
           done
           foreign="$(status -H 'Host: evil.example')"
           echo "$(docker image inspect -f '{{.Architecture}}' dogear:ci): / gives $home, at a foreign host name $foreign"
-          [ "$home" = 200 ] && [ "$foreign" = 421 ] || { docker logs dogear; exit 1; }
+          if [ "$home" != 200 ] || [ "$foreign" != 421 ]; then docker logs dogear; exit 1; fi
       - name: Data of the last release opens
         run: bash .github/upgrade-test.sh ghcr.io/tzdybel/dogear:latest dogear:ci
       - name: Scan image for known vulnerabilities
