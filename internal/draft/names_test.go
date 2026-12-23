@@ -62,6 +62,8 @@ sól do smaku|soli|salt||to_taste| → salt to taste|
 makaron 400 g|makaron|makaronu|400|g| → 400 g makaronu|makaron
 śmietanka 30% 200 ml|śmietanka 30%|śmietanki|200|ml| → 200 ml śmietanki|śmietanka 30%
 1 cebula|cebula|szalotki|1|piece| → 1 cebula|cebula
+1/2 cebuli|cebula|cebuli|0.5|piece| → ½ cebuli|cebula
+1,5 cebuli|cebula|cebuli|1.5|piece| → 1½ cebuli|cebula
 olej 2 łyżki|olej|oleju rzepakowego|2|tbsp| → 2 łyżki oleju rzepakowego|olej
 4 plasterki sera|ser w plasterki|sera w plasterki|4|slice| → 4 plasterki sera w plasterki|ser w plasterki
 `},

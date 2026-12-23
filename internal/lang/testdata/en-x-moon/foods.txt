@@ -1,0 +1,8 @@
+# Names of foods for the table of foods, as in the folders of real languages.
+#
+* | mola, da
+- | mola lakt/lakto
+wheat_flour | farun/faruno blanka?
+whole_milk | lakt/lakto
+butter | butr/butro
+egg | ov*

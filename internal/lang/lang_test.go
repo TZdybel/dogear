@@ -237,14 +237,14 @@ func TestMistakes(t *testing.T) {
 		if c.old != "" && text == string(good) {
 			t.Fatalf("%s: %q is not in the file", name, c.old)
 		}
-		files := fstest.MapFS{c.folder + "/words.toml": {Data: []byte(text)}, c.folder + "/rules.toml": {Data: rules}, c.folder + "/cups.txt": {}}
+		files := fstest.MapFS{c.folder + "/words.toml": {Data: []byte(text)}, c.folder + "/rules.toml": {Data: rules}, c.folder + "/cups.txt": {}, c.folder + "/foods.txt": {}}
 		_, err := Load(files)
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for _, file := range []string{"en/rules.toml", "en/cups.txt"} {
-		files := fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: rules}, "en/cups.txt": {}}
+	for _, file := range []string{"en/rules.toml", "en/cups.txt", "en/foods.txt"} {
+		files := fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: rules}, "en/cups.txt": {}, "en/foods.txt": {}}
 		delete(files, file)
 		if _, err := Load(files); err == nil || !strings.Contains(err.Error(), file) {
 			t.Errorf("without a %s: %v", file, err)
@@ -252,14 +252,68 @@ func TestMistakes(t *testing.T) {
 	}
 	for old, wrong := range map[string]string{"cookbook = ": "cokbook = ", "steps = ": "# "} {
 		text := strings.Replace(string(rules), old, wrong, 1)
-		if _, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: []byte(text)}, "en/cups.txt": {}}); err == nil {
+		if _, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: []byte(text)}, "en/cups.txt": {}, "en/foods.txt": {}}); err == nil {
 			t.Errorf("rules.toml with %q instead of %q was read", wrong, old)
 		}
 	}
 	for cups, ok := range map[string]bool{"# note\n\nflour | plain flour, flour\n": true, "flour": false, "flour | ": false, "flour | a | ": false, "flour | a | b | c": false, "flour | flour,": false} {
-		p, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: rules}, "en/cups.txt": {Data: []byte(cups)}})
+		p, err := Load(fstest.MapFS{"en/words.toml": {Data: good}, "en/rules.toml": {Data: rules}, "en/cups.txt": {Data: []byte(cups)}, "en/foods.txt": {}})
 		if (err == nil) != ok || ok && (len(p["en"].Cups) != 2 || p["en"].Cups[0].Key != "flour" || len(p["en"].Cups[0].Name) != 2) {
 			t.Errorf("cups.txt with %q: %v", cups, err)
+		}
+	}
+}
+
+// TestFood: how the names in a foods.txt are matched. The names of the real
+// ones are tested in package nutrition.
+func TestFood(t *testing.T) {
+	const table = `
+# note
+* | plus more, for, big, fresh*
+- | fresh pasta, piece: pepper
+pasta | pasta dry?
+pepper | pepper
+milk | milk 3,2%?, milk
+milk_chocolate | milk chocolate
+tomato | tomato/tomatoes
+canned | canned tomatoes, can: tomatoes
+crushed | crushed tomatoes
+egg | egg
+yolk | egg yolk
+flour | flour white? !raw/old
+juice | juice of #? lemon`
+	files := fstest.MapFS{"foods.txt": {Data: []byte(table)}}
+	for _, inOrder := range []bool{true, false} {
+		p := &Pack{Words: Words{NameInOrder: inOrder}}
+		if err := p.readFoods(files, "foods.txt"); err != nil {
+			t.Fatal(err)
+		}
+		backwards := map[bool]string{true: "", false: "milk_chocolate"}[inOrder]
+		for name, want := range map[string]string{
+			"pasta": "pasta", "dry pasta": "pasta", "pasta dry": "pasta", "big pasta 2": "pasta", "fresh pasta": "", "pasta sauce": "", "": "", "big": "", "2": "",
+			"milk 3,2%": "milk", "3,2%": "", "milk chocolate": "milk_chocolate", "milk big chocolate": "milk_chocolate", "chocolate milk": backwards,
+			"pepper": "pepper", "piece: pepper": "", "piece: big pepper": "", "can: pepper": "pepper",
+			"tomatoes": "tomato", "can: tomatoes": "canned", "can: tomato": "tomato", "canned tomatoes": "canned", "crushed tomatoes": "crushed", "can: crushed tomatoes": "crushed", "tomatoes tomatoes": "",
+			"egg yolk": "yolk", "2 egg yolk 2": "yolk", "plus more": "", "flour plus": "", "flour plus more": "flour", "flour plus more for 2": "flour", "egg plus more yolk": "",
+			"white flour": "flour", "raw flour": "", "old white flour": "", "flour raw": "", "juice of lemon": "juice", "juice of 2 lemon": "juice",
+			"egg 1 yolk": map[bool]string{true: "", false: "yolk"}[inOrder],
+		} {
+			unit, bare, only := strings.Cut(name, ": ")
+			if !only {
+				unit, bare = "g", name
+			}
+			if got := p.Food(bare, unit, ""); got != want {
+				t.Errorf("in order %v: %q is %q, want %q", inOrder, name, got, want)
+			}
+		}
+	}
+	p := &Pack{}
+	if err := p.readFoods(files, "foods.txt"); err != nil || p.Food("flour", "g", "sifted old") != "" || p.Food("flour", "g", "sifted, for bread") != "flour" {
+		t.Errorf("words after a comma: %v", err)
+	}
+	for _, row := range []string{"milk", "milk | ", "milk | milk | milk", "milk | a, , b"} {
+		if err := new(Pack).readFoods(fstest.MapFS{"foods.txt": {Data: []byte(row)}}, "foods.txt"); err == nil {
+			t.Errorf("%q was read", row)
 		}
 	}
 }

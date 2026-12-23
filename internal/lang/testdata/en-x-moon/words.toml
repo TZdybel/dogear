@@ -24,6 +24,7 @@ common_words = "la, kaj, da, en, zum, miksu, baku, aldonu"
 lunch = true
 rewords_sources = false
 unit_ends_name = false
+name_in_order = true
 
 [unit.g]
 other = "gro"

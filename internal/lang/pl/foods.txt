@@ -1,0 +1,326 @@
+# Names of the foods in internal/nutrition/foods.txt, by the keys there. A name that isn't here is another food, and only the AI
+# can tell what is in it.
+#
+# key | names
+#
+# Names are separated by ", " and have no Polish letters. "*" stands for any ending, "/" separates forms of one word, and a
+# word with "?" may be missing. The name that asks for the most words counts, and then the first one.
+# A name can begin with a unit: "can: tomatoes" are canned ones, though "tomatoes" are not. Such a name counts before all others,
+# but only for amounts in this unit. The unit "ml" is also for spoons and cups, and "piece" for what is counted.
+# "*" in place of a key: words that can be added to any name without making another food of it. "-": other foods, which such
+# words or a short name would make one of these. A word with "!" must not be in the name: "fresh pasta" isn't dry pasta. "#" is
+# a number, as in "juice of 1 lemon".
+* | z, ze, w, na, do, swiez*, posiekan*, siekan*, pokrojon*, krojon*, drobn*, grub*, obran*, umyt*, dojrzal*, miekk*, zimn*
+* | ciepl*, roztopion*, stopion*, przesian*, ulubion*, dobrej, jakosci, duzy, duza, duze, duzych, duzego, duzej, sredni
+* | srednia, srednie, srednich, sredniej, sredniego, maly, mala, male, malych, malej, malego, niewielk*, cal*
+- | bulionetek/bulionetk*, bulionetek/bulionetk* drobiow*/wolow*/warzywn*, cebularz*, ciastek/ciastk* francusk*
+- | cynamonek/cynamonk*, czekoladek/czekoladk* gorzk*/ciemn*/mleczn*/bial*, drozdzowek/drozdzowk*, jagodzianek/jagodziank*
+- | jaglank*, jajecznic*, kardamonek/kardamonk*, kartoflank*, kawior*, makaronik*, mietowek/mietowk*, mietus*, pomidorowk*
+- | salatek/salatk*, sledzion*, szparagowek/szparagowk* zielon*?, cytrynowk*, imbirowk*, malinowk*, pieprzowk*, pomaranczowk*
+- | piece: pestki/pestek/pestka granat*, piece: papryk* slodk*/ostr*
+# Dairy and eggs
+butter | maslo/masla extra?
+margarine | margaryn*
+lard | smalec*, smalc*
+whole_milk | mlek* krowi*?, mlek* 3,2% tlust*?, mlek* pelnotlust*, mlek* tlust*
+reduced_fat_milk | mlek* 2%, mlek* 1,5%, mlek* poltlust*
+condensed_milk | mlek* skondensowan* slodzon*?, mlek* zageszczon* slodzon*?
+whole_milk_powder | mlek* proszku pelne*?
+whipping_cream | smietank* 30% kremow*?, smietana/smietany 30% kremow*?, smietank* kremow*?, smietana/smietany kremow*
+heavy_cream | smietank* 36% kremow*?, smietana/smietany 36% kremow*?
+sour_cream | smietana/smietany kwasn*?, smietana/smietany 18% kwasn*?
+light_sour_cream | smietana/smietany 12% kwasn*?
+half_and_half | smietank* 12%, smietank* 10%
+yogurt | jogurt* naturaln*? gest*?
+greek_yogurt | jogurt* greck* naturaln*?, jogurt* typ* greck*
+buttermilk | maslank* naturaln*?
+kefir | kefir* naturaln*?
+cottage_cheese | serek* wiejsk*, serk* wiejsk*
+ricotta | ricott*
+cream_cheese | serek* smietankow*, serk* smietankow*, serek* kremow*, serk* kremow*, ser/sera/sery/serow philadelphia, philadelphia, serek* philadelphia
+mozzarella | mozzarell*, mozzarell* kulk* !mal*, ser/sera/sery/serow mozzarell*
+parmesan | parmezan* tart*/start*?, ser/sera/sery/serow parmezan* tart*/start*?, parmigiano reggiano?, grana padano
+cheddar | cheddar* tart*/start*?, ser/sera/sery/serow cheddar* tart*/start*?
+gouda | gouda/goudy tart*/start*?, ser/sera/sery/serow gouda/goudy tart*/start*?, ser/sera/sery/serow zolt* tart*/start*?
+feta | feta/fety, ser/sera/sery/serow feta/fety, ser/sera/sery/serow typ* feta/fety
+goat_cheese | ser/sera/sery/serow kozi* miekk*?
+blue_cheese | ser/sera/sery/serow plesniow* niebiesk*?, gorgonzol*, ser/sera/sery/serow gorgonzol*, roquefort*
+camembert | camembert*, ser/sera/sery/serow camembert*
+brie | brie, ser/sera/sery/serow brie
+egg | jajk* kurz*? ugotowan*? rozmiar*? l? m?, jajo/jaja/jaj kurz*? ugotowan*?, jajek kurz*?, jajec*
+egg_white | bialk* kurz*?, bialk* jajo/jaja/jaj/jajek/jajk* kurz*?
+egg_yolk | zoltk* kurz*?, zoltk* jajo/jaja/jaj/jajek/jajk* kurz*?, zoltek kurz*?, zoltek jajo/jaja/jaj/jajek/jajk* kurz*?
+quail_egg | jajk* przepiorcz*, jajo/jaja/jaj przepiorcz*, jajek przepiorcz*
+# Fats and oils
+olive_oil | oliwa/oliwy/oliwie oliwek? extra? virgin? vergine? smazen*?
+canola_oil | olej* rzepakow*? roslinn*? smazen*? neutraln*?
+sunflower_oil | olej* slonecznikow*
+sesame_oil | olej* sezamow* prazon*?
+coconut_oil | olej* kokosow* rafinowan*? nierafinowan*?
+mayonnaise | majonez*
+# Flour, starch, baking
+wheat_flour | maka/maki/make pszenn*? tortow*? luksusow*? krupczatk*? wroclawsk*? poznansk*? uniwersaln*? typ*? chlebow*?
+whole_wheat_flour | maka/maki/make pszenn*? pelnoziarnist*, maka/maki/make pszenn*? razow*, maka/maki/make graham*
+rye_flour | maka/maki/make zytni*
+corn_starch | skrob* kukurydzian*, maka/maki/make kukurydzian* skrob*
+corn_flour | maka/maki/make kukurydzian*
+rice_flour | maka/maki/make ryzow*
+potato_starch | maka/maki/make ziemniaczan*, skrob* ziemniaczan*
+semolina | semolin*, kasza/kaszy manna/manny, manna/manny kasz*?, kasza/kaszy mani*, maka/maki/make semolin*
+breadcrumbs | bulka/bulki/bulek tart* !swiez*, bulecz* tart* !swiez*
+fresh_yeast | drozdz* swiez*?
+dry_yeast | drozdz* such*, drozdz* instant*
+baking_powder | prosz* pieczenia
+baking_soda | soda/sody oczyszczon*?, soda/sody spozywcz*
+gelatin | zelatyn* spozywcz*? proszk*?
+vanilla_pudding_mix | budyn* waniliow*? smietankow*? proszk*?
+paprika | papryk* slodk* mielon*? wedzon*? proszk*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*, papryk* wedzon* slodk*? ostr*? mielon*? proszk*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*, papryk* mielon* slodk*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*, papryk* ostr* mielon* proszk*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*, papryk* proszk* slodk*? ostr*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*
+# Sugar and sweet
+sugar | cukier/cukru bial*? drobn*? krysztal*?
+brown_sugar | cukier/cukru trzcinow* brazow*?, cukier/cukru brazow* trzcinow*?
+powdered_sugar | cukier/cukru puder, cukier/cukru pudr*
+honey | miod/miodu
+maple_syrup | syrop* klonow*
+jam | dzem* truskawkow*? malinow*? morelow*? wisniow*? brzoskwiniow*?, konfitur* truskawkow*? malinow*? morelow*? wisniow*? zurawinow*?, powidl* sliwkow*?
+dark_chocolate | czekolad* gorzk* 70%?, czekolad* gorzk* 80%, czekolad* ciemn*
+milk_chocolate | czekolad* mleczn*
+white_chocolate | czekolad* bial*
+cocoa | kakao naturaln*? gorzk*? ciemn*? proszk*?
+# Grains, pasta, bread
+rice | ryz/ryzu bial*? dlugoziarnist*? basmati? jasminow*? !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+risotto_rice | ryz/ryzu arborio risotto? !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, ryz/ryzu sushi !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, ryz/ryzu risotto !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+brown_rice | ryz/ryzu brazow* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, ryz/ryzu pelnoziarnist* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+buckwheat | kasza/kaszy gryczan* palon*? niepalon*? !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+pearl_barley | kasza/kaszy jeczmien* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, peczak* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, kasza/kaszy perlow* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, kasza/kaszy peczak* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+millet | kasza/kaszy jaglan* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, jagl* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+couscous | kuskus* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, couscous* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, kasza/kaszy kuskus !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+bulgur | bulgur* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, kasza/kaszy bulgur* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+quinoa | quino* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, komos* ryzow*? !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+oats | platki/platkow owsian* gorsk*? blyskawiczn*? zwykl*? !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+pasta | makaron* suchy*? spaghetti? penne? fusilli? swiderk*? tagliatelle? rigatoni? farfalle? linguine? kokardk*? rurk*? muszelk*? wstazk*? nitk*? orzo? !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, spaghetti !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, penne !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, fusilli !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, tagliatelle !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, rigatoni !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, farfalle !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, linguine !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, bucatini !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, orzo !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, plat* lasagne !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, makaron* lasagne !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+whole_wheat_pasta | makaron* pelnoziarnist* pszenn*? spaghetti? penne? !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+egg_noodles | makaron* jajeczn* !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+rice_noodles | makaron* ryzow* !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+flour_tortilla | tortill* pszenn*?, placek/placki/plackow tortill*?, plack* tortill*
+white_bread | chleb* pszenn*? bial*? tostow*?, pieczyw* tostow*?
+rye_bread | chleb* zytn* razow*?
+whole_wheat_bread | chleb* razow*, chleb* pelnoziarnist*
+pita | pita/pity/pit, chleb* pita/pity/pit
+burger_bun | bulka/bulki/bulek hamburger*, bulka/bulki/bulek burger*, bulek burger*, bulek hamburger*, bulka/bulki/bulek maslan*
+baguette | bagietk* pszenn*?
+wheat_roll | ciabatt*, bulka/bulki/bulek pszenn*? kajzerk*?, kajzerk*
+puff_pastry | ciast* francusk*
+ladyfingers | biszkopt* podluzn*?
+graham_crackers | herbatnik* maslan*?
+# Meat and fish
+chicken_breast | piers* kurcz*, filet* kurcz* piers*?, kurcz* piers*, mies* kurcz* piers*
+skinless_chicken_thigh | udzie*/udzca kurcz* kosc*? skor*? bez?, filet* udko/udka/udek/uda/ud kurcz*, mies* udko/udka/udek/uda/ud kurcz*
+chicken_thigh | udko/udka/udek kurcz*, udo/uda/ud kurcz*
+chicken_drumstick | podudz* kurcz*, palka/palki/palek kurcz*
+chicken_wing | skrzydelk* kurcz*, skrzydel* kurcz*
+ground_chicken | mies* mielon* kurcz*, kurcz* mielon* mies*?
+turkey_breast | piers* indyk*, filet* indyk* piers*?, piers* indycz*
+ground_turkey | mies* mielon* indyk*, indyk* mielon* mies*?, mies* mielon* indycz*
+ground_beef | wolowin* mielon*, mies* mielon* wolow*, mies* wolow* mielon*
+beef | wolowin* gulasz*?, mies* wolow* gulasz*?
+ground_pork | wieprzowin* mielon*, mies* mielon* wieprzow*, mies* wieprzow* mielon*
+pork_loin | schab* kosc*? bez? srodkow*?
+pork_shoulder | lopatk* wieprzow* kosc*? bez?, karkowk* wieprzow*? kosc*? bez?, karczek* wieprzow*?
+pork_tenderloin | poledwicz* wieprzow*
+spare_ribs | zeberk* wieprzow*?, zeberek wieprzow*?
+bacon | boczek/boczk* wedzon*? surow*? parzon*?
+pork_belly | boczek/boczk* swiez*, boczek/boczk* surow* swiez*
+ham | szynk* wieprzow*? gotowan*? konserwow*? !swiez*
+salami | salami
+chorizo | chorizo !swiez*
+kielbasa | kielbas* wieprzow*? slask*? wiejsk*? podwawelsk*? zwyczajn*?
+hot_dog | parowk*, parowek
+ground_lamb | jagniecin* mielon*, mies* mielon* jagniec*
+chicken_liver | watrobk* kurcz*? drobiow*?, watrobek kurcz*? drobiow*?
+salmon | losos* atlantyck*? filet*? norwesk*? skor*? bez?, filet* losos* skor*? bez?
+smoked_salmon | losos* wedzon* plast*? zimno?
+cod | dorsz* filet*? atlantyck*?, filet* dorsz*
+tuna_in_water | tunczyk* sosie wlasn*, tunczyk* puszk*/puszce sosie? wlasn*?, tunczyk* wlasn* sosie, tunczyk* wodzie
+tuna_in_oil | tunczyk* olej*, tunczyk* oliwa/oliwy/oliwie
+mackerel | makrel* swiez*?
+herring | sledz* swiez*?
+trout | pstrag* filet*?
+shrimp | krewetk* surow*? tygrys*? obran*? mrozon*?, krewetek surow*? tygrys*? obran*? mrozon*?
+# Vegetables
+onion | cebul* bial*? zolt*? cukrow*? czerwon*?, cebulk*
+green_onion | cebulk* dymk*, dymk*, cebul* dymk*, cebulk* zielon*, szczypior* dymk*, cebul* wiosenn*
+shallot | szalotk*, cebul* szalotk*, szalotek
+garlic | czosn* zabek/zabk*?, zabek/zabk* czosn*
+leek | por/pora/pory/porow bial*? czesc*?
+carrot | marchew* tart*/start*?, marchw* tart*/start*?
+parsnip | pietruszk* korzen*, korzen* pietruszk*
+celery | seler* naciow*, lodyg* seler* naciow*?
+celeriac | seler* korzeniow*?, korzen* seler*
+beet | burak* czerwon*?
+potato | ziemniak* mlod*? obran*? maczyst*? !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, kartofl* !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+sweet_potato | batat*, slodk* ziemniak*
+cherry_tomato | pomidor* koktajlow*, pomidorek/pomidork* koktajlow*? cherry? dojrzal*? malinow*? podluzn*? gruntow*?, pomidor* cherry, pomidorek/pomidork* daktylow*
+tomato | pomidor* dojrzal*? malinow*? podluzn*? gruntow*?
+canned_tomatoes | pomidor* puszk*/puszce krojon*?, pomidor* krojon* puszk*/puszce?, pomidor* pelat*, pomidor* krojon* sok/soku
+passata | passat* pomidorow*?, przecier* pomidorow*
+tomato_paste | koncentrat* pomidorow*
+sun_dried_tomatoes | pomidor* suszon*
+sun_dried_tomatoes_in_oil | pomidor* suszon* olej*, pomidor* suszon* oliwa/oliwy/oliwie, pomidor* suszon* zalew*
+red_bell_pepper | papryk* czerwon* swiez*?, papryk* zolt*, papryk* pomaranczow*
+green_bell_pepper | papryk* zielon*
+chili_pepper | papryczk* chili? czerwon*? ostr*?, papryczk* chilli czerwon*?, chili swiez*, piece: chili/chilli
+jalapeno | jalapen*, papryczk* jalapen*, papryk* jalapen*
+cucumber | ogorek* szklarniow*? gruntow*? zielon*?, ogork* szklarniow*? gruntow*? zielon*?
+dill_pickle | ogorek* kiszon*, ogork* kiszon*
+zucchini | cukini*
+eggplant | baklazan*
+broccoli | brokul*
+cauliflower | kalafior*
+cabbage | kapust* bial*? mlod*?
+red_cabbage | kapust* czerwon*
+napa_cabbage | kapust* pekinsk*
+bok_choy | pak choi?, pak choy
+sauerkraut | kapust* kiszon*, kapust* kwaszon*
+kimchi | kimchi
+spinach | szpinak* baby?, lisc* szpinak*
+kale | jarmuz*
+romaine_lettuce | salat* rzymsk*?
+lettuce_leaf | lisc* salat*
+iceberg_lettuce | salat* lodow*
+arugula | rukol*
+mushroom | pieczark* brazow*?, pieczarek brazow*?
+oyster_mushroom | boczniak*
+shiitake | shiitake, grzyb* shiitake
+pumpkin | dyni* hokkaido? miazsz*?
+butternut_squash | dyni* pizmow*
+asparagus | szparag* zielon*? bial*?
+green_beans | fasolk* szparagow*
+peas | groszek* zielon*? mrozon*?, groszk* zielon*? mrozon*?
+edamame | edamame
+corn | kukurydz* kolb*?
+canned_corn | kukurydz* puszk*/puszce, kukurydz* konserwow*
+radish | rzodkiew* czerwon*?
+fennel | fenkul*, koper/kopru wlosk*
+black_olives | oliwk* czarn*, oliwek czarn*
+green_olives | oliwk* zielon*?, oliwek zielon*?
+capers | kapar*
+avocado | awokado
+fresh_ginger | imbir* swiez*? korzen*? tart*/start*?, korzen* imbir*
+parsley | natk* pietruszk*? zielon*? posiekan*?, pietruszk* zielon*? natk*? lisc*?
+dill | koper/kopru/koperek/koperk* swiez*?, koper* swiez*?
+basil | bazyli* swiez*? lisc*?, lisc* bazyli* swiez*?
+cilantro | kolendr* swiez*? lisc*? natk*?, lisc* kolendr*
+chives | szczypior*, szczypiork*
+mint | miet* swiez*? lisc*?, lisc* miet*
+fresh_thyme | tymian* swiez*
+fresh_rosemary | rozmaryn* swiez*
+# Legumes and soy
+dried_chickpeas | ciecierzyc* such*
+chickpeas | ciecierzyc* puszk*/puszce? ugotowan*? konserwow*?, cieciork* puszk*/puszce?
+lentils | soczewic* zielon*? brazow*? such*? !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+red_lentils | soczewic* czerwon* such*? !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+kidney_beans | fasol* czerwon* puszk*/puszce? konserwow*?, fasol* puszk*/puszce czerwon*?
+canned_white_beans | fasol* bial* puszk*/puszce
+dried_white_beans | fasol* bial* such*? !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, fasol* jas* such*? !swiez*/zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
+tofu | tofu naturaln*? tward*?
+miso | miso, pasta/pasty miso
+# Sauces and broth
+soy_sauce | sos/sosu sojow* jasn*? ciemn*?
+fish_sauce | sos/sosu rybn*
+oyster_sauce | sos/sosu ostrygow*
+worcestershire_sauce | sos/sosu worcest*
+hoisin_sauce | sos/sosu hoisin
+teriyaki_sauce | sos/sosu teriyaki
+sriracha | srirach*, sos/sosu srirach*
+bbq_sauce | sos/sosu bbq, sos/sosu barbecue
+ketchup | ketchup* lagodn*? pikantn*?, keczup*
+mustard | musztard* sarepsk*? dijon*? stolow*? delikates*? francusk*?
+pesto | pesto zielon*? bazyliow*?
+horseradish | chrzan* tart*/start*? !swiez*/obran*
+balsamic_vinegar | ocet* balsamiczn*, oct* balsamiczn*
+apple_cider_vinegar | ocet* jablkow*, oct* jablkow*
+wine_vinegar | ocet* winn*, oct* winn*
+white_vinegar | ocet* spirytusow*? ryzow*?, oct* spirytusow*? ryzow*?
+vegetable_broth | bulion* warzywn*? gorac*?, wywar* warzywn*?
+chicken_broth | bulion* drobiow*, bulion* wolow*, rosol* drobiow*?, rosol* wolow*, wywar* miesn*
+bouillon_cube | kostka/kostki/kostek rosolow* drobiow*?, kostka/kostki/kostek bulionow* warzywn*? drobiow*? wolow*?, bulion* kostc*, kostka/kostki/kostek bulion* warzywn*? drobiow*? wolow*?
+water | woda/wody ciepl*? zimn*? letni*? gorac*? przegotowan*? mineraln*? gazowan*? gotowan*? makaron*? po?
+# Fruit
+apple | jablk* kwasn*? slodk*?, jablek kwasn*?
+banana | banan* dojrzal*?
+lemon_juice | sok/soku cytryn*
+lemon | cytryn* sok/soku?
+lemon_zest | skork* cytryn* otart*? tart*/start*?, skork* otart* cytryn*
+lime | sok/soku limonk*/limonek, limonk*/limonek sok/soku?
+orange | pomarancz* sok/soku?
+orange_juice | sok/soku pomarancz*
+strawberries | truskaw* mrozon*?
+raspberries | malin* mrozon*?
+blueberries | borowk* amerykansk*? mrozon*?, borowek amerykansk*? mrozon*?, jagod* mrozon*?
+blackberries | jezyn* mrozon*?
+plum | sliwk* wegierk*?, sliwek wegierk*?
+prunes | sliwk* suszon*, sliwek suszon*
+peach | brzoskwin*
+pear | gruszk*, gruszek
+grapes | winogron*
+mango | mango
+pineapple | ananas* swiez*?
+watermelon | arbuz*
+fresh_cranberries | zurawin* swiez*, zurawin* mrozon*
+dried_cranberries | zurawin* suszon*
+raisins | rodzyn*
+dried_apricots | morel* suszon*
+dates | daktyl* suszon*? !swiez*
+pomegranate | granat*, pestki/pestek/pestka granat*, owoc* granat*
+kiwi | kiwi
+# Nuts and seeds
+almonds | migdal* calych? cal*?
+sliced_almonds | platki/platkow migdal*, migdal* platki/platkow, migdal* blanszowan*
+walnuts | orzech* wlosk* luskan*?
+hazelnuts | orzech* laskow* luskan*?
+cashews | orzech* nerkow*, nerkowc*
+pistachios | pistacj* luskan*? niesolon*?, orzech* pistacjow*
+pine_nuts | orzeszk* piniow*, orzech* piniow*, pinol*
+peanuts | orzeszk* ziemn*, orzech* ziemn*, orzech* arachidow*, orzeszk* arachidow*, fistaszk*
+peanut_butter | maslo/masla orzechow*, past* orzechow*
+unsweetened_coconut | wiork* kokosow*, wiorek kokosow*
+coconut_milk | mlek* kokosow* puszk*/puszce?, mleczk* kokosow*
+sesame_seeds | sezam/sezamu bial*? czarn*? prazon*?, ziarn* sezam/sezamu prazon*?
+tahini | tahin*, past* tahin*, past* sezamow*
+sunflower_seeds | slonecznik* luskan*? pestki/pestek?, pestki/pestek/pestka slonecznik*, ziarn* slonecznik*
+pumpkin_seeds | pestki/pestek/pestka dyni*
+chia_seeds | nasion* chia, chia
+flaxseed | siemi* lnian* mielon*?, nasion* lnu
+poppy_seeds | maka/maki/make niebiesk*, mak, maku
+# Spices
+salt | sol/soli kuchenn*? morsk*? himalajsk*? czarn*?, soli morsk*?
+black_pepper | pieprz* czarn*? mielon*? ziarn*? bial*? swiezo? !pokrojon*/krojon*
+cayenne | pieprz* cayenne mielon*? !pokrojon*/krojon*, cayenne !pokrojon*/krojon*, pieprz* kajensk* !pokrojon*/krojon*
+chili_powder | chili mielon*? platk*? proszk*? !pokrojon*/krojon*/posiekan*/siekan*/obran*, platki/platkow chili, chilli mielon*? platk*? proszk*? !pokrojon*/krojon*/posiekan*/siekan*/obran*, platki/platkow chilli
+cinnamon | cynamon* mielon*? cejlonsk*?
+cumin | kmin* rzymsk* mielon*?, kumin*
+ground_coriander | kolendr* mielon*, ziarn* kolendr*, kolendr* ziarn*
+curry_powder | curry proszk*?, przypraw* curry
+turmeric | kurkum* mielon*? !swiez*/posiekan*/siekan*
+oregano | oregano suszon*? !swiez*/posiekan*/siekan*
+dried_basil | bazyli* suszon*
+thyme | tymian* suszon*? !posiekan*/siekan*
+marjoram | majeran* suszon*? !swiez*/posiekan*/siekan*
+rosemary | rozmaryn* suszon*? !posiekan*/siekan*
+dried_parsley | pietruszk* suszon*, natk* suszon* pietruszk*?
+garlic_powder | czosn* granulowan*, czosn* proszk*, czosn* suszon*
+onion_powder | cebul* granulowan*, cebul* proszk*, cebul* suszon*
+nutmeg | galk* muszkatolow* mielon*?
+ground_ginger | imbir* mielon*, imbir* suszon*, imbir* proszk*
+cloves | gozdzik* mielon*?
+cardamom | kardamon* mielon*?
+bay_leaf | lisc* laurow* !swiez*, listek laurow* !swiez*, listk* laurow* !swiez*
+allspice | ziel* angielsk*, ziar* ziel* angielsk*
+vanilla_extract | ekstrakt* waniliow*, ekstrakt* wanili*
+# Drinks
+white_wine | wino/wina bial* wytrawn*? polwytrawn*?
+red_wine | wino/wina czerwon* wytrawn*? polwytrawn*?
+beer | piwo/piwa jasn*? bial*?
+vodka | wodk* czyst*?
+rum | rum/rumu bial*? ciemn*?
+espresso | espresso, kaw* espresso? zaparzon*?

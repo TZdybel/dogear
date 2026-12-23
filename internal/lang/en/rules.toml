@@ -1,5 +1,5 @@
 # The parts of the AI's instructions that depend on the language of the recipes. They fill the places in
-# internal/ai/rules.txt and rules_video.txt that have their names. The rest is the same for all languages.
+# internal/ai/rules.txt, rules_video.txt and rules_foods.txt that have their names. The rest is the same for all languages.
 
 # What the AI calls the language.
 language = "English"
@@ -21,8 +21,10 @@ coriander" or "coriander seeds". A food without an American name keeps its own: 
 name = '''
 the ingredient in American English, never left in another language: "sugar" for "200 g cukru",
   "ground beef" for "500g mince". In its basic form, with the words that belong to it: "all-purpose flour", "unsalted
-  butter", "dried chives". Singular for what is counted: "egg", "yellow onion", "chicken thigh". Plural for small things
-  that nobody counts: "blueberries", "black beans", "rolled oats". In lowercase, except for proper names: "Parmesan".'''
+  butter", "dried chives". Singular for what is counted: "egg", "onion", "chicken thigh". Plural for small things
+  that nobody counts: "blueberries", "black beans", "rolled oats". In lowercase, except for proper names: "Parmesan".
+  Name a color, a kind or a flavor only if the source names it: "1 onion" is "onion", never "yellow onion", and "1 stock
+  cube" is "bouillon cube", never "beef bouillon cube".'''
 # The form of the name that follows an amount.
 name_after_amount = '''
 the same words as in name, in the form that follows this amount and unit in an American recipe: apart from
@@ -44,11 +46,16 @@ steps = '''
 
 Write them as American recipes do, in short commands: "Whisk the eggs and sugar until pale." Name each ingredient as in the
 list of ingredients, also where the source uses another word: if the list says "ground beef", so do the steps. Write
-"5 more minutes", not "a further 5 minutes", and "broil" for heat from above in the oven, where a British recipe says
-"grill". Every temperature has its scale, °F or °C. If the source names none, the number tells: an oven at 350 is °F, one
-at 180 is °C. If the source gives both, write only the one in °C. Write numbers in digits: "30 minutes", not "half an
-hour".'''
+"broil" for heat from above in the oven, where a British recipe says "grill". Reword British phrases, also if the source is
+in English: "cook for 5 more minutes" for "cook for a further 5 minutes", "bake at 185°C" for "cook on 185 °C". Every
+temperature has its scale, °F or °C. If the source names none, the number tells: an oven at 350 is °F, one at 180 is °C.
+If the source gives both, write only the one in °C. Write numbers in digits: "30 minutes", not "half an hour".'''
 # "name and name_after_amount stay …, also for what is said in another language:"
 video = '''
 for "zwei Zehen Knoblauch"
   they are "garlic" and "garlic", for "drei Eier" they are "egg" and "eggs".'''
+
+# For the questions about what is in a food (internal/ai/rules_foods.txt). How a name can look.
+food_names = '''A name can be singular or plural, and American or British: "eggs", "courgette".'''
+# Where the foods are bought: the kinds that are usual there, and the size of a pack.
+country = "the United States"

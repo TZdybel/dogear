@@ -415,8 +415,8 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 	if words.UnitEndsName {
 		p.Name, p.NameAfterAmount = b.withoutUnit(p.Name, p.Unit), b.withoutUnit(p.NameAfterAmount, p.Unit)
 	}
-	if p.Unit == "" && *p.Amount == 1 && p.AmountMax == nil && p.Name != "" {
-		p.NameAfterAmount = p.Name // "1 szalotka": after one, always the basic form
+	if p.Unit == "" && words.Category(*p.Amount) == "one" && p.AmountMax == nil && p.Name != "" {
+		p.NameAfterAmount = p.Name // "1 szalotka", "½ onion": after one, always the basic form
 	}
 	out.Parts = p
 	return out, true

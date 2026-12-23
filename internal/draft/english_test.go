@@ -45,6 +45,9 @@ func TestEnglishIngredients(t *testing.T) {
 225 g (8 oz) cream cheese|cream cheese|cream cheese|225|g|8 oz → 225 g cream cheese|stated
 2 large eggs|large egg|large eggs|2|piece| → 2 large eggs|stated
 1 egg|egg|eggs|1|piece| → 1 egg|stated
+1/2 beef bouillon cube|beef bouillon cube|beef bouillon cubes|0.5|piece| → ½ beef bouillon cube|stated
+1 1/2 onions|onion|onions|1.5|piece| → 1½ onions|stated
+1/2-1 onion|onion|onions|0.5-1|piece| → ½–1 onions|stated
 2 cloves of garlic|garlic|cloves of garlic|2|clove|minced → 2 cloves garlic (minced)|stated
 2 jajka|egg|eggs|2|piece| → 2 eggs|stated
 200 g mąki|flour|mąki|200|g| → flour 200 g|stated

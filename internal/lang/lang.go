@@ -23,7 +23,7 @@ import (
 
 // Adding a folder is enough: it is found by its words.toml.
 //
-//go:embed */words.toml */rules.toml */cups.txt
+//go:embed */words.toml */rules.toml */cups.txt */foods.txt
 var folders embed.FS
 
 var packs = func() map[string]*Pack {
@@ -46,6 +46,10 @@ type Pack struct {
 	// Cups are names of foods, to find out what a US cup of them weighs. A name
 	// can fit more than one: the first counts.
 	Cups []Cup
+	// Foods are names of foods, to find out what is in them. Harmless are words
+	// that don't make another food of any of them.
+	Foods    []FoodName
+	Harmless FoodWord
 }
 
 // Cup is a food in the table of US cups, which package nutrition has.
@@ -95,6 +99,7 @@ type Words struct {
 	Lunch             bool             `toml:"lunch"`
 	Rewords           bool             `toml:"rewords_sources"`
 	UnitEndsName      bool             `toml:"unit_ends_name"`
+	NameInOrder       bool             `toml:"name_in_order"`
 	Units             map[string]Unit  `toml:"unit"` // by their codes
 	Fills             map[string]Forms `toml:"fill"` // how a spoon or a cup is filled
 }
@@ -112,6 +117,8 @@ type Rules struct {
 	Where           string `toml:"where"`
 	Steps           string `toml:"steps"`
 	Video           string `toml:"video"`
+	FoodNames       string `toml:"food_names"`
+	Country         string `toml:"country"`
 }
 
 // Unit is a unit with more spellings of it that people type.
@@ -198,6 +205,9 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 		if err := p.readCups(files, p.Code+"/cups.txt"); err != nil {
 			return nil, err
 		}
+		if err := p.readFoods(files, p.Code+"/foods.txt"); err != nil {
+			return nil, err
+		}
 		all[p.Code] = p
 	}
 	return all, nil
@@ -206,11 +216,11 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 // needed are the keys that every words.toml has.
 var needed = []string{
 	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners",
-	"time_words", "fahrenheit_words", "celsius_words", "temperature_range_words", "or_words", "common_words", "lunch", "rewords_sources", "unit_ends_name", "unit", "fill",
+	"time_words", "fahrenheit_words", "celsius_words", "temperature_range_words", "or_words", "common_words", "lunch", "rewords_sources", "unit_ends_name", "name_in_order", "unit", "fill",
 }
 
 // neededRules are the keys that every rules.toml has.
-var neededRules = []string{"language", "cookbook", "wording", "name", "name_after_amount", "remark", "remark_of_another", "where", "steps", "video"}
+var neededRules = []string{"language", "cookbook", "wording", "name", "name_after_amount", "remark", "remark_of_another", "where", "steps", "video", "food_names", "country"}
 
 // readTOML reads a file into v. It must have all the needed keys and no
 // others than v has.
@@ -242,6 +252,13 @@ func (p *Pack) read(files fs.FS, name string) error {
 
 // readCups reads the names for the table of US cups.
 func (p *Pack) readCups(files fs.FS, file string) error {
+	return readNames(files, file, 2, func(key, name string, column int) {
+		p.Cups = append(p.Cups, Cup{Key: key, Name: strings.Fields(name), AfterAmount: column == 1})
+	})
+}
+
+// readNames reads a table of foods: a key and up to columns lists of names.
+func readNames(files fs.FS, file string, columns int, add func(key, name string, column int)) error {
 	text, err := fs.ReadFile(files, file)
 	if err != nil {
 		return err
@@ -251,16 +268,15 @@ func (p *Pack) readCups(files fs.FS, file string) error {
 			continue
 		}
 		fields := strings.Split(row, "|")
-		if len(fields) != 2 && len(fields) != 3 {
+		if len(fields) < 2 || len(fields) > columns+1 {
 			return fmt.Errorf("%s: %q must look like key | name, name", file, row)
 		}
 		for i, names := range fields[1:] {
-			for name := range strings.SplitSeq(names, ",") {
-				words := strings.Fields(name)
-				if len(words) == 0 {
+			for name := range strings.SplitSeq(names+" ", ", ") { // not the comma in "3,2%"
+				if name = strings.TrimSpace(name); name == "" {
 					return fmt.Errorf("%s: %q has an empty name, which would fit everything", file, row)
 				}
-				p.Cups = append(p.Cups, Cup{Key: strings.TrimSpace(fields[0]), Name: words, AfterAmount: i == 1})
+				add(strings.TrimSpace(fields[0]), name, i)
 			}
 		}
 	}

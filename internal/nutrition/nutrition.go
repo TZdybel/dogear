@@ -10,6 +10,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -144,18 +145,16 @@ func look(language, name, unit string, foods Foods) (f store.Food, answered bool
 		return f, true
 	}
 	f, answered = foods[key]
-	if language != tableLanguage {
+	words := lang.Get(language)
+	if words == nil {
 		return f, answered
 	}
-	row := find(key.Name)
+	row := find(words, key.Name, unit)
 	if row == nil {
 		return f, answered
 	}
 	v := row.values
-	own := store.Food{FoodKey: key, Known: true, Kcal: v.Kcal, Protein: v.Protein, Fat: v.Fat, Carbs: v.Carbs, Grams: row.grams[unit]}
-	if unit == unitG {
-		own.Grams = 1
-	}
+	own := store.Food{FoodKey: key, Known: true, Kcal: v.Kcal, Protein: v.Protein, Fat: v.Fat, Carbs: v.Carbs, Grams: row.weight(words, unit)}
 	if own.Grams > 0 {
 		return own, true
 	}

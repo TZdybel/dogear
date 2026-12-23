@@ -3,9 +3,11 @@ package importer
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/TZdybel/dogear/internal/ai"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/nutrition"
 )
 
@@ -18,8 +20,8 @@ const (
 )
 
 // Foods asks the AI about foods in the recipes that Dogear doesn't know, in
-// one request. It comes after all imports that are due. asked is true if
-// there may be more to ask.
+// one request for those of one language. It comes after all imports that are
+// due. asked is true if there may be more to ask.
 func (w *Worker) Foods(ctx context.Context) (asked bool) {
 	return w.aside(ctx, &w.foodsDue, &w.foodsNext, "foods", w.askFoods)
 }
@@ -60,8 +62,13 @@ func (w *Worker) askFoods(ctx context.Context) (asked bool, err error) {
 	if len(needs) == 0 {
 		return false, nil
 	}
+	// They are sorted by language, and the next request has the others.
+	language := needs[0].Language
+	if other := slices.IndexFunc(needs, func(n nutrition.Need) bool { return n.Language != language }); other > 0 {
+		needs = needs[:other]
+	}
 	needs = needs[:min(len(needs), maxFoods)]
-	answers, usage, err := w.AI.Foods(ctx, nutrition.Questions(needs))
+	answers, usage, err := w.AI.Foods(ctx, lang.Of(language), nutrition.Questions(needs))
 	if err != nil {
 		return false, err
 	}
@@ -73,6 +80,6 @@ func (w *Worker) askFoods(ctx context.Context) (asked bool, err error) {
 		}
 	}
 	w.limits = 0
-	w.Logger.Info("asked about foods", "count", len(foods), "found", found, "tokens_in", usage.In, "tokens_out", usage.Out)
+	w.Logger.Info("asked about foods", "language", language, "count", len(foods), "found", found, "tokens_in", usage.In, "tokens_out", usage.Out)
 	return true, w.Store.SaveFoods(ctx, foods, w.Now())
 }

@@ -47,6 +47,9 @@ lunch = true
 rewords_sources = true
 # Whether a name can end with the unit: "4 cheese slices" is "4 slices cheese".
 unit_ends_name = true
+# Whether the order of its words belongs to a name in foods.txt: "chocolate
+# milk" is not "milk chocolate".
+name_in_order = true
 
 # Units, by the codes that recipes are stored with. A unit has a form for each
 # plural category of the language (CLDR), or only "other" if it never changes.

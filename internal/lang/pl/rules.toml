@@ -1,5 +1,5 @@
 # The parts of the AI's instructions that depend on the language of the recipes. They fill the places in
-# internal/ai/rules.txt and rules_video.txt that have their names. The rest is the same for all languages.
+# internal/ai/rules.txt, rules_video.txt and rules_foods.txt that have their names. The rest is the same for all languages.
 #
 # A test compares the whole instructions in Polish with those of version 1.3.0, letter by letter. Imports were
 # tested with real links and these words, so change them only together with such a test.
@@ -36,3 +36,8 @@ steps = ""
 video = '''
 for "a clove of garlic" they are
   "czosnek" and "czosnku".'''
+
+# For the questions about what is in a food (internal/ai/rules_foods.txt). How a name can look.
+food_names = '''A name can be in any case: "kaszy bulgur".'''
+# Where the foods are bought: the kinds that are usual there, and the size of a pack.
+country = "Poland"

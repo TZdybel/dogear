@@ -3,16 +3,18 @@ package importer
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
-func (w *world) Foods(_ context.Context, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error) {
-	w.foods = append(w.foods, list)
+func (w *world) Foods(_ context.Context, words *lang.Pack, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error) {
+	w.foods, w.foodWords = append(w.foods, list), append(w.foodWords, words)
 	if w.onFoods != nil {
 		w.onFoods()
 	}
@@ -30,11 +32,16 @@ func (w *world) Foods(_ context.Context, list []ai.FoodQuestion) ([]ai.FoodAnswe
 	return out, ai.Usage{Model: "test"}, nil
 }
 
-// cook saves a recipe with 100 g of each food.
+// cook saves a Polish recipe with 100 g of each food.
 func (w *world) cook(names ...string) {
 	w.t.Helper()
+	w.cookIn("pl", names...)
+}
+
+func (w *world) cookIn(language string, names ...string) {
+	w.t.Helper()
 	hundred := 100.0
-	r := &store.Recipe{Title: "T", Language: "pl", Sections: []store.Section{{}}}
+	r := &store.Recipe{Title: "T", Language: language, Sections: []store.Section{{}}}
 	for _, n := range names {
 		r.Sections[0].Ingredients = append(r.Sections[0].Ingredients, store.Ingredient{Parts: ingredient.Parts{Name: n, Unit: "g", Amount: &hundred, Original: n}})
 	}
@@ -87,6 +94,33 @@ func TestManyFoods(t *testing.T) {
 	}
 	if len(w.foods) != 2 || len(w.foods[0]) != maxFoods || len(w.foods[1]) != 1 {
 		t.Errorf("%d requests", len(w.foods))
+	}
+}
+
+// TestFoodsInTwoLanguages: a request has foods of one language, and says which.
+func TestFoodsInTwoLanguages(t *testing.T) {
+	ctx := context.Background()
+	w := newWorld(t)
+	w.cook("twaróg", "mango", "skyr")
+	w.cookIn("en", "mango", "zoodles", "flour")
+	w.w.foodsDue = true
+	for w.w.Foods(ctx) {
+		if len(w.foods) > 2 {
+			t.Fatal("no end")
+		}
+	}
+	var got []string
+	for i, list := range w.foods {
+		for _, q := range list {
+			got = append(got, fmt.Sprintf("%d %s %s", i, w.foodWords[i].Code, q.Name))
+		}
+	}
+	if want := []string{"0 en zoodles", "1 pl skyr", "1 pl twaróg"}; !slices.Equal(got, want) {
+		t.Errorf("asked %q, want %q", got, want)
+	}
+	known, err := w.st.Foods(ctx)
+	if err != nil || len(known) != 3 || !known[store.FoodKey{Language: "en", Name: "zoodles", Unit: "g"}].Known || !known[store.FoodKey{Language: "pl", Name: "skyr", Unit: "g"}].Known {
+		t.Errorf("remembered %+v %v", known, err)
 	}
 }
 

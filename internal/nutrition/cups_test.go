@@ -2,6 +2,8 @@ package nutrition
 
 import (
 	"math"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,9 +34,34 @@ func TestCup(t *testing.T) {
 			t.Errorf("one %s of %s: %g g, %v; want %g g, %v", c.unit, c.name, grams, known, c.grams, c.known)
 		}
 	}
-	// "Mango" is a mango in English too, but the table has only Polish names.
-	if _, known := Cup(lang.Get("en"), "cup_250", "mango"); known {
-		t.Error("the Polish table was used for English")
+	// Version 1.3.0 stored cups of 250 ml in English recipes too.
+	for name, want := range map[string]float64{"flour": 150, "all-purpose flour": 150, "sugar": 211, "butter": 240, "milk": 0, "kale chips": -1, "mąka": -1} {
+		grams, known := Cup(lang.Get("en"), "cup_250", name)
+		if !known {
+			grams = -1
+		}
+		if math.Abs(grams-want) > 0.5 {
+			t.Errorf("one cup of %s: %g g, want %g", name, grams, want)
+		}
+	}
+}
+
+// TestFolderIsEnough: the names of the made-up language find the same foods.
+func TestFolderIsEnough(t *testing.T) {
+	packs, err := lang.Load(os.DirFS("../lang/testdata"))
+	if err != nil || len(packs) == 0 {
+		t.Fatal(packs, err)
+	}
+	for code, words := range packs {
+		for name, want := range map[string]float64{"faruno": 150, "mola faruno blanka": 150, "lakto": 0, "mola lakto": -1, "lakto mola": 0, "faruno kuko": -1, "butro da": 240} {
+			grams, known := Cup(words, "cup_250", name)
+			if !known {
+				grams = -1
+			}
+			if grams != want {
+				t.Errorf("%s: one cup of %s: %g g, want %g", code, name, grams, want)
+			}
+		}
 	}
 }
 
@@ -80,6 +107,11 @@ func TestTypedCup(t *testing.T) {
 		{pl, "cup_us", "cukru", 200, unknown}, {pl, "cup_us", "mleka", 0, unknown}, {pl, "cup_us", "ananas", 167.3, unknown},
 		{pl, "cup_us", "cukier", 200, 200}, {pl, "cup_us", "mieszanka babci", unknown, unknown}, {pl, "cup_250", "mąki", 150, 150},
 		{en, "cup_us", "flour", 120, 120}, {en, "cup_us", "ananas", unknown, unknown}, {en, "cup_us", "kale chips", unknown, unknown},
+		// Foods that only the other table has.
+		{en, "cup_us", "pineapple", 167.3, unknown}, {en, "cup_us", "green onions", 101.5, unknown}, {en, "cup_us", "penne", 108, unknown}, {en, "cup_us", "watermelon", 154.1, unknown},
+		{en, "cup_us", "pineapple, cut into cubes", 167.3, unknown}, {en, "cup_us", "pepper, diced", unknown, unknown}, {en, "cup_us", "diced pepper", unknown, unknown}, {en, "cup_us", "pepper", 112.1, unknown},
+		{en, "cup_us", "penne, cooked", unknown, unknown}, {en, "cup_us", "rice noodles, fresh", unknown, unknown},
+		{en, "cup_us", "cookies", unknown, unknown}, {en, "cup_us", "ice cream", unknown, unknown}, {en, "cup_us", "butternut squash soup", unknown, unknown},
 		{en, "cup_us", "onion, fried in butter", 150, 225},
 		// Two foods have a weight only if it is the same.
 		{en, "cup_us", "walnuts or chocolate chips", unknown, 170}, {en, "cup_us", "butter or margarine", 225, 225}, {en, "cup_us", "milk and water", 0, 0},
@@ -100,6 +132,57 @@ func TestTypedCup(t *testing.T) {
 		if math.Abs(typed-c.typed) > 0.1 || imported != c.imports {
 			t.Errorf("one %s of %s: %g g typed, %g g in an import; want %g and %g", c.unit, c.name, typed, imported, c.typed, c.imports)
 		}
+	}
+}
+
+// TestWeighedFoods: nobody knows what a cup of meat weighs, so no kind of cup
+// has a weight. For calories the AI is asked, also about spoons, and only for
+// the weight: what is in the food stays ours.
+func TestWeighedFoods(t *testing.T) {
+	for code, names := range map[string]string{
+		"en": "ham, diced ham, kielbasa, bacon, chorizo, salami, chicken breast, ground beef, smoked salmon, hot dogs, puff pastry, brie",
+		"pl": "szynka, szynki, kiełbasa, boczek, chorizo, salami, pierś z kurczaka, mięso mielone wołowe, łosoś wędzony, parówki, ciasto francuskie, brie",
+	} {
+		for name := range strings.SplitSeq(names, ", ") {
+			if f := find(lang.Get(code), Key(name), unitML); f == nil || f.grams[unitML] != 0 {
+				t.Errorf("%s: %s is %+v", code, name, f)
+			}
+			for _, unit := range []string{"cup_us", "cup_250"} {
+				for how, cup := range map[string]func(*lang.Pack, string, string) (float64, bool){"typed": TypedCup, "imported": Cup} {
+					if grams, known := cup(lang.Get(code), unit, name); known {
+						t.Errorf("%s: one %s of %s, %s, weighs %g g", code, unit, name, how, grams)
+					}
+				}
+			}
+		}
+	}
+	for _, c := range []struct {
+		language, name, unit string
+		amount, grams        float64
+	}{{"pl", "szynka", "cup_250", 1, 150}, {"pl", "boczek", "tbsp", 2, 18}, {"en", "ham", "ml", 480, 288}, {"en", "ground beef", "tbsp", 1, 9}} {
+		r := recipe(nil, ing(c.name, c.unit, c.amount, ""))
+		r.Language = c.language
+		if e := Of(r, nil); !slices.Equal(e.Unknown, []string{c.name}) || len(e.Lines) != 0 {
+			t.Errorf("%s without an answer: %+v", c.name, e)
+		}
+		if needs := Missing([]store.UsedIngredient{{Language: c.language, Name: c.name, Unit: c.unit, HasAmount: true}}, nil); len(needs) != 1 || needs[0].Unit != unitML {
+			t.Errorf("%s: the AI is asked about %+v", c.name, needs)
+		}
+		key := store.FoodKey{Language: c.language, Name: Key(c.name), Unit: unitML}
+		e := Of(r, Foods{key: {FoodKey: key, Known: true, Kcal: 999, Grams: 0.6, Model: "test"}})
+		if own := find(lang.Get(c.language), key.Name, unitG); len(e.Lines) != 1 || !near(e.Lines[0].Grams, c.grams) || !near(e.Lines[0].Kcal, c.grams*own.values.Kcal/100) {
+			t.Errorf("%s with an answer: %+v", c.name, e)
+		}
+	}
+	// These are crumbled into spoons.
+	for name, want := range map[string]float64{"świeże drożdże": 10.5, "kostka rosołowa": 13.5} {
+		if e := Of(recipe(nil, ing(name, "tbsp", 1, "")), nil); len(e.Lines) != 1 || !near(e.Lines[0].Grams, want) {
+			t.Errorf("a spoon of %s: %+v", name, e)
+		}
+	}
+	// Those that are 1 for another reason still count.
+	if grams, known := Cup(lang.Get("en"), "cup_250", "water"); !known || grams != 0 {
+		t.Errorf("water: %g %v", grams, known)
 	}
 }
 

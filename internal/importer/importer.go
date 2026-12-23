@@ -93,7 +93,7 @@ type (
 	AI interface {
 		Extract(ctx context.Context, s ai.Source) (*ai.Answer, ai.Usage, error)
 		Watch(ctx context.Context, s ai.Source, v ai.Video) (*ai.Answer, ai.Usage, error)
-		Foods(ctx context.Context, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error)
+		Foods(ctx context.Context, words *lang.Pack, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error)
 		Forms(ctx context.Context, list []ai.FormQuestion) ([]ai.FormAnswer, ai.Usage, error)
 		// Forget deletes the AI's copy of a video.
 		Forget(ctx context.Context, name string) error

@@ -47,9 +47,10 @@ type world struct {
 	watched   []ai.Video
 	forgotten []string
 
-	foods    [][]ai.FoodQuestion // one list per request
-	foodsErr error
-	onFoods  func()
+	foods     [][]ai.FoodQuestion // one list per request
+	foodWords []*lang.Pack        // the language of each request
+	foodsErr  error
+	onFoods   func()
 
 	forms    [][]ai.FormQuestion // one list per request
 	formsErr error

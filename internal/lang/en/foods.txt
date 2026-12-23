@@ -1,0 +1,330 @@
+# Names of the foods in internal/nutrition/foods.txt, by the keys there. A name that isn't here is another food, and only the AI
+# can tell what is in it.
+#
+# key | names
+#
+# Names are separated by ", " and have no capitals or accents. "*" stands for any ending, "/" separates forms of one word, and a
+# word with "?" may be missing. The name that asks for the most words counts, and then the first one.
+# A name can begin with a unit: "can: tomatoes" are canned ones, though "tomatoes" are not. Such a name counts before all others,
+# but only for amounts in this unit. The unit "ml" is also for spoons and cups, and "piece" for what is counted.
+# "*" in place of a key: words that can be added to any name without making another food of it. "-": other foods, which such
+# words or a short name would make one of these. A word with "!" must not be in the name: "fresh pasta" isn't dry pasta. "#" is
+# a number, as in "juice of 1 lemon".
+* | plus more, plus extra, a, an, the, of, for, to, at, as, more, needed, taste, your, favorite, favourite, good, best
+* | quality, good-quality, high-quality, organic, fresh, freshly, chopped, finely, roughly, coarsely, thinly, lightly, sliced
+* | diced, minced, grated, cubed, torn, halved, quartered, peeled, cored, deseeded, pitted, trimmed, washed, rinsed, thawed
+* | sifted, ripe, melted, softened, packed, heaping, heaped, level, room, temperature, room-temperature, large, medium, small
+* | big, extra-large, large-sized, medium-sized, small-sized, size, frying, greasing, dusting, garnish, serve, serving
+- | chopped/diced/peeled tomatoes/tomato, piece: pepper black? white?, piece: pomegranate seed/seeds/arils
+- | piece: ciabatta/ciabattas bread?, piece: french bread, piece: pork loin boneless? bone-in? center-cut?
+- | piece: broccoli/cauliflower floret/florets, piece: graham cracker/crackers honey? crushed?, piece: medjool date/dates
+- | ml: pumpkin, can: milk/ham/beef/shrimp/salmon/mackerel/herring/trout
+- | can: peas/lentils/spinach/asparagus/mushrooms/carrots/beets/potatoes/pumpkin green? brown? white? sweet?
+- | can: green/string/french beans, can: sweet potatoes, can: chicken breast
+- | can: pineapple/peaches/pears/plums/oranges/apples/mango/blueberries/strawberries/raspberries/blackberries/grapes
+# Dairy and eggs
+butter | butter unsalted? salted? cold/chilled/warm/warmed?, unsalted/salted butter cold/chilled/warm/warmed?
+margarine | margarine cold/chilled/warm/warmed?
+lard | lard cold/chilled/warm/warmed?
+whole_milk | milk whole? full-fat? cow*? cold/chilled/warm/warmed?, whole milk cold/chilled/warm/warmed?, 3.25% milk cold/chilled/warm/warmed?
+reduced_fat_milk | 2% milk reduced-fat? reduced? fat? cold/chilled/warm/warmed?, reduced-fat milk cold/chilled/warm/warmed?, semi-skimmed milk cold/chilled/warm/warmed?
+condensed_milk | condensed milk sweetened?
+whole_milk_powder | whole milk powder, whole powdered/dry/dried milk, powdered/dry/dried whole milk
+whipping_cream | whipping cream light? cold/chilled/warm/warmed?
+heavy_cream | heavy cream whipping? cold/chilled/warm/warmed?
+sour_cream | sour cream full-fat? cold/chilled/warm/warmed?
+light_sour_cream | light/reduced-fat sour cream, reduced fat sour cream
+half_and_half | half and half cold/chilled/warm/warmed?, half-and-half cold/chilled/warm/warmed?
+yogurt | yogurt/yoghurt plain? natural? whole-milk? whole? milk? full-fat? cold/chilled/warm/warmed?
+greek_yogurt | greek yogurt/yoghurt plain? natural? whole-milk? whole? milk? full-fat? cold/chilled/warm/warmed?, greek-style yogurt/yoghurt plain? natural? cold/chilled/warm/warmed?
+buttermilk | buttermilk whole? cold/chilled/warm/warmed?
+kefir | kefir plain? low-fat? cold/chilled/warm/warmed?
+cottage_cheese | cottage cheese curd? drained?
+ricotta | ricotta cheese? whole-milk? whole? milk? drained?
+cream_cheese | cream cheese philadelphia? full-fat? plain? cold/chilled/warm/warmed?, philadelphia cheese? cold/chilled/warm/warmed?
+mozzarella | mozzarella cheese? shredded? ball/balls? whole-milk? whole? milk? !small/medium/mini drained?
+parmesan | parmesan cheese? shredded? shaved?, parmigiano cheese? shredded? shaved?, parmigiano reggiano cheese?, parmigiano-reggiano cheese?, grana padano cheese?
+cheddar | cheddar cheese? shredded? white? sharp? mild? mature? extra-sharp? extra?
+gouda | gouda cheese? shredded?
+feta | feta cheese? crumbled/crumbles? drained?
+goat_cheese | goat* cheese soft? crumbled/crumbles?, chevre
+blue_cheese | blue cheese crumbled/crumbles?, gorgonzola cheese? crumbled/crumbles?, roquefort cheese? crumbled/crumbles?
+camembert | camembert cheese?
+brie | brie cheese?
+egg | egg/eggs whole? hen*? chicken? free-range? beaten? hard-boiled? boiled? hard? separated? cold/chilled/warm/warmed?
+egg_white | egg white/whites beaten? cold/chilled/warm/warmed?
+egg_yolk | egg yolk/yolks beaten? cold/chilled/warm/warmed?, yolk/yolks beaten? cold/chilled/warm/warmed?
+quail_egg | quail* egg/eggs
+# Fats and oils
+olive_oil | olive oil extra-virgin? extra? virgin? light? cold/chilled/warm/warmed?
+canola_oil | canola oil cold/chilled/warm/warmed?, rapeseed oil cold/chilled/warm/warmed?, vegetable oil neutral? cold/chilled/warm/warmed?, neutral oil cold/chilled/warm/warmed?, cooking oil cold/chilled/warm/warmed?, oil cold/chilled/warm/warmed?
+sunflower_oil | sunflower oil
+sesame_oil | sesame oil toasted? dark?
+coconut_oil | coconut oil refined? unrefined? virgin? cold/chilled/warm/warmed?
+mayonnaise | mayonnaise, mayo
+# Flour, starch, baking
+wheat_flour | flour all-purpose? all? purpose? plain? white? ap? wheat? unbleached? bleached?, bread/cake/pastry flour white? unbleached?, strong flour white? bread? plain?
+whole_wheat_flour | whole wheat flour, whole-wheat/wholewheat/wholemeal/wholegrain/graham flour bread? plain?, whole grain flour, whole-grain flour wheat?
+rye_flour | rye flour
+corn_starch | cornstarch, corn starch, cornflour
+corn_flour | corn flour yellow? white?
+rice_flour | rice flour white?
+potato_starch | potato starch, potato flour
+semolina | semolina flour? fine?
+breadcrumbs | breadcrumbs/breadcrumb plain? dry? dried? fine? !fresh, bread crumbs plain? dry? dried? fine? !fresh
+fresh_yeast | fresh yeast baker*? compressed?, cake/compressed yeast
+dry_yeast | dry/dried yeast active? instant?, instant/rapid-rise/fast-action/quick-rise yeast dry? dried?
+baking_powder | baking powder
+baking_soda | baking soda, bicarbonate/bicarb soda, bicarb
+gelatin | gelatin/gelatine powdered? unflavored? powder?
+vanilla_pudding_mix | vanilla pudding mix/powder instant?
+paprika | paprika sweet? smoked? hot? hungarian? spanish? ground? powder? !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed/large/medium/small/big
+# Sugar and sweet
+sugar | sugar white? granulated? caster? castor? superfine? fine?, cane sugar white? granulated? fine?
+brown_sugar | brown sugar light? dark? soft? cane?
+powdered_sugar | powdered/icing/confectioner* sugar
+honey | honey runny? clear? liquid? cold/chilled/warm/warmed?
+maple_syrup | maple syrup pure? real? cold/chilled/warm/warmed?
+jam | jam/preserves strawberry? raspberry? apricot? cherry? peach? plum? cranberry?
+dark_chocolate | dark chocolate 70%? 75%? 80%? 85%?
+milk_chocolate | milk chocolate chips?
+white_chocolate | white chocolate chips?
+cocoa | cocoa/cacao powder unsweetened? natural? dutch-process? dutch-processed? dutch? dark?, cocoa unsweetened? natural?
+# Grains, pasta, bread
+rice | rice white? long-grain? long? grain? basmati? jasmine? uncooked? dry? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+risotto_rice | arborio/risotto/carnaroli rice uncooked? dry? !cooked/boiled/leftover/serving/serve/temperature/room-temperature, sushi rice uncooked? dry? !cooked/boiled/leftover/serving/serve/temperature/room-temperature, short-grain rice white? uncooked? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+brown_rice | brown rice long-grain? long? grain? uncooked? dry? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+buckwheat | buckwheat groats? roasted? toasted? raw? uncooked? !cooked/boiled/leftover/serving/serve/temperature/room-temperature, kasha uncooked? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+pearl_barley | barley pearl? pearled? uncooked? dry? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+millet | millet uncooked? raw? dry? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+couscous | couscous dry? uncooked? instant? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+bulgur | bulgur/bulghur wheat? dry? uncooked? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+quinoa | quinoa white? red? black? uncooked? dry? !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+oats | oats rolled? old-fashioned? old? fashioned? quick? quick-cooking? instant? porridge? !cooked/boiled/leftover/serving/serve/temperature/room-temperature, oat flakes !cooked/boiled/leftover/serving/serve/temperature/room-temperature
+pasta | pasta dry? dried? uncooked? spaghetti? penne? fusilli? tagliatelle? rigatoni? farfalle? linguine? fettuccine? bucatini? macaroni? orzo? rotini? ziti? elbow? shells? short? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature, spaghetti/penne/fusilli/tagliatelle/rigatoni/farfalle/linguine/fettuccine/bucatini/macaroni/orzo/rotini/ziti/cavatappi dry? dried? uncooked? elbow? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature, lasagna/lasagne noodles/sheets dry? dried? uncooked? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature
+whole_wheat_pasta | whole wheat pasta/spaghetti/penne dry? dried? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature, whole-wheat/wholewheat/wholemeal/whole-grain/wholegrain pasta/spaghetti/penne dry? dried? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature, whole grain pasta/spaghetti/penne dry? dried? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature
+egg_noodles | egg noodles/noodle dry? dried? uncooked? wide? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature
+rice_noodles | rice noodles/noodle/vermicelli dry? dried? uncooked? flat? thin? wide? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature
+flour_tortilla | flour/wheat tortilla/tortillas cold/chilled/warm/warmed?
+white_bread | bread white? sandwich? cold/chilled/warm/warmed?
+rye_bread | rye bread dark?
+whole_wheat_bread | whole wheat bread, whole-wheat/wholewheat/wholemeal/whole-grain/wholegrain bread, whole grain bread
+pita | pita/pitas/pitta/pittas white? cold/chilled/warm/warmed?, pita/pitta bread/breads white? cold/chilled/warm/warmed?
+burger_bun | burger/hamburger bun/buns, hot dog bun/buns
+baguette | baguette/baguettes french?, french bread
+wheat_roll | ciabatta bread? roll/rolls?, kaiser/crusty roll/rolls
+puff_pastry | puff pastry sheet/sheets? frozen? all-butter?
+ladyfingers | ladyfinger/ladyfingers, lady/sponge finger/fingers, savoiardi
+graham_crackers | graham cracker/crackers honey? crumbs? crushed?
+# Meat and fish
+chicken_breast | chicken breast/breasts boneless? skinless? skinless-boneless? fillet/fillets? half/halves? raw?, chicken fillet/fillets
+skinless_chicken_thigh | skinless chicken thigh/thighs boneless? fillet/fillets? raw?, boneless chicken thigh/thighs fillet/fillets? raw?, chicken thigh fillet/fillets
+chicken_thigh | chicken thigh/thighs bone-in? skin-on? raw?
+chicken_drumstick | chicken drumstick/drumsticks bone-in? skin-on? raw?
+chicken_wing | chicken wing/wings raw?
+ground_chicken | ground/minced chicken raw?, chicken mince
+turkey_breast | turkey breast/breasts boneless? skinless? raw? fillet/fillets?
+ground_turkey | ground/minced turkey raw?, turkey mince
+ground_beef | ground/minced beef raw?, beef mince/minced raw?
+beef | beef raw?, stew/stewing beef, beef stew/stewing meat, beef for stew/stewing
+ground_pork | ground/minced pork raw?, pork mince
+pork_loin | pork loin boneless? bone-in? center-cut? raw?
+pork_shoulder | pork shoulder/butt/neck boneless? bone-in? raw?, boston butt
+pork_tenderloin | pork tenderloin/tenderloins/fillet raw?
+spare_ribs | spareribs pork? raw?, spare ribs pork? raw?, pork ribs raw?
+bacon | bacon smoked? streaky? raw? uncooked? !fresh
+pork_belly | pork belly raw? skinless?
+ham | ham cooked? boiled? deli? !fresh cold/chilled/warm/warmed?
+salami | salami italian? genoa?
+chorizo | chorizo !fresh
+kielbasa | kielbasa smoked? sausage? polish? !fresh, polish sausage smoked? !fresh
+hot_dog | hot dog/dogs, hotdog/hotdogs, frankfurter/frankfurters/wiener/wieners
+ground_lamb | ground/minced lamb raw?, lamb mince
+chicken_liver | chicken liver/livers raw?
+salmon | salmon atlantic? fillet/fillets? skin-on? skinless? boneless? raw?
+smoked_salmon | smoked/cold-smoked salmon cold/chilled/warm/warmed?
+cod | cod atlantic? fillet/fillets? skinless? boneless? raw?
+tuna_in_water | tuna in? water canned? spring? packed? drained?, water-packed tuna canned? drained?
+tuna_in_oil | tuna in? oil canned? olive? packed? sunflower? vegetable? drained?, oil-packed tuna canned? drained?
+mackerel | mackerel fillet/fillets? raw?
+herring | herring/herrings fillet/fillets? raw?
+trout | trout rainbow? fillet/fillets? raw?
+shrimp | shrimp/shrimps/prawn/prawns raw? uncooked? deveined? frozen? jumbo? tiger? king? shell-on?
+# Vegetables
+onion | onion/onions yellow? white? red? brown? sweet?
+green_onion | green/spring/salad onion/onions, scallion/scallions
+shallot | shallot/shallots
+garlic | garlic crushed? pressed?, garlic clove/cloves crushed? pressed?, clove/cloves garlic crushed? pressed?
+leek | leek/leeks
+carrot | carrot/carrots shredded?
+parsnip | parsnip/parsnips, parsley root/roots
+celery | celery stalk/stalks? stick/sticks? rib/ribs?, stalk/stalks/stick/sticks/rib/ribs celery
+celeriac | celeriac, celery root/roots
+beet | beet/beets/beetroot/beetroots red?
+potato | potato/potatoes russet? yukon? gold? white? waxy? floury? starchy?
+sweet_potato | sweet potato/potatoes
+tomato | tomato/tomatoes vine?
+cherry_tomato | cherry/grape tomato/tomatoes red?
+canned_tomatoes | canned/tinned tomatoes/tomato whole? crushed? drained?, crushed tomatoes canned? !fresh drained?, whole peeled tomatoes drained?, can: tomatoes/tomato whole? plum? drained?
+passata | passata tomato?, tomato puree !fresh, strained tomatoes
+tomato_paste | tomato paste/concentrate
+sun_dried_tomatoes | sun-dried/sundried/dried tomatoes/tomato, sun dried tomatoes/tomato
+sun_dried_tomatoes_in_oil | sun-dried/sundried/dried tomatoes in? oil olive? packed? drained?, sun dried tomatoes in? oil olive? packed? drained?, oil-packed sun-dried/sundried tomatoes drained?, oil-packed sun dried tomatoes drained?
+red_bell_pepper | bell pepper/peppers red? yellow? orange? sweet?, red/yellow/orange/sweet pepper/peppers red? yellow? orange?, capsicum/capsicums red? yellow? orange?
+green_bell_pepper | green bell pepper/peppers, green pepper/peppers/capsicum/capsicums
+chili_pepper | chili/chile/chilli pepper/peppers red? hot?, red/green chili/chilli chilies/chillies/chilis? pepper/peppers?, red chile/chiles, green chilies/chillies, chilies/chillies/chiles/chilis red? hot?, fresh chili/chilli/chile red?, piece: chili/chilli/chile
+jalapeno | jalapeno/jalapenos pepper/peppers?
+cucumber | cucumber/cucumbers english? hothouse?
+dill_pickle | dill pickle/pickles kosher? drained?
+zucchini | zucchini/zucchinis/courgette/courgettes shredded?
+eggplant | eggplant/eggplants/aubergine/aubergines
+broccoli | broccoli head/heads? floret/florets?
+cauliflower | cauliflower head/heads? floret/florets?
+cabbage | cabbage/cabbages white? green? head? shredded?
+red_cabbage | red/purple cabbage head? shredded?
+napa_cabbage | napa/nappa/chinese cabbage head? shredded?
+bok_choy | bok choy, pak choi/choy
+sauerkraut | sauerkraut drained?
+kimchi | kimchi drained?, cabbage kimchi drained?
+spinach | spinach baby? leaf/leaves?
+kale | kale curly?
+romaine_lettuce | lettuce shredded?, romaine lettuce? shredded?
+lettuce_leaf | lettuce leaf/leaves shredded?, romaine lettuce? leaf/leaves shredded?
+iceberg_lettuce | iceberg lettuce? head? shredded?
+arugula | arugula/rocket baby? leaves?
+mushroom | mushroom/mushrooms white? button? cremini? crimini? brown? chestnut?
+oyster_mushroom | oyster mushroom/mushrooms
+shiitake | shiitake/shiitakes mushroom/mushrooms?
+pumpkin | pumpkin hokkaido? flesh?
+butternut_squash | butternut squash/pumpkin?
+asparagus | asparagus green? white? spear/spears?
+green_beans | green/string/french beans, haricots verts
+peas | peas green? frozen? garden? petite? sweet?, petits pois frozen?
+edamame | edamame shelled? frozen?
+corn | corn sweet? kernels? frozen? cob/cobs?, corn on? the? cob, ear/ears corn sweet?, sweetcorn frozen? kernels?
+canned_corn | canned/tinned corn/sweetcorn sweet? kernels? drained?, can: corn/sweetcorn sweet? kernels? whole? kernel? drained?
+radish | radish/radishes red?
+fennel | fennel bulb/bulbs?, bulb/bulbs fennel
+black_olives | black/ripe olives/olive drained?
+green_olives | olives/olive green? !ripe drained?
+capers | capers/caper drained?
+avocado | avocado/avocados mashed? hass?
+fresh_ginger | ginger root?, root ginger, gingerroot
+parsley | parsley flat-leaf? flat? italian? curly? leaf/leaves?
+dill | dill weed? leaves? fronds?
+basil | basil leaf/leaves? sweet?
+cilantro | cilantro leaf/leaves?, coriander leaf/leaves, fresh coriander
+chives | chives/chive
+mint | mint leaf/leaves?
+fresh_thyme | fresh thyme leaves?, thyme leaves? fresh
+fresh_rosemary | fresh rosemary leaves?, rosemary leaves? fresh
+# Legumes and soy
+dried_chickpeas | dried/dry chickpeas, dried/dry garbanzo beans, dried/dry chick peas
+chickpeas | chickpeas canned? tinned? cooked? !fresh drained?, garbanzo beans canned? cooked? !fresh drained?, garbanzos canned? !fresh drained?, chick peas canned? tinned? cooked? !fresh drained?
+lentils | lentils/lentil green? brown? dried? dry? uncooked? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature
+red_lentils | red lentils/lentil dried? dry? split? uncooked? !fresh/cooked/boiled/leftover/serving/serve/temperature/room-temperature
+kidney_beans | kidney beans red? canned? tinned? !fresh drained?
+canned_white_beans | canned/tinned white/cannellini beans white? drained?, can: white/cannellini beans white? drained?
+dried_white_beans | dried/dry white/cannellini beans white?
+tofu | tofu firm? extra-firm? extra? plain? drained?
+miso | miso paste? white? red? yellow?
+# Sauces and broth
+soy_sauce | soy sauce light? dark? low-sodium? reduced-sodium?
+fish_sauce | fish sauce
+oyster_sauce | oyster sauce
+worcestershire_sauce | worcestershire sauce?, worcester sauce
+hoisin_sauce | hoisin sauce?
+teriyaki_sauce | teriyaki sauce
+sriracha | sriracha sauce? hot?
+bbq_sauce | bbq/barbecue/barbeque sauce
+ketchup | ketchup tomato?, catsup
+mustard | mustard yellow? dijon? prepared? american? whole-grain? wholegrain? whole? grain?
+pesto | pesto basil? green? sauce?
+horseradish | horseradish prepared? !fresh/peeled
+balsamic_vinegar | balsamic vinegar?
+apple_cider_vinegar | cider vinegar apple?, apple vinegar
+wine_vinegar | wine vinegar red? white?
+white_vinegar | vinegar white? distilled? rice? spirit?, rice wine vinegar
+vegetable_broth | broth/stock vegetable? veggie? low-sodium? reduced-sodium? unsalted? hot? cold/chilled/warm/warmed?
+chicken_broth | chicken/beef broth/stock low-sodium? reduced-sodium? unsalted? hot? cold/chilled/warm/warmed?
+bouillon_cube | bouillon/stock/broth cube/cubes chicken? beef? vegetable? veggie?
+water | water hot? boiling? lukewarm? tepid? ice? iced? ice-cold? cool? tap? filtered? sparkling? mineral? pasta? cooking? reserved? starchy? cold/chilled/warm/warmed?
+# Fruit
+apple | apple/apples tart? sweet? red? green? granny? smith? gala? fuji? honeycrisp?
+banana | banana/bananas mashed? overripe? very? frozen?
+lemon_juice | lemon juice squeezed? freshly-squeezed? cold/chilled/warm/warmed?, juice of/from #? lemon/lemons cold/chilled/warm/warmed?
+lemon | lemon/lemons !grated
+lemon_zest | lemon zest/peel/rind, zest of/from #? lemon/lemons
+lime | lime/limes !grated cold/chilled/warm/warmed?, lime juice squeezed? freshly-squeezed? cold/chilled/warm/warmed?, juice of/from #? lime/limes cold/chilled/warm/warmed?
+orange | orange/oranges navel? !grated
+orange_juice | orange juice squeezed? freshly-squeezed? cold/chilled/warm/warmed?, juice of/from #? orange/oranges cold/chilled/warm/warmed?
+strawberries | strawberry/strawberries frozen? hulled?
+raspberries | raspberry/raspberries frozen?
+blueberries | blueberry/blueberries frozen? wild?
+blackberries | blackberry/blackberries frozen?
+plum | plum/plums
+prunes | prune/prunes, dried plum/plums
+peach | peach/peaches
+pear | pear/pears
+grapes | grape/grapes red? green? seedless? white? black?
+mango | mango/mangoes/mangos
+pineapple | pineapple/pineapples
+watermelon | watermelon/watermelons
+fresh_cranberries | fresh/frozen cranberries/cranberry
+dried_cranberries | dried cranberries sweetened?
+raisins | raisin/raisins golden? seedless?, sultana/sultanas
+dried_apricots | dried apricot/apricots
+dates | date/dates medjool? dried? !fresh
+pomegranate | pomegranate/pomegranates seed/seeds? arils?
+kiwi | kiwi/kiwis fruit/fruits?, kiwifruit/kiwifruits
+# Nuts and seeds
+almonds | almond/almonds whole? raw? toasted? unsalted?
+sliced_almonds | sliced/flaked/slivered/blanched almonds toasted? blanched?, almonds sliced/flaked/slivered/blanched toasted?, almond flakes toasted?
+walnuts | walnut/walnuts raw? toasted? unsalted? half/halves? pieces? shelled?
+hazelnuts | hazelnut/hazelnuts raw? toasted? unsalted? shelled? whole?
+cashews | cashew/cashews raw? toasted? unsalted?, cashew nut/nuts raw? toasted? unsalted?
+pistachios | pistachio/pistachios raw? unsalted? shelled?, pistachio nut/nuts raw? unsalted? shelled?
+pine_nuts | pine nut/nuts toasted? raw?
+peanuts | peanut/peanuts raw? unsalted? shelled?
+peanut_butter | peanut butter creamy? smooth? crunchy? chunky? natural?
+unsweetened_coconut | desiccated coconut unsweetened? !fresh, unsweetened coconut shredded? flaked? flakes? desiccated? dried? !fresh
+coconut_milk | coconut milk canned? tinned? full-fat? unsweetened? cold/chilled/warm/warmed?
+sesame_seeds | sesame seed/seeds white? black? toasted?
+tahini | tahini paste?, sesame paste
+sunflower_seeds | sunflower seed/seeds raw? shelled? hulled? toasted? unsalted?
+pumpkin_seeds | pumpkin seed/seeds raw? shelled? hulled? toasted? unsalted?, pepita/pepitas raw? toasted? unsalted?
+chia_seeds | chia seed/seeds?
+flaxseed | flaxseed/flaxseeds/linseed/linseeds ground? milled? meal? golden?, flax seed/seeds ground? milled? golden?, flax meal
+poppy_seeds | poppy seed/seeds
+# Spices
+salt | salt sea? kosher? table? fine? coarse? flaky? himalayan? pink? rock? iodized? flakes?
+black_pepper | pepper !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed/large/medium/small/big, black/white/ground/cracked pepper black? white? ground? cracked? coarse?, peppercorn/peppercorns black? white? whole? ground? cracked?
+cayenne | cayenne pepper? ground? powder? !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed/large/medium/small/big, ground red pepper !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed/large/medium/small/big
+chili_powder | chili/chile/chilli powder/flakes red? hot?, red pepper flakes crushed? hot?, crushed red pepper
+cinnamon | cinnamon ground? powder? ceylon?
+cumin | cumin ground? powder?, cumin seed/seeds
+ground_coriander | ground coriander seed/seeds?, coriander powder/seed/seeds
+curry_powder | curry powder mild? hot? yellow?
+turmeric | turmeric ground? powder? dried? !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed
+oregano | oregano dried? ground? !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed, dried oregano leaves !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed
+dried_basil | dried basil leaves?
+thyme | thyme dried? ground? !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed, dried thyme leaves !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed
+marjoram | marjoram dried? ground? !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed
+rosemary | rosemary dried? ground? !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed, dried rosemary leaves !fresh/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed
+dried_parsley | dried parsley flakes? leaves?, parsley flakes
+garlic_powder | garlic powder, granulated/dried garlic
+onion_powder | onion powder/flakes dried?, granulated/dried onion
+nutmeg | nutmeg ground? whole?
+ground_ginger | ground/dried/powdered ginger, ginger powder
+cloves | ground/whole clove/cloves, clove/cloves !fresh/crushed/chopped/sliced/diced/minced/grated/cubed/torn/halved/quartered/peeled/cored/deseeded/trimmed/large/medium/small/big
+cardamom | cardamom ground? powder?
+bay_leaf | bay leaf/leaves dried? !fresh
+allspice | allspice ground? whole?, allspice berry/berries
+vanilla_extract | vanilla extract pure? real?, ml: vanilla
+# Drinks
+white_wine | white wine dry? cold/chilled/warm/warmed?
+red_wine | red wine dry? cold/chilled/warm/warmed?
+beer | beer pale? wheat? lager? cold/chilled/warm/warmed?, lager pale? cold/chilled/warm/warmed?
+vodka | vodka cold/chilled/warm/warmed?
+rum | rum white? dark? light? golden? gold?
+espresso | espresso brewed? shot/shots? cold/chilled/warm/warmed?, brewed coffee strong? black? cold/chilled/warm/warmed?, black coffee strong? cold/chilled/warm/warmed?

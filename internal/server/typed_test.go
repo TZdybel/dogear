@@ -16,6 +16,7 @@ import (
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/importer"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/video"
 )
@@ -26,7 +27,7 @@ type foodsAI struct {
 	asked [][]ai.FoodQuestion
 }
 
-func (f *foodsAI) Foods(_ context.Context, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error) {
+func (f *foodsAI) Foods(_ context.Context, _ *lang.Pack, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error) {
 	f.asked = append(f.asked, list)
 	var out []ai.FoodAnswer
 	for _, q := range list {
@@ -83,10 +84,6 @@ func TestTypedCups(t *testing.T) {
 	wantText(t, body(t, h, at+"?servings=3", nil), "<b>720\u00a0ml</b> kale chips", "<b>360\u00a0g</b> flour", "(3 cups)")
 
 	// Without a key nobody is asked.
-	flour := store.Food{FoodKey: store.FoodKey{Language: "en", Name: "flour", Unit: "g"}, Known: true, Kcal: 364, Protein: 10, Fat: 1, Carbs: 76, Grams: 1, Model: "test"}
-	if err := st.SaveFoods(t.Context(), []store.Food{flour}, now); err != nil {
-		t.Fatal(err)
-	}
 	wantText(t, body(t, h, at, nil), "still looking up: kale chips")
 	wantText(t, body(t, newTestServerWith(t, st), at, nil), "Not counted: kale chips.")
 

@@ -3,11 +3,13 @@ package nutrition
 import (
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/lang"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -30,27 +32,98 @@ func TestTable(t *testing.T) {
 				t.Errorf("%s: unknown unit %q", f.number, unit)
 			}
 		}
-		for _, p := range f.names {
+	}
+}
+
+// TestFoodNames: the names in the folders and the values here belong together,
+// and each name finds its own food.
+func TestFoodNames(t *testing.T) {
+	for _, code := range lang.Codes() {
+		words := lang.Get(code)
+		named := map[string]bool{}
+		for _, f := range words.Foods {
+			named[f.Key] = true
+			if f.Key != "-" && table[f.Key] == nil {
+				t.Errorf("%s: %s is not in the table", code, f.Key)
+			}
+			if f.Unit != "" && f.Unit != unitG && f.Unit != unitML && !ingredient.Known(f.Unit) {
+				t.Errorf("%s: %s has a name for the unit %q", code, f.Key, f.Unit)
+			}
 			required := 0
-			for _, w := range p {
-				if !w.optional {
+			for _, w := range f.Words {
+				if !w.Optional && !w.Not {
 					required++
 				}
-				for _, form := range w.forms {
-					if Key(strings.TrimSuffix(form, "*")) != strings.TrimSuffix(form, "*") {
-						t.Errorf("%s: %q can't fit a folded name", f.number, form)
-					}
-				}
+				foldedWords(t, code, w)
 			}
 			if required == 0 {
-				t.Errorf("%s: a name without a required word fits everything", f.number)
+				t.Errorf("%s: a name of %s without a required word fits everything", code, f.Key)
+			}
+			for _, name := range spelled(f) {
+				own := strings.TrimPrefix(f.Key, "-")
+				if other := takenFor[name]; code == "pl" && other != "" {
+					own = other
+				}
+				if got := words.Food(name, f.Unit, ""); got != own {
+					t.Errorf("%s: %q is %q, want %q", code, name, got, own)
+				}
+				back := strings.Fields(name)
+				slices.Reverse(back)
+				if got := words.Food(strings.Join(back, " "), f.Unit, ""); own != "" && got != own && got != "" {
+					t.Errorf("%s: %q is %q backwards, want %q or nothing", code, name, got, own)
+				}
+			}
+		}
+		foldedWords(t, code, words.Harmless)
+		for key := range table {
+			if !named[key] {
+				t.Errorf("%s: %s has no name", code, key)
 			}
 		}
 	}
 }
 
+// takenFor are names in the Polish table that another food has as well, and
+// rightly so: "cytryna, sok" is juice.
+var takenFor = map[string]string{"cytryn sok": "lemon_juice", "cytryn soku": "lemon_juice", "pomarancz sok": "orange_juice", "pomarancz soku": "orange_juice"}
+
+func foldedWords(t *testing.T, code string, w lang.FoodWord) {
+	t.Helper()
+	for _, form := range w.Forms {
+		if start := strings.TrimSuffix(form, "*"); start != "#" && Key(start) != start || start == "" {
+			t.Errorf("%s: %q can't fit a folded name", code, form)
+		}
+	}
+}
+
+// spelled writes a name in each form of each word, with none and with every
+// one of the words that may be missing.
+func spelled(f lang.FoodName) []string {
+	var out []string
+	for with := -1; with < len(f.Words); with++ {
+		if with >= 0 && !f.Words[with].Optional {
+			continue
+		}
+		names := []string{""}
+		for i, w := range f.Words {
+			if w.Not || w.Optional && i != with {
+				continue
+			}
+			var longer []string
+			for _, name := range names {
+				for _, form := range w.Forms {
+					longer = append(longer, strings.TrimSpace(name+" "+strings.NewReplacer("*", "", "#", "2").Replace(form)))
+				}
+			}
+			names = longer
+		}
+		out = append(out, names...)
+	}
+	return out
+}
+
 func TestReadTableErrors(t *testing.T) {
-	for _, row := range []string{"1 | a | 1 2 3 4 5 | 1", "1 | a | 1 2 3 4 | 1 |", "1 | a | x 2 3 4 5 | 1 |", "1 | a | 1 2 3 4 5 | 1 | piece=x"} {
+	for _, row := range []string{"a | 1 | 1 2 3 4 5 | 1", "a | 1 | 1 2 3 4 | 1 |", "a | 1 | x 2 3 4 5 | 1 |", "a | 1 | 1 2 3 4 5 | 1 | piece=x", "a | 1 | 1 2 3 4 5 | 1 |\na | 2 | 1 2 3 4 5 | 1 |"} {
 		if _, err := readTable(row); err == nil {
 			t.Errorf("%q was read", row)
 		}
@@ -82,12 +155,213 @@ func TestFind(t *testing.T) {
 		"boczek": "168277", "świeży boczek": "167812", "łosoś": "175167", "łososia wędzonego": "173687", "ciecierzyca": "173800",
 	} {
 		got := ""
-		if f := find(Key(name)); f != nil {
+		if f := find(lang.Get("pl"), Key(name), unitG); f != nil {
 			got = f.number
 		}
 		if got != want {
 			t.Errorf("%s is %q, want %q", name, got, want)
 		}
+	}
+}
+
+// TestSimilarPolishNames: words that begin like a food and are another one, and
+// parts that don't weigh what the whole does.
+func TestSimilarPolishNames(t *testing.T) {
+	for want, names := range map[string]string{
+		"oyster_mushroom": "boczniak, boczniaki, boczniaków, świeże boczniaki", "bacon": "boczek, boczku, boczki, wędzony boczek", "pork_belly": "świeży boczek, surowego świeżego boczku",
+		"cherry_tomato": "pomidorki, pomidorków, pomidorek, małe pomidorki, pomidorki koktajlowe, pomidorki malinowe", "tomato": "pomidor, pomidory, pomidorów, pomidory malinowe",
+		"baguette": "bagietka, bagietki, bagietka pszenna", "wheat_roll": "kajzerka, bułka, ciabatta", "lettuce_leaf": "liść sałaty, liście sałaty", "romaine_lettuce": "sałata, sałaty, sałata rzymska",
+		"fresh_yeast": "drożdże, drożdży", "pasta": "makaron, makaronu", "onion": "cebula, cebulka", "potato": "kartofle", "egg": "jajko, jajeczka", "vegetable_broth": "bulion", "chicken_broth": "bulion drobiowy", "bouillon_cube": "bulion w kostce",
+		"puff_pastry": "ciasto francuskie", "asparagus": "szparagi, zielone szparagi", "green_beans": "fasolka szparagowa, fasolka szparagówka", "espresso": "kawa, kawy", "blueberries": "jagody", "cinnamon": "cynamon", "herring": "śledzie", "milk_chocolate": "czekolada mleczna",
+		"pomegranate": "granat, pestki granatu",
+		"": `boczniaki wędzone, drożdżówka, drożdżówek, makaroniki, cebularz, kartoflanka, jajecznica, jaglanka, bulionetka, bulionetka drobiowa, bulionetka warzywna, ciastka francuskie, sałatka, świeża sałatka, mix sałatek, sałatek, szparagówka, zielona szparagówka,
+			kawior, jagodzianki, cynamonki, kardamonki, śledziona, czekoladki mleczne, pomidorówka, miętówki, miętus, cytrynówka, imbirówka, malinówka, pieprzówka, pomarańczówka`,
+	} {
+		for name := range strings.SplitSeq(names, ",") {
+			if got := lang.Get("pl").Food(Key(name), unitG, ""); got != want {
+				t.Errorf("%s is %q, want %q", strings.TrimSpace(name), got, want)
+			}
+		}
+	}
+	for name, want := range map[string]float64{"bagietka": 250, "kajzerka": 60, "sałata": 250, "liście sałaty": 10, "pomidorki": 15, "pomidory": 150, "granat": 200, "pestki granatu": 0} {
+		grams := 0.0
+		if e := Of(recipe(nil, ing(name, "", 1, "")), nil); len(e.Lines) > 0 {
+			grams = e.Lines[0].Grams
+		}
+		if grams != want {
+			t.Errorf("one %s weighs %g g, want %g", name, grams, want)
+		}
+	}
+}
+
+// TestPolishWordsThatMatter: as in English, a word that changes nothing in one
+// food makes another one of the next.
+func TestPolishWordsThatMatter(t *testing.T) {
+	pl := lang.Get("pl")
+	for want, names := range map[string]string{
+		"": `zimny ryż, zimnego ryżu, ciepły ryż, ugotowany ryż, wczorajszy ryż, zimny brązowy ryż, zimny makaron, ciepły makaron, zimne spaghetti, zimna kasza gryczana, ciepła kasza jaglana, zimny kuskus, zimna quinoa, ugotowana soczewica, ciepła czerwona soczewica,
+			zimna biała fasola, zimne ziemniaki, świeży makaron, świeżego makaronu, świeży makaron jajeczny, świeży makaron spaghetti, świeże tagliatelle, świeży makaron ryżowy, świeża bułka tarta, świeże oregano, świeży majeranek, świeża kurkuma, posiekany rozmaryn, posiekany tymianek,
+			pokrojony pieprz, świeża słodka papryka, słodka papryka pokrojona, pokrojona papryka słodka, duża słodka papryka, pokrojone chili, jajko + 1 żółtko, 2 jajka i 1 żółtko, jajka + 2 białka, małe kulki mozzarelli, świeża szynka, świeży chrzan`,
+		"rice": "ryż, biały ryż, ryż basmati", "pasta": "makaron, suchy makaron, makaron spaghetti, spaghetti", "egg_noodles": "makaron jajeczny", "buckwheat": "kasza gryczana", "lentils": "soczewica, zielona soczewica", "chickpeas": "ugotowana ciecierzyca, zimna ciecierzyca z puszki",
+		"butter": "zimne masło, miękkie masło", "whole_milk": "ciepłe mleko", "water": "zimna woda, gotowana woda, woda po gotowaniu makaronu", "potato": "ziemniaki, młode ziemniaki, obrane ziemniaki",
+		"black_pepper": "pieprz, świeżo mielony pieprz, grubo mielony pieprz", "paprika": "słodka papryka, papryka słodka mielona, mielona papryka ostra", "chili_powder": "chili, płatki chili, chili mielone", "breadcrumbs": "bułka tarta",
+		"oregano": "oregano, suszone oregano", "thyme": "tymianek, suszony tymianek", "rosemary": "rozmaryn", "fresh_rosemary": "świeży rozmaryn, świeżo posiekany rozmaryn", "fresh_thyme": "świeży tymianek",
+		"egg": "jajko, 2 duże jajka", "egg_yolk": "żółtko, żółtka z 2 jajek, żółtko 1 jajka, żółtka jajek, żółtko kurze", "egg_white": "białko, białka z 3 jajek, białko jajka", "lemon_juice": "sok z 1 cytryny",
+		"mozzarella": "mozzarella, kulka mozzarelli, duża kulka mozzarelli, mała mozzarella", "ham": "szynka, szynka gotowana", "wheat_flour": "mąka pszenna typ 500, mąka typ 450 tortowa",
+	} {
+		for name := range strings.SplitSeq(names, ",") {
+			if got := pl.Food(Key(name), unitG, ""); got != want {
+				t.Errorf("%s is %q, want %q", strings.TrimSpace(name), got, want)
+			}
+		}
+	}
+	// "2 słodkie papryki" are vegetables, and "1 chili" is one as well.
+	for name, want := range map[string]string{"słodkie papryki": "", "chili": "chili_pepper", "czerwone papryki": "red_bell_pepper"} {
+		if got := pl.Food(Key(name), unitPiece, ""); got != want {
+			t.Errorf("one %s is %q, want %q", name, got, want)
+		}
+	}
+	if grams, known := TypedCup(pl, "cup_us", "makaronu, ugotowanego"); known {
+		t.Errorf("a cup of cooked pasta weighs %g g", grams)
+	}
+}
+
+// TestFindEnglish: American names, British ones for the same food, and names
+// that only look like one of them.
+func TestFindEnglish(t *testing.T) {
+	for want, names := range map[string]string{
+		"butter": "butter; unsalted butter; cold unsalted butter; butter, softened; butter, plus more for greasing", "peanut_butter": "peanut butter; creamy peanut butter",
+		"cream_cheese": "cream cheese; cream cheese, softened", "sour_cream": "sour cream", "heavy_cream": "heavy cream; heavy whipping cream", "half_and_half": "half-and-half; half and half",
+		"whole_milk": "milk; whole milk; warm milk", "reduced_fat_milk": "2% milk", "coconut_milk": "coconut milk; full-fat coconut milk; can: coconut milk", "buttermilk": "buttermilk", "milk_chocolate": "milk chocolate; chopped milk chocolate",
+		"wheat_flour": "flour; all-purpose flour; all purpose flour; plain flour; strong white bread flour; 00 flour", "whole_wheat_flour": "whole wheat flour; wholemeal flour", "flour_tortilla": "flour tortillas",
+		"corn": "corn; sweet corn; ears of corn; corn on the cob", "canned_corn": "canned corn; can: corn", "corn_starch": "cornstarch; corn starch; cornflour", "corn_flour": "corn flour",
+		"rice": "rice; long-grain white rice", "white_vinegar": "vinegar; rice vinegar", "wine_vinegar": "white wine vinegar", "white_wine": "dry white wine", "rice_noodles": "rice noodles", "rice_flour": "rice flour",
+		"sugar": "sugar; granulated sugar; caster sugar", "powdered_sugar": "powdered sugar; confectioners' sugar; icing sugar", "brown_sugar": "packed light brown sugar",
+		"egg": "egg; eggs; large eggs; an egg", "egg_yolk": "egg yolks; yolk", "egg_noodles": "egg noodles", "eggplant": "eggplant; aubergine",
+		"black_pepper": "pepper; black pepper; freshly ground black pepper; black peppercorns", "red_bell_pepper": "bell pepper; red bell peppers; red peppers", "green_bell_pepper": "green bell pepper",
+		"cayenne": "cayenne pepper; ground red pepper", "chili_powder": "chili powder; red pepper flakes; chilli flakes", "chili_pepper": "red chilies; piece: chili",
+		"cilantro": "cilantro; fresh coriander; coriander leaves", "ground_coriander": "ground coriander; coriander seeds",
+		"onion": "onion; yellow onions; small onion, diced", "green_onion": "green onions; scallions; spring onions", "onion_powder": "onion powder",
+		"garlic": "garlic; garlic cloves; cloves of garlic", "cloves": "whole cloves; ground cloves", "garlic_powder": "garlic powder",
+		"ground_beef": "ground beef; minced beef; beef mince; beef, minced", "beef": "beef; stewing beef", "chicken_breast": "boneless, skinless chicken breasts", "chicken_thigh": "chicken thighs", "skinless_chicken_thigh": "boneless skinless chicken thighs",
+		"chicken_broth": "chicken stock; low-sodium chicken broth; beef broth", "vegetable_broth": "vegetable broth; stock", "bouillon_cube": "stock cube; beef bouillon cubes",
+		"tomato": "tomatoes; 2 tomatoes, chopped", "canned_tomatoes": "crushed tomatoes; can: tomatoes; can: diced tomatoes", "tomato_paste": "tomato paste",
+		"zucchini": "zucchini; courgettes", "arugula": "arugula; rocket", "shrimp": "large shrimp; prawns", "pasta": "pasta; dried spaghetti; penne pasta", "water": "warm water; reserved pasta water",
+		"olive_oil": "olive oil; extra-virgin olive oil", "canola_oil": "vegetable oil; oil for frying", "green_olives": "olives", "pumpkin": "pumpkin; piece: pumpkin", "pumpkin_seeds": "pumpkin seeds",
+		"thyme": "thyme; dried thyme", "fresh_thyme": "fresh thyme; thyme, fresh", "lemon_juice": "lemon juice; juice of 1 lemon", "lemon_zest": "zest of 1 lemon", "baking_soda": "baking soda; bicarbonate of soda",
+		"almonds": "almonds", "sliced_almonds": "sliced almonds; almonds, sliced", "peas": "frozen peas", "chickpeas": "chickpeas; chick peas", "cocoa": "unsweetened cocoa powder", "broccoli": "broccoli florets", "romaine_lettuce": "lettuce; romaine lettuce", "lettuce_leaf": "lettuce leaves; romaine leaves", "baguette": "baguette; piece: baguette", "wheat_roll": "ciabatta rolls",
+		"": `butter lettuce; butter beans; butter chicken; almond butter; cocoa butter; butter or margarine; ice cream; whipped cream; cream; double cream; coconut cream; cream of tartar; cream of mushroom soup; whipped cream cheese;
+			chocolate milk; oat milk; skim milk; powdered milk; light coconut milk; rice pudding; cooked rice; rice paper; rice wine; wild rice; cauliflower rice;
+			piece: pepper; roasted red peppers; lemon pepper; pepper jack cheese; pepperoni; salt and pepper; chili; chili beans; corn syrup; corn chips; cornmeal; baby corn; corned beef; creamed corn; corn tortillas;
+			split peas; snow peas; sugar snap peas; black-eyed peas; can: peas; can: milk; can: sliced mushrooms; can: ham; peanut oil; oil spray; olive tapenade; fish stock; stock pot; chicken bouillon powder; self-rising flour; almond flour;
+			coriander; garlic bread; garlic salt; roasted garlic; black garlic; fried onions; caramelized onions; pearl onions; ramen noodles; fresh pasta; pasta, fresh; cooked pasta; pasta sauce; spaghetti squash; fresh oregano; fresh breadcrumbs;
+			chicken; cooked chicken; shredded chicken; chicken breast, cooked and shredded; lean ground beef; ground beef and pork; roast beef; pork; pork chops; piece: pork loin; cooked bacon; fresh ham; canned tuna; tuna;
+			diced tomatoes; piece: pomegranate seeds; tomato sauce; tomato soup; sun-dried tomato pesto; potato chips; mashed potatoes; baby carrots; cooked spinach; kale chips; can: pumpkin; pumpkin puree; pumpkin pie spice; piece: broccoli florets;
+			piece: french bread; egg wash; duck eggs; sugar cookies; brown sugar substitute; vanilla sugar; vanilla ice cream; juice oranges; lemon juice and zest; dried mango; water chestnuts; coconut water; hot cocoa mix; yeast; nutritional yeast; shredded coconut; white beans`,
+	} {
+		for name := range strings.SplitSeq(names, ";") {
+			unit, bare, only := strings.Cut(strings.TrimSpace(name), ": ")
+			if !only {
+				unit, bare = unitG, unit
+			}
+			if got := lang.Get("en").Food(Key(bare), unit, ""); got != want {
+				t.Errorf("%s is %q, want %q", strings.TrimSpace(name), got, want)
+			}
+		}
+	}
+}
+
+// TestWordsThatMatter: a word that changes nothing in one food makes another
+// one of the next, wherever it stands.
+func TestWordsThatMatter(t *testing.T) {
+	en := lang.Get("en")
+	for _, c := range []struct{ words, other, same string }{
+		{"diced, chopped, sliced, minced, large, small, fresh", "pepper, cloves, paprika", "onion, red bell pepper, garlic"},
+		{"chopped, minced, fresh", "oregano, marjoram, rosemary, thyme, turmeric", "parsley, basil, dill"},
+		{"cold, warm, chilled, leftover, cooked", "rice, long-grain white rice, brown rice, pasta, penne, whole wheat pasta, egg noodles, rice noodles, quinoa, couscous, bulgur, lentils, red lentils, potatoes, chicken breast", ""},
+		{"cold, warm, chilled", "millet, buckwheat, pearl barley, oats, beef, salmon", "butter, unsalted butter, water, milk, whole milk, heavy cream, chicken stock"},
+		{"drained", "pasta, lentils, corn, tomatoes, spinach, yogurt, bacon", "chickpeas, kidney beans, canned corn, tuna in water, capers, feta"},
+		{"fresh", "pasta, short pasta, pasta shells, elbow macaroni, spaghetti, penne pasta, lasagna sheets, whole wheat pasta, whole-wheat spaghetti, egg noodles, wide egg noodles, rice noodles, wide rice noodles, flat rice noodles, thin rice noodles, rice vermicelli, breadcrumbs, plain breadcrumbs, fine breadcrumbs, bread crumbs, ham, bacon, chorizo, lentils, dates",
+			"mozzarella, salmon, spinach, corn, parsley, ground beef"},
+		{"serving", "", "bread, butter, parmesan"},
+	} {
+		for word := range strings.SplitSeq(c.words, ", ") {
+			for _, list := range []struct {
+				names string
+				same  bool
+			}{{c.other, false}, {c.same, true}} {
+				if list.names == "" {
+					continue
+				}
+				for name := range strings.SplitSeq(list.names, ", ") {
+					want := ""
+					if list.same || word == "fresh" && (name == "rosemary" || name == "thyme") {
+						want = en.Food(Key(name), unitG, "")
+						if !list.same {
+							want = "fresh_" + name
+						} else if want == "" {
+							t.Errorf("%s is no food", name)
+						}
+					} else if en.Food(Key(name), unitG, "") == "" {
+						t.Errorf("%s is no food", name)
+					}
+					spellings := []string{word + " " + name, name + " " + word}
+					if first, rest, more := strings.Cut(name, " "); more && !list.same {
+						spellings = append(spellings, first+" "+word+" "+rest)
+					}
+					for _, s := range spellings {
+						if got := en.Food(Key(s), unitG, ""); got != want {
+							t.Errorf("%s is %q, want %q", s, got, want)
+						}
+					}
+				}
+			}
+		}
+	}
+	// Two foods in one name, and numbers and words that don't make two of one.
+	for name, want := range map[string]string{
+		"egg plus 1 yolk": "", "large egg plus 1 large egg yolk": "", "egg + 1 yolk": "", "eggs, 2 yolks": "", "egg plus 1 white": "", "eggs plus extra yolk": "", "eggs plus more yolks": "", "lemon plus zest": "", "chicken stock, 1 cube": "", "butter plus 2 tbsp": "",
+		"flour, plus more for dusting": "wheat_flour", "flour, plus extra": "wheat_flour", "flour, plus more": "wheat_flour", "juice of 2 lemons": "lemon_juice", "juice from 1 large lemon": "lemon_juice", "zest of 1 lemon": "lemon_zest", "egg yolk": "egg_yolk",
+		"small mozzarella balls": "", "mozzarella balls": "mozzarella", "extra-sharp cheddar": "cheddar", "extra sharp cheddar cheese": "cheddar", "beef stew": "", "beef stew meat": "beef", "beef for stew": "beef", "ripe olives": "black_olives", "olives": "green_olives",
+		"rice, for serving": "", "grated lemon": "", "grated lemon zest": "lemon_zest", "rice, at room temperature": "", "butter, at room temperature": "butter", "freshly ground black pepper": "black_pepper", "fresh ground pepper": "black_pepper", "ground cloves": "cloves", "sugar cane": "", "cane sugar": "sugar",
+	} {
+		if got := en.Food(Key(name), unitG, ""); got != want {
+			t.Errorf("%s is %q, want %q", name, got, want)
+		}
+	}
+}
+
+// TestEnglishRecipe: calories need no AI and are those of the same recipe in
+// Polish.
+func TestEnglishRecipe(t *testing.T) {
+	pl := Of(recipe(ptr(8), ing("mąka pszenna", "g", 240, ""), ing("jajko", "", 2, ""), ing("cukier", "cup_250", 0.5, ""), ing("masło", "g", 115, ""), ing("mleko", "tbsp", 2, "")), nil)
+	r := recipe(ptr(8), ing("all-purpose flour", "g", 240, ""), ing("large eggs", "", 2, ""), ing("sugar", "cup_250", 0.5, ""), ing("unsalted butter", "g", 115, ""), ing("milk", "tbsp", 2, ""))
+	r.Language = "en"
+	en := Of(r, nil)
+	if !en.Enough || len(en.Lines) != 5 || len(en.Unknown)+len(en.Skipped) != 0 || en.Total.Kcal < 250 || math.Abs(en.Total.Kcal-pl.Total.Kcal) > pl.Total.Kcal/50 {
+		t.Errorf("%+v\nin Polish %+v", en, pl)
+	}
+	for _, l := range en.Lines {
+		if l.AI {
+			t.Errorf("the AI gave %+v", l)
+		}
+	}
+}
+
+// TestPacks: the table has the packs of Polish shops. An American one has
+// another size, which the AI knows. What is in the food stays ours.
+func TestPacks(t *testing.T) {
+	if e := Of(recipe(nil, ing("serek śmietankowy", "pack", 1, "")), nil); len(e.Lines) != 1 || !near(e.Lines[0].Grams, 125) {
+		t.Errorf("in Polish %+v", e)
+	}
+	r := recipe(nil, ing("cream cheese", "pack", 1, ""))
+	r.Language = "en"
+	if e := Of(r, nil); !reflect.DeepEqual(e.Unknown, []string{"cream cheese"}) {
+		t.Errorf("in English %+v", e)
+	}
+	key := store.FoodKey{Language: "en", Name: "cream cheese", Unit: "pack"}
+	if e := Of(r, Foods{key: {FoodKey: key, Known: true, Kcal: 999, Grams: 226, Model: "test"}}); len(e.Lines) != 1 || !near(e.Lines[0].Kcal, 226*3.5) || !e.Lines[0].AI {
+		t.Errorf("with an answer %+v", e)
 	}
 }
 
@@ -205,11 +479,13 @@ func TestRememberedFoods(t *testing.T) {
 		t.Errorf("skipped %q, unknown %q", e.Skipped, e.Unknown)
 	}
 
-	// A recipe in English says "pasta" and means no paste.
-	en := recipe(nil, ing("mango", "g", 100, ""))
-	en.Language = "en"
-	if e := Of(en, foods); len(e.Unknown) != 1 {
-		t.Errorf("the Polish table was used for English: %+v", e)
+	// Each language has its own names, and one without a folder has none.
+	for language, want := range map[string][]string{"en": {"masło"}, "pl": {"butter"}, "xx": {"butter", "masło"}} {
+		r := recipe(nil, ing("butter", "g", 100, ""), ing("masło", "g", 100, ""))
+		r.Language = language
+		if e := Of(r, nil); !reflect.DeepEqual(e.Unknown, want) {
+			t.Errorf("unknown in %s: %q, want %q", language, e.Unknown, want)
+		}
 	}
 }
 
@@ -224,11 +500,12 @@ func TestMissing(t *testing.T) {
 		{Language: "pl", Name: "coś", Unit: "g", HasAmount: true},
 		{Language: "pl", Name: strings.Repeat("długie zdanie ", 10)},
 		{Language: "en", Name: "butter", Unit: "g", HasAmount: true},
+		{Language: "en", Name: "zoodles", Unit: "g", HasAmount: true},
 	}
 	something := store.FoodKey{Language: "pl", Name: "cos", Unit: "g"}
 	got := Missing(used, Foods{something: {FoodKey: something}})
 	want := []Need{
-		{store.FoodKey{Language: "en", Name: "butter", Unit: "g"}, "butter"},
+		{store.FoodKey{Language: "en", Name: "zoodles", Unit: "g"}, "zoodles"},
 		{store.FoodKey{Language: "pl", Name: "por", Unit: "cm"}, "por"},
 		{store.FoodKey{Language: "pl", Name: "skyru", Unit: "ml"}, "skyru"},
 		{store.FoodKey{Language: "pl", Name: "twarog", Unit: "g"}, "twaróg"},

@@ -7,8 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"text/template"
 
 	"google.golang.org/genai"
+
+	"github.com/TZdybel/dogear/internal/lang"
 )
 
 //go:embed rules_foods.txt
@@ -34,8 +37,14 @@ type FoodAnswer struct {
 	Grams   *float64 `json:"grams"` // weight of one unit
 }
 
-// Foods asks what is in some foods.
-func (g *Gemini) Foods(ctx context.Context, list []FoodQuestion) ([]FoodAnswer, Usage, error) {
+var foodTemplate = template.Must(template.New("rules_foods.txt").Parse(foodRules))
+
+// FoodInstructions tells the AI how to answer questions about foods with names
+// in one language. Its folder fills the places of the general rules.
+func FoodInstructions(words *lang.Pack) string { return fill(words, foodTemplate) }
+
+// Foods asks what is in some foods. Their names are in the language of words.
+func (g *Gemini) Foods(ctx context.Context, words *lang.Pack, list []FoodQuestion) ([]FoodAnswer, Usage, error) {
 	mark := rand.Text()
 	var b strings.Builder
 	fmt.Fprintf(&b, "<foods %s>\n", mark)
@@ -43,7 +52,7 @@ func (g *Gemini) Foods(ctx context.Context, list []FoodQuestion) ([]FoodAnswer, 
 		fmt.Fprintf(&b, "%d. %s | %s\n", q.ID, clip(strings.Join(strings.Fields(q.Name), " "), 100), q.Unit)
 	}
 	fmt.Fprintf(&b, "</foods %s>\n", mark)
-	text, used, err := g.send(ctx, genai.Text(b.String()), foodRules, foodSchema(), textTime)
+	text, used, err := g.send(ctx, genai.Text(b.String()), FoodInstructions(words), foodSchema(), textTime)
 	if err != nil {
 		return nil, used, err
 	}

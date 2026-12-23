@@ -66,7 +66,7 @@ func GramsPerML(words *lang.Pack, unit string, food ingredient.Parts) (grams flo
 // table of cups lacks weighs what foods.txt has for 1 ml. Imports don't do
 // that: there, the AI's guess is marked, and a person checks it.
 func TypedCup(words *lang.Pack, unit, name string) (grams float64, known bool) {
-	name, _, _ = strings.Cut(name, ", ") // "onion, fried in butter"
+	name, after, _ := strings.Cut(name, ", ") // "onion, fried in butter"
 	// "walnuts or chocolate chips" are two foods with different weights, but
 	// "peeled and diced carrots" and "white or brown sugar" are one.
 	const none = -1
@@ -77,7 +77,7 @@ func TypedCup(words *lang.Pack, unit, name string) (grams float64, known bool) {
 			part += " " + word
 			continue
 		}
-		weight, listed, known := typedCup(words, unit, part)
+		weight, listed, known := typedCup(words, unit, part, after)
 		if part = ""; !listed {
 			continue
 		}
@@ -89,25 +89,25 @@ func TypedCup(words *lang.Pack, unit, name string) (grams float64, known bool) {
 		}
 		first, found = weight, true
 	}
-	grams, _, known = typedCup(words, unit, name)
+	grams, _, known = typedCup(words, unit, name, after)
 	return grams, known
 }
 
 // typedCup weighs one food. listed means that a table has it, perhaps only to
 // say that its weight isn't known.
-func typedCup(words *lang.Pack, unit, name string) (grams float64, listed, known bool) {
+func typedCup(words *lang.Pack, unit, name, after string) (grams float64, listed, known bool) {
 	if unit == "cup_us" {
 		grams, listed, known = usCup(words, name, true)
 	} else {
 		grams, known = Cup(words, unit, name)
 	}
-	if known || words.Code != tableLanguage {
-		return grams, listed || known, known
+	if known {
+		return grams, true, true
 	}
 	// Also for another food with such a name: foods.txt has pasta.
-	switch f := find(Key(name)); {
-	case f == nil:
-		return 0, listed, false
+	switch f := table[words.Food(Key(name), unitML, Key(after))]; {
+	case f == nil || f.grams[unitML] == 0:
+		return 0, listed || f != nil, false
 	case f.liquid:
 		return 0, true, true
 	default:
@@ -157,12 +157,9 @@ func Cup(words *lang.Pack, unit, name string) (grams float64, known bool) {
 		grams, _, known = usCup(words, name, false)
 		return grams, known
 	case "cup_250":
-		if words.Code != tableLanguage {
-			return 0, false
-		}
-		f := find(Key(name))
+		f := find(words, Key(name), unitML)
 		switch {
-		case f == nil:
+		case f == nil || f.grams[unitML] == 0:
 			return 0, false
 		case f.liquid:
 			return 0, true

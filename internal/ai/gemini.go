@@ -106,11 +106,14 @@ var (
 // a text or also after watching a video. The folder of the language fills the
 // places of the general rules. Nothing from a source ever gets in here.
 func Instructions(words *lang.Pack, watched bool) string {
-	var b strings.Builder
-	parts := []*template.Template{textTemplate}
 	if watched {
-		parts = append(parts, videoTemplate)
+		return fill(words, textTemplate, videoTemplate)
 	}
+	return fill(words, textTemplate)
+}
+
+func fill(words *lang.Pack, parts ...*template.Template) string {
+	var b strings.Builder
 	for _, part := range parts {
 		if err := part.Execute(&b, words.Rules); err != nil {
 			panic(err) // a place without a piece; the tests fill all of them
