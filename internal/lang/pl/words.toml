@@ -9,6 +9,10 @@ optional = "opcjonalnie"
 range_words = "do, lub, albo"
 about_words = "ok., około, ok, ~"
 number_words = "pół=0.5, półtora=1.5, półtorej=1.5, ćwierć=0.25, jeden=1, jedna=1, jedno=1, dwa=2, dwie=2, trzy=3, cztery=4, pięć=5, sześć=6"
+# Words between a whole number and a fraction: "1 i 1/2 szklanki". After them, a
+# fraction can also be a word: "dwie i pół łyżki".
+fraction_joiners = "i"
+fraction_words = "pół=0.5, ćwierć=0.25, jedna czwarta=0.25, trzy czwarte=0.75, jedna trzecia=0.333, dwie trzecie=0.667"
 # Words that can stand between a unit and a name, and that are left out.
 after_unit_words = "-"
 # Words that count as 1 before a unit or the size of a package. Before anything

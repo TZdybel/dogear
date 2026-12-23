@@ -56,6 +56,16 @@ a pinch of salt|sól|soli||pinch| → 1 szczypta soli|stated
 spora szczypta pieprzu|pieprz|pieprzu||pinch|spora → 1 szczypta pieprzu (spora)|stated
 cały zaczyn|zaczyn|zaczynu||piece|cały → zaczyn (cały)|stated
 2 jajka|jajko|jajka|2|nonsense| → 2 jajka|stated
+1 i 1/2 szklanki mąki|mąka|mąki|1.5|cup_250| → 1½ szklanki mąki|stated
+półtorej szklanki mąki|mąka|mąki|1.5|cup_250| → 1½ szklanki mąki|stated
+1 i pół szklanki mąki|mąka|mąki|1.5|cup_250| → 1½ szklanki mąki|stated
+dwie i pół łyżki masła|masło|masła|2.5|tbsp| → 2½ łyżki masła|stated
+2 i trzy czwarte szklanki mąki|mąka|mąki|2.75|cup_250| → 2¾ szklanki mąki|stated
+1 and 1/2 cups milk|mleko|mleka|1.5|cup_us| → 360 ml mleka (1½ szklanki amerykańskiej)|stated
+mąka typ 450 i 1/2 szklanki cukru|cukier|cukru|0.5|cup_250| → ½ szklanki cukru|stated
+1 kg i pół mięsa|mięso|mięsa|1.5|kg| → 1,5 kg mięsa|guessed
+1 jajko i 1/2 cebuli|cebula|cebuli|0.5|piece| → ½ cebuli|stated
+1 jajko i 1/2 cebuli|cebula|cebuli|1.5|piece| → 1½ cebuli|guessed
 cały zaczyn (z powyżej)|zaczyn|zaczynu|1|piece| → 1 zaczyn|stated
 `
 
@@ -101,6 +111,7 @@ func TestBrackets(t *testing.T) {
 300 g mąki (2 szklanki)|mąka|mąki|300|g|2 szklanki → 300 g mąki (2 szklanki)|stated
 2 szklanki (260 g) mąki|mąka|mąki|2|cup_250|260 g → 260 g mąki (2 szklanki)|stated
 2 szklanki mąki|mąka|mąki|2|cup_250| → 2 szklanki mąki|stated
+180 g flour (1 and 1/2 cups)|mąka|mąki|180|g|1½ szklanki → 180 g mąki (1½ szklanki amerykańskiej)|stated
 1 cup (8 oz) cream cheese|serek śmietankowy|serka śmietankowego|1|cup_us|8 uncji → 230 g serka śmietankowego (1 szklanka amerykańska)|stated
 225 g (8 oz) cream cheese|serek śmietankowy|serka śmietankowego|225|g|8 uncji → 225 g serka śmietankowego|stated
 1 lb beef|wołowina|wołowiny|1|lb| → 450 g wołowiny|stated
@@ -196,6 +207,12 @@ func TestSharedAmount(t *testing.T) {
 		p := ingredient.Parts{Original: "pieprzu", Amount: &one}
 		if got, ok := check(p, unit, source); ok && got == unit != want {
 			t.Errorf("%s: %s %v", unit, got, ok)
+		}
+	}
+	for amount, want := range map[float64]bool{1.5: true, 0.5: false} {
+		p := ingredient.Parts{Original: "pepper", Amount: &amount}
+		if _, ok := check(p, "tsp", readable("2 eggs. Spices, 1 and 1/2 teaspoons each: salt, pepper")); ok != want {
+			t.Errorf("%g: %v", amount, ok)
 		}
 	}
 }

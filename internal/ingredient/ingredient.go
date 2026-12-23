@@ -7,6 +7,8 @@
 package ingredient
 
 import (
+	"cmp"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -71,6 +73,9 @@ type Language struct {
 	longest      int // how many words the name of a unit has at most
 
 	leading, trailing, sized *regexp.Regexp
+	// mixed is "1 and 1/2" at the start of a text, and ranged the first half of
+	// a range.
+	mixed, ranged *regexp.Regexp
 }
 
 // New prepares the words of one language.
@@ -94,10 +99,34 @@ func New(pack *lang.Pack, cups CupWeight) *Language {
 	for _, word := range pack.Ranges {
 		between += `|\s+(?i:` + regexp.QuoteMeta(word) + `)\s+`
 	}
+	var wholes []string
+	for word, n := range pack.Numbers {
+		if n >= 1 && n == math.Trunc(n) {
+			wholes = append(wholes, word)
+		}
+	}
+	whole, joiner := `[1-9]\d?|`+oneOf(wholes), `\s+`+oneOf(pack.FractionJoiners)+`\s+`
+	fraction := belowOne + `|` + oneOf(slices.Collect(maps.Keys(pack.FractionWords)))
+	l.mixed = regexp.MustCompile(`^(` + whole + `)` + joiner + `(` + fraction + `)`)
+	l.ranged = regexp.MustCompile(`^(?:` + number + `|` + oneOf(slices.Collect(maps.Keys(pack.Numbers))) + `)(?:` + between + `)`)
+	atEnd := `(?:(?:` + whole + `)` + joiner + `(?:` + fraction + `)|` + number + `)`
 	l.leading = regexp.MustCompile(`^(` + number + `)(?:(?:` + between + `)(` + number + `))?`)
-	l.trailing = regexp.MustCompile(`^(.*?\pL.*?)(\s*[:–—]\s*|\s+-\s*|,?\s+)(` + number + `(?:(?:` + between + `)` + number + `)?)\s*(\pL+\.?(?: \pL+\.?)*)?$`)
+	l.trailing = regexp.MustCompile(`^(.*?\pL.*?)(\s*[:–—]\s*|\s+-\s*|,?\s+)(` + atEnd + `(?:(?:` + between + `)` + atEnd + `)?)\s*(\pL+\.?(?: \pL+\.?)*)?$`)
 	l.sized = regexp.MustCompile(`^(` + count + `)(?:(?:` + between + `)(` + count + `))?\s+(` + number + `)(?:\s*|-)(\pL.*)$`)
 	return l
+}
+
+// oneOf is a pattern for any of these words, or for nothing at all if there are
+// none. Of two that begin alike, it finds the longer one.
+func oneOf(words []string) string {
+	if len(words) == 0 {
+		return `[^\s\S]`
+	}
+	words = slices.SortedFunc(slices.Values(words), func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+	for i, word := range words {
+		words[i] = regexp.QuoteMeta(word)
+	}
+	return `(?i:` + strings.Join(words, "|") + `)`
 }
 
 // formsOf lists the forms that a word has.
@@ -109,6 +138,10 @@ func formsOf(f lang.Forms) []string {
 // thousands only after one or two digits, as in "1 500 g": in "mąka typ 450
 // 300 g" the first number belongs to the name.
 const number = `(?:[1-9]\d?(?:[ \x{00a0}]\d{3})+|\d+\s+\d+/\d+|\d+/\d+|\d+[.,]\d+|\d*\s?[¼½¾⅓⅔⅛⅜⅝⅞]|\d+)`
+
+// belowOne matches the fractions that can follow a whole number: "1/2", but not
+// "3/2".
+const belowOne = `1/(?:1\d|[2-9])|2/[3-9]|3/[4-9]|4/[5-9]|5/[6-9]|6/[7-9]|7/[89]|8/9|[¼½¾⅓⅔⅛⅜⅝⅞]`
 
 // count is a number of packages. A size can follow it, so "1 400" is not one.
 const count = `(?:\d{1,2}\s+\d+/\d+|\d+/\d+|\d{0,2}\s?[¼½¾⅓⅔⅛⅜⅝⅞]|\d{1,2})`
@@ -308,6 +341,7 @@ func (l *Language) cutPackages(typed string) (p Parts, size string, ok bool) {
 // joins reports whether the number at the start of s would be put together
 // from a word and the digits after it: "one 500 g steak" is not 1500 g.
 func (l *Language) joins(s string) bool {
+	s = l.joined(s)
 	m := l.leading.FindStringSubmatch(l.inDigits(s))
 	if m == nil {
 		return false
@@ -373,6 +407,7 @@ func (l *Language) ungroup(n, unit string) string {
 // inDigits writes the numbers at the start of s in digits: "dwie lub trzy
 // łyżki" becomes "2 lub 3 łyżki".
 func (l *Language) inDigits(s string) string {
+	s = l.joined(s)
 	words := strings.Split(s, " ")
 	if len(words) < 2 {
 		return s
@@ -388,6 +423,43 @@ func (l *Language) inDigits(s string) string {
 	}
 	return strings.Join(words, " ")
 }
+
+// joined writes a whole number and a fraction after it as one number: "1 and 1/2
+// cups" and "one and a half cups" become "1½ cups". In a range, both can be such.
+func (l *Language) joined(s string) string {
+	s = l.joinedAtStart(s)
+	first := l.ranged.FindString(s)
+	return first + l.joinedAtStart(s[len(first):])
+}
+
+func (l *Language) joinedAtStart(s string) string {
+	m := l.mixed.FindStringSubmatch(s)
+	if m == nil {
+		return s
+	}
+	rest := s[len(m[0]):]
+	whole, inWords := l.pack.Numbers[strings.ToLower(m[1])]
+	if !inWords {
+		whole, _ = parseNumber(m[1])
+	}
+	part, inWords := l.pack.FractionWords[strings.ToLower(m[2])]
+	if !inWords {
+		part, _ = parseNumber(m[2])
+	}
+	// "1 and 1/2cups", but not "1 and halfway".
+	glued := !inWords && startsWord.MatchString(rest)
+	if !glued && !endsNumber.MatchString(rest) {
+		return s
+	}
+	return l.number(whole+part, "") + rest
+}
+
+var (
+	// endsNumber matches what can follow a fraction. In "1 and 1/2-inch pieces" it
+	// is a size.
+	endsNumber = regexp.MustCompile(`^(?:$|\s|[-–—]\s*\d)`)
+	startsWord = regexp.MustCompile(`^\pL`)
+)
 
 func parseNumber(s string) (float64, bool) {
 	s = strings.TrimSpace(strings.ReplaceAll(s, "\u00a0", " "))

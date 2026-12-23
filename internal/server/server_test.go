@@ -140,12 +140,12 @@ func TestShareSavesLinkAndRedirects(t *testing.T) {
 	}
 }
 
-// TestAndroidShareRequest replays the request Chrome on Android sent when
-// a TikTok video was shared on a real phone (Milestone 1 spike): a
-// same-origin navigation whose text field holds only the link.
+// TestAndroidShareRequest has the form of a TikTok video that is shared from
+// Chrome on Android: a same-origin navigation whose text field holds only the
+// link.
 func TestAndroidShareRequest(t *testing.T) {
 	h := newTestServer(t)
-	form := url.Values{"title": {""}, "text": {"https://vm.tiktok.com/YNWn2YPHN/"}, "url": {""}}
+	form := url.Values{"title": {""}, "text": {"https://vm.tiktok.com/ZNdAbC123/"}, "url": {""}}
 	rec := do(h, "POST", "/share", form, map[string]string{
 		"Sec-Fetch-Site": "same-origin",
 		"Sec-Fetch-Mode": "navigate",
@@ -158,7 +158,7 @@ func TestAndroidShareRequest(t *testing.T) {
 
 func TestPasteAndNoLink(t *testing.T) {
 	h := newTestServer(t)
-	rec := do(h, "POST", "/links", url.Values{"link": {"https://aniagotuje.pl/przepis/carbonara"}}, map[string]string{"Sec-Fetch-Site": "same-origin"})
+	rec := do(h, "POST", "/links", url.Values{"link": {"https://przepisy.example/przepis/zapiekanka"}}, map[string]string{"Sec-Fetch-Site": "same-origin"})
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/review?added=1" {
 		t.Fatalf("paste: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
@@ -171,7 +171,7 @@ func TestPasteAndNoLink(t *testing.T) {
 		t.Errorf("no link shared: %q", rec.Header().Get("Location"))
 	}
 	rec = do(h, "GET", "/review", nil, map[string]string{"HX-Request": "true"})
-	if !strings.Contains(rec.Body.String(), "carbonara") || strings.Contains(rec.Body.String(), "<html") {
+	if !strings.Contains(rec.Body.String(), "zapiekanka") || strings.Contains(rec.Body.String(), "<html") {
 		t.Errorf("fragment should list the link without the page shell: %s", rec.Body.String())
 	}
 }

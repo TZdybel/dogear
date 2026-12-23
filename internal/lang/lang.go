@@ -82,13 +82,17 @@ type Words struct {
 	Ranges   List    `toml:"range_words"`
 	About    List    `toml:"about_words"`
 	Numbers  Numbers `toml:"number_words"`
-	OfWords  List    `toml:"after_unit_words"`
-	Articles List    `toml:"articles"`
-	GoesOn   List    `toml:"amount_goes_on_words"`
-	Each     List    `toml:"each_words"`
-	Staples  List    `toml:"staple_words"`
-	Joiners  List    `toml:"staple_joiners"`
-	Times    Numbers `toml:"time_words"` // in minutes
+	// FractionJoiners stand between a whole number and a fraction below one, and
+	// FractionWords are such fractions as words.
+	FractionJoiners List    `toml:"fraction_joiners"`
+	FractionWords   Numbers `toml:"fraction_words"`
+	OfWords         List    `toml:"after_unit_words"`
+	Articles        List    `toml:"articles"`
+	GoesOn          List    `toml:"amount_goes_on_words"`
+	Each            List    `toml:"each_words"`
+	Staples         List    `toml:"staple_words"`
+	Joiners         List    `toml:"staple_joiners"`
+	Times           Numbers `toml:"time_words"` // in minutes
 	// Fahrenheit and Celsius have the words for °F and °C, and Degrees those that
 	// don't say which. TemperatureRanges are between two temperatures, Or between
 	// two forms of one, and Ovens are about the same heat in another oven. The
@@ -160,7 +164,7 @@ func (l *List) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// Numbers are numbers as words: "pół=0.5, dwa=2".
+// Numbers are numbers as words: "pół=0.5, dwa=2". "-" stands for none, as in a List.
 type Numbers map[string]float64
 
 // UnmarshalText reads the numbers from a file.
@@ -226,7 +230,7 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 
 // needed are the keys that every words.toml has.
 var needed = []string{
-	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners",
+	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "fraction_joiners", "fraction_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners",
 	"time_words", "fahrenheit_words", "celsius_words", "degree_words", "temperature_range_words", "oven_words", "temperature_change_words", "temperature_by_words", "temperature_less_words", "temperature_add_words", "minus_words", "or_words", "common_words", "lunch", "rewords_sources", "unit_ends_name", "name_in_order", "basic_after_unit", "imperial", "unit", "fill",
 }
 

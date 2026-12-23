@@ -1,8 +1,11 @@
 package draft
 
 import (
+	"cmp"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -49,6 +52,15 @@ var numberWords = map[string]float64{
 	"halbe": 0.5, "ein": 1, "eine": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6,
 }
 
+// fractionWords are the fractions that recipes write out after a whole number:
+// "one and a half cups", "2 i pół szklanki".
+var fractionWords = map[string]string{
+	"half": "1/2", "a half": "1/2", "one half": "1/2", "one-half": "1/2", "quarter": "1/4", "a quarter": "1/4", "one quarter": "1/4", "one-quarter": "1/4",
+	"three quarters": "3/4", "three-quarters": "3/4", "a third": "1/3", "one third": "1/3", "one-third": "1/3", "two thirds": "2/3", "two-thirds": "2/3",
+	"pół": "1/2", "ćwierć": "1/4", "jedna czwarta": "1/4", "trzy czwarte": "3/4", "jedna trzecia": "1/3", "dwie trzecie": "2/3",
+	"halbe": "1/2", "eine halbe": "1/2", "ein halber": "1/2", "ein halbes": "1/2",
+}
+
 var signs = map[string]float64{
 	"¼": 1.0 / 4, "½": 1.0 / 2, "¾": 3.0 / 4, "⅓": 1.0 / 3, "⅔": 2.0 / 3, "⅛": 1.0 / 8, "⅜": 3.0 / 8, "⅝": 5.0 / 8, "⅞": 7.0 / 8,
 }
@@ -84,6 +96,56 @@ var (
 	amountInText = regexp.MustCompile(`(?:(\d+) ?[x×*] ?)?(` + digits + `)(?:(?:` + dash + `)(` + digits + `))?(?: ?(fl\.? ?oz|fluid ounces?|\pL+))?(?: (\pL+))?`)
 	dashes       = strings.NewReplacer("–", "-", "—", "-", "−", "-", "\u00a0", " ", "⁄", "/")
 )
+
+var (
+	// A whole number, a joining word and a fraction: "1 and 1/2", "dwie i pół". The
+	// "2" of "1/2 and 1/2" is no whole number.
+	mixedNumber = regexp.MustCompile(`(?:^|[ (\["„”~:;×*-])([1-9]\d?|` + wholeWords() + `) (?:and|i|und|&) (\d+/\d+|[¼½¾⅓⅔⅛⅜⅝⅞]|` + oneOf(slices.Collect(maps.Keys(fractionWords))) + `)`)
+	// What can follow it. In "1 and 1/2-inch pieces" it is a size.
+	endsNumber = regexp.MustCompile(`^(?:$|[ .,;:!?)\]]|-\d)`)
+	startsWord = regexp.MustCompile(`^\pL`)
+)
+
+// wholeWords is a pattern for the whole numbers in words.
+func wholeWords() string {
+	var words []string
+	for _, known := range []map[string]float64{numberWords, values} {
+		for word, n := range known {
+			if n >= 1 && n == math.Trunc(n) {
+				words = append(words, word)
+			}
+		}
+	}
+	return oneOf(words)
+}
+
+// oneOf is a pattern for any of these words. Of two that begin alike, it finds
+// the longer one.
+func oneOf(words []string) string {
+	slices.SortFunc(words, func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+	return `(?:` + strings.Join(words, "|") + `)`
+}
+
+// joined takes the joining words out of a readable text: "1 and 1/2 cups" becomes
+// "1 1/2 cups", and "one and a half cups" becomes "one 1/2 cups".
+func joined(s string) string {
+	var out strings.Builder
+	end := 0
+	for _, m := range mixedNumber.FindAllStringSubmatchIndex(s, -1) {
+		part, rest := s[m[4]:m[5]], s[m[1]:]
+		digits, inWords := fractionWords[part]
+		if !inWords {
+			digits = part
+		}
+		// "1 and 1/2cups", but not "1 and halfway".
+		glued := !inWords && startsWord.MatchString(rest)
+		if n := number(digits); n > 0 && n < 1 && (glued || endsNumber.MatchString(rest)) {
+			out.WriteString(s[end:m[3]] + " " + digits)
+			end = m[1]
+		}
+	}
+	return out.String() + s[end:]
+}
 
 // readable is the form of a text in which amounts are looked for.
 func readable(s string) string {
@@ -145,6 +207,7 @@ func check(p ingredient.Parts, unit, source string) (string, bool) {
 
 // inNumbers writes the number words of a readable text in digits.
 func inNumbers(s string) string {
+	s = joined(s)
 	for word, n := range numberWords {
 		if strings.Contains(s, word) {
 			s = replaceWord(s, word, strconv.FormatFloat(n, 'f', -1, 64))
@@ -156,7 +219,7 @@ func inNumbers(s string) string {
 // heading is what stands before the last colon, if no other amount comes in
 // between: "a teaspoon each: salt, pepper".
 func heading(before string) string {
-	before = before[max(0, len(before)-200):]
+	before = joined(before[max(0, len(before)-200):])
 	colon := strings.LastIndex(before, ":")
 	if colon < 0 || strings.ContainsFunc(before[colon:], unicode.IsDigit) {
 		return ""

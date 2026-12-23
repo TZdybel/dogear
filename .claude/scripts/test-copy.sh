@@ -30,11 +30,15 @@ start)
   fi
   # Browsers keep styles for as long as the version stays the same.
   docker build -q --build-arg VERSION="test-$(date +%m%d%H%M%S)" -t dogear:test . >/dev/null
-  # The key goes through the environment, so that it is in no command line.
-  DOGEAR_GEMINI_API_KEY="$key" docker run -d --name "$name" -p "$port:8443" -v "$name:/data" \
+  # The key goes through the environment, so that it is in no command line. If the
+  # port is taken, Docker leaves a container behind that has the key.
+  if ! DOGEAR_GEMINI_API_KEY="$key" docker run -d --name "$name" -p "$port:8443" -v "$name:/data" \
     -e DOGEAR_GEMINI_API_KEY -e DOGEAR_GEMINI_MODEL="${GEMINI_MODEL:-}" \
     -e DOGEAR_DOMAIN="$ip" -e DOGEAR_TLS=false -e DOGEAR_LANGUAGE="${DOGEAR_LANGUAGE:-pl}" \
-    -e TZ="$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')" dogear:test >/dev/null
+    -e TZ="$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')" dogear:test >/dev/null; then
+    stop
+    exit 1
+  fi
   url="http://$ip:$port"
   if ! curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null "$url/" 2>/dev/null; then
     docker logs --tail 20 "$name" >&2

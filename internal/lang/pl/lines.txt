@@ -28,6 +28,26 @@ trochę oleju | none | some | oleju | | = | =
 0,250 l mleka | 0.25 | l | mleka | | 0,25 l mleka | 0,5 l mleka
 1.250 kg mąki | 1.25 | kg | mąki | | 1,25 kg mąki | 2,5 kg mąki
 
+# A whole number, a joining word and a fraction are one amount.
+1 i 1/2 szklanki mąki | 1.5 | cup_250 | mąki | | 1½ szklanki mąki | 3 szklanki mąki
+1 i pół szklanki mąki | 1.5 | cup_250 | mąki | | 1½ szklanki mąki | 3 szklanki mąki
+półtorej szklanki mąki | 1.5 | cup_250 | mąki | | 1½ szklanki mąki | 3 szklanki mąki
+Dwie i pół łyżki masła | 2.5 | tbsp | masła | | 2½ łyżki masła | 5 łyżek masła
+2 i trzy czwarte łyżki masła | 2.75 | tbsp | masła | | 2¾ łyżki masła | 5½ łyżki masła
+1 i pół kg mięsa | 1.5 | kg | mięsa | | 1,5 kg mięsa | 3 kg mięsa
+1 i 1/8 g soli | 1.125 | g | soli | | 1,125 g soli | 2,5 g soli
+1 do 1 i 1/2 łyżki masła | 1-1.5 | tbsp | masła | | 1–1½ łyżki masła | 2–3 łyżki masła
+1 i pół funta mięsa | 680 | g | mięsa | | 680 g mięsa | 1360 g mięsa
+masło 1 i 1/2 łyżki | 1.5 | tbsp | masło | | masło 1½ łyżki | masło 3 łyżki
+jajka: 2 i pół | 2.5 | | jajka | | jajka: 2½ | jajka: 5
+
+# But not these.
+2 i 3 szklanki mąki | 2 | | i 3 szklanki mąki | | = | 4 i 3 szklanki mąki
+1 jajko i 1/2 cebuli | 1 | | jajko i 1/2 cebuli | | = | jajko i 1/2 cebuli: 2
+1 i półksiężyce | 1 | | i półksiężyce | | = | i półksiężyce: 2
+sól i 1/2 szklanki cukru | none | | sól i 1/2 szklanki cukru | | = | =
+mąka typ 450 i 1/2 szklanki | 0.5 | cup_250 | mąka typ 450 i | | mąka typ 450 i ½ szklanki | mąka typ 450 i 1 szklanka
+
 # Uncje, funty and US cups become grams and millilitres. A szklanka is stored as it is.
 2 szklanki mąki | 2 | cup_250 | mąki | | = | 4 szklanki mąki
 2 szklanki (250 g) mąki | 2 | cup_250 | mąki | 250 g | 2 szklanki mąki (250 g) | 4 szklanki mąki (500 g)

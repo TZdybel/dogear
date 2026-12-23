@@ -22,3 +22,5 @@ un 400 gro skato da fabo | 1 | can | fabo | 400 gro | 1 skato fabo (400 gro) | 2
 1 usona taso ciu faruno kaj lakto | none | | 1 usona taso ciu faruno kaj lakto | | = | =
 1 usona taso kaj hop faruno | none | | 1 usona taso kaj hop faruno | | = | =
 la faruno | none | | la faruno | | = | =
+un kaj hop kulo butro | 1.5 | tbsp | butro | | 1½ kuloj butro | 3 kuloj butro
+1 kaj 1/2 kulo butro | 1.5 | tbsp | butro | | 1½ kuloj butro | 3 kuloj butro

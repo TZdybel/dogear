@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/TZdybel/dogear/internal/lang"
 )
@@ -238,6 +239,43 @@ func TestLines(t *testing.T) {
 		}
 		if count < 10 {
 			t.Errorf("%s: only %d lines are tested", folder, count)
+		}
+	}
+}
+
+// TestNoFractionWords: a language can have no words for fractions, or no joining
+// words. "-" says so in both lists.
+func TestNoFractionWords(t *testing.T) {
+	const folder = "../lang/en"
+	words, err := os.ReadFile(folder + "/words.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string][2]string{
+		"nothing": {"1.5 tbsp", "1.5 tbsp"}, "fraction_words": {"1.5 tbsp", "1 "}, "fraction_joiners": {"1 ", "1 "},
+	} {
+		text := regexp.MustCompile(`(?m)^`+key+` = .*$`).ReplaceAllString(string(words), key+` = "-"`)
+		if key != "nothing" && text == string(words) {
+			t.Fatalf("%s is not in the file", key)
+		}
+		files := fstest.MapFS{"en/words.toml": {Data: []byte(text)}}
+		for _, name := range []string{"rules.toml", "cups.txt", "foods.txt"} {
+			data, err := os.ReadFile(folder + "/" + name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files["en/"+name] = &fstest.MapFile{Data: data}
+		}
+		all, err := lang.Load(files)
+		if err != nil {
+			t.Errorf("without %s: %v", key, err)
+			continue
+		}
+		l := New(all["en"], RealCups)
+		for i, line := range []string{"1 and 1/2 tbsp butter", "one and a half tbsp butter"} {
+			if p := l.Parse(line); amountText(p)+" "+p.Unit != want[i] {
+				t.Errorf("without %s: %q is %s %s, want %s", key, line, amountText(p), p.Unit, want[i])
+			}
 		}
 	}
 }

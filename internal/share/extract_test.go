@@ -11,8 +11,8 @@ func TestExtractURL(t *testing.T) {
 	}{
 		{"tiktok text with link", []string{"", "Zobacz ten film! https://vm.tiktok.com/ZNdAbC123/ #przepis", ""}, "https://vm.tiktok.com/ZNdAbC123/", true},
 		{"url field wins when first", []string{"https://example.com/a", "text https://example.com/b"}, "https://example.com/a", true},
-		{"link in title only", []string{"", "", "Recipe https://www.instagram.com/p/DVRa0nUjBex/"}, "https://www.instagram.com/p/DVRa0nUjBex/", true},
-		{"trailing full stop", []string{"See https://aniagotuje.pl/przepis/carbonara."}, "https://aniagotuje.pl/przepis/carbonara", true},
+		{"link in title only", []string{"", "", "Recipe https://www.instagram.com/p/DAbCdEf12Gh/"}, "https://www.instagram.com/p/DAbCdEf12Gh/", true},
+		{"trailing full stop", []string{"See https://przepisy.example/przepis/zapiekanka."}, "https://przepisy.example/przepis/zapiekanka", true},
 		{"trailing guillemet", []string{"«https://example.com/x»"}, "https://example.com/x", true},
 		{"trailing curly quote", []string{"“https://example.com/x”"}, "https://example.com/x", true},
 		{"parenthesis around link", []string{"(https://example.com/x)"}, "https://example.com/x", true},

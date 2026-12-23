@@ -27,6 +27,12 @@ func TestQuotes(t *testing.T) {
 		"łyżka musztardy|1|tbsp":                     "video tbsp",
 		"2 TBSP SOY SAUCE|2|tbsp":                    "video tbsp",
 		"one and a half tbsp|1.5|tbsp":               "video tbsp",
+		"one and 1/2 tbsp|1.5|tbsp":                  "video tbsp",
+		"1 and a half tbsp of oil|1.5|tbsp":          "video tbsp",
+		"two and a quarter cups of milk|2.25|cup_us": "video ml",
+		"dwie i pół łyżki masła|2.5|tbsp":            "video tbsp",
+		"siedem i pół łyżki masła|7.5|tbsp":          "video tbsp",
+		"mówi: „1 i 1/2 szklanki”|1.5|cup_250":       "video cup_250",
 		"500g mięsa|500|g":                           "video g",
 		"twenty-five grams|25|g":                     "video g",
 		"70 gramów oliwy|70|ml":                      "video g", // the unit that was said
@@ -35,6 +41,8 @@ func TestQuotes(t *testing.T) {
 		"a few cloves of garlic|3|clove": "guessed clove",
 		"a little bit of honey|1|tbsp":   "guessed tbsp",
 		"some flour|200|g":               "guessed g",
+		"one and 1/2 tbsp|0.5|tbsp":      "guessed tbsp",
+		"one and 1/2-inch pieces|1.5|cm": "guessed cm",
 		"three eggs|4|piece":             "guessed ",
 		"|2|tbsp":                        "guessed tbsp",
 		"kurczak w sosie|500|g":          "guessed g",
@@ -238,7 +246,8 @@ func TestStepsToCheck(t *testing.T) {
 func TestInDigits(t *testing.T) {
 	for in, want := range map[string]string{
 		"two hundred and fifty grams": "250 grams", "sto pięćdziesiąt pięć ml": "155 ml", "dwie trzy łyżki": "2 3 łyżki", "twenty-five minutes": "25 minutes",
-		"pięćset gramów": "500 gramów", "one and a half cups": "1.5 cups", "dwie i pół łyżki": "2.5 łyżki", "2,5 kg": "2,5 kg", "bez liczb": "bez liczb", "": "",
+		"pięćset gramów": "500 gramów", "one and a half cups": "1 1/2 cups", "dwie i pół łyżki": "2 1/2 łyżki", "one and 1/2 cups": "1 1/2 cups", "2 and ¾ cups": "2 ¾ cups",
+		"twenty-five and a half grams": "25 1/2 grams", "sto dwadzieścia i pół grama": "120 1/2 grama", "mąka, dwie i pół łyżki": "mąka 2 1/2 łyżki", "one, and a half cups of milk": "1 1/2 cups of milk", "dwie, i pół łyżki": "2 1/2 łyżki", "1 and 1/2-inch": "1 and 1/2-inch", "one and halfway": "1 and halfway", "2,5 kg": "2,5 kg", "bez liczb": "bez liczb", "": "",
 	} {
 		if got := inDigits(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)

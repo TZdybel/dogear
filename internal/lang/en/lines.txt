@@ -24,6 +24,38 @@ some oil | none | some | oil | | = | =
 flour 1,500 g | 1500 | g | flour | | flour 1500 g | flour 3000 g
 1.250 kg flour | 1.25 | kg | flour | | 1.25 kg flour | 2.5 kg flour
 
+# A whole number, a joining word and a fraction are one amount.
+1 and 1/2 cups flour | 180 | g | flour | 1½ cups | 180 g flour (1½ cups) | 360 g flour (3 cups)
+one and 1/2 teaspoons salt | 1.5 | tsp | salt | | 1½ tsp salt | 3 tsp salt
+1 and a half cups milk | 360 | ml | milk | 1½ cups | 360 ml milk (1½ cups) | 720 ml milk (3 cups)
+One and a half cups of flour | 180 | g | flour | 1½ cups | 180 g flour (1½ cups) | 360 g flour (3 cups)
+2 and 3/4 cups flour | 330 | g | flour | 2¾ cups | 330 g flour (2¾ cups) | 660 g flour (5½ cups)
+1 & ½ tsp salt | 1.5 | tsp | salt | | 1½ tsp salt | 3 tsp salt
+1 and 1/2tsp salt | 1.5 | tsp | salt | | 1½ tsp salt | 3 tsp salt
+one and one-third cups sugar | 270 | g | sugar | 1⅓ cups | 270 g sugar (1⅓ cups) | 540 g sugar (2⅔ cups)
+2 and 1/2 onions | 2.5 | | onions | | 2½ onions | 5 onions
+1 to 1 and 1/2 tsp salt | 1-1.5 | tsp | salt | | 1–1½ tsp salt | 2–3 tsp salt
+1 and 1/2-2 tsp salt | 1.5-2 | tsp | salt | | 1½–2 tsp salt | 3–4 tsp salt
+1 and 1/2 to 2 and 1/2 tsp salt | 1.5-2.5 | tsp | salt | | 1½–2½ tsp salt | 3–5 tsp salt
+one and a half to two tsp salt | 1.5-2 | tsp | salt | | 1½–2 tsp salt | 3–4 tsp salt
+about 1 and 1/2 tsp salt | 1.5 | tsp | salt | about | 1½ tsp salt (about) | 3 tsp salt (about)
+salt 1 and 1/2 tsp | 1.5 | tsp | salt | | salt 1½ tsp | salt 3 tsp
+eggs: 1 and 1/2 | 1.5 | | eggs | | eggs: 1½ | eggs: 3
+1 lb 4 and 1/2 oz beef | 580 | g | beef | | 580 g beef | 1160 g beef
+1 and 1/2 14-oz cans tomatoes | 1.5 | can | tomatoes | 14-oz | 1½ cans tomatoes (14-oz) | 3 cans tomatoes (14-oz)
+200 g flour (1 and 1/2 cups) | 200 | g | flour | 1 and 1/2 cups | = | 400 g flour (3 cups)
+
+# But not these.
+2 and 3 cups flour | 2 | | and 3 cups flour | | = | 4 and 3 cups flour
+1 and 3/2 cups flour | 1 | | and 3/2 cups flour | | = | and 3/2 cups flour: 2
+1 egg and 1/2 onion | 1 | | egg and 1/2 onion | | = | egg and 1/2 onion: 2
+salt and 1/2 cup sugar | none | | salt and 1/2 cup sugar | | = | =
+1 and 1/2-inch pieces of ginger | 1 | | and 1/2-inch pieces of ginger | | = | and 1/2-inch pieces of ginger: 2
+2 and a half-inch pieces of ginger | 2 | | and a half-inch pieces of ginger | | = | 4 and a half-inch pieces of ginger
+2 and halfway | 2 | | and halfway | | = | 4 and halfway
+one and a half to two 500 g steaks | none | | one and a half to two 500 g steaks | | = | =
+1 and 1/2 cups plus 2 tbsp flour | none | | 1 and 1/2 cups plus 2 tbsp flour | | = | =
+
 # Cups become grams, or millilitres for liquids and foods whose weight isn't known. The cup stays in brackets.
 2 cups flour | 240 | g | flour | 2 cups | 240 g flour (2 cups) | 480 g flour (4 cups)
 2 cups flour (sifted) | 240 | g | flour | sifted, 2 cups | 240 g flour (sifted, 2 cups) | 480 g flour (sifted, 4 cups)

@@ -9,6 +9,10 @@ optional = "optional"
 range_words = "to, or"
 about_words = "about, approx., ca., ~"
 number_words = "half=0.5, one=1, two=2, three=3, four=4, five=5, six=6"
+# Words between a whole number and a fraction: "1 and 1/2 cups". After them, a
+# fraction can also be a word: "one and a half cups".
+fraction_joiners = "and, &"
+fraction_words = "half=0.5, a half=0.5, one half=0.5, one-half=0.5, quarter=0.25, a quarter=0.25, one quarter=0.25, one-quarter=0.25, three quarters=0.75, three-quarters=0.75, a third=0.333, one third=0.333, one-third=0.333, two thirds=0.667, two-thirds=0.667"
 # Words that can stand between a unit and a name, and that are left out:
 # "a pinch of salt".
 after_unit_words = "of"

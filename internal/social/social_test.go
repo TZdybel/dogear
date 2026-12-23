@@ -18,19 +18,19 @@ import (
 
 func TestAddress(t *testing.T) {
 	for link, want := range map[string]string{
-		"https://www.tiktok.com/@a.b_c/video/7706154029876808993":          "https://www.tiktok.com/@a.b_c/video/7706154029876808993",
-		"https://m.tiktok.com/v/7706154029876808993.html":                  "https://www.tiktok.com/@/video/7706154029876808993",
-		"https://www.tiktok.com/@a/photo/7706154029876808993":              "https://www.tiktok.com/@a/video/7706154029876808993",
-		"https://www.instagram.com/p/DVRa0nUjBex/":                         "https://www.instagram.com/p/DVRa0nUjBex/",
-		"https://www.instagram.com/reel/DVRa0nUjBex/?igsh=x":               "https://www.instagram.com/p/DVRa0nUjBex/",
-		"https://www.instagram.com/some.one/reel/DVRa0nUjBex":              "https://www.instagram.com/p/DVRa0nUjBex/",
+		"https://www.tiktok.com/@a.b_c/video/7123456789012345678":          "https://www.tiktok.com/@a.b_c/video/7123456789012345678",
+		"https://m.tiktok.com/v/7123456789012345678.html":                  "https://www.tiktok.com/@/video/7123456789012345678",
+		"https://www.tiktok.com/@a/photo/7123456789012345678":              "https://www.tiktok.com/@a/video/7123456789012345678",
+		"https://www.instagram.com/p/DAbCdEf12Gh/":                         "https://www.instagram.com/p/DAbCdEf12Gh/",
+		"https://www.instagram.com/reel/DAbCdEf12Gh/?igsh=x":               "https://www.instagram.com/p/DAbCdEf12Gh/",
+		"https://www.instagram.com/some.one/reel/DAbCdEf12Gh":              "https://www.instagram.com/p/DAbCdEf12Gh/",
 		"https://vm.tiktok.com/ZNdAbC123/":                                 "",
 		"https://www.tiktok.com/@a":                                        "",
 		"https://www.tiktok.com/":                                          "",
 		"https://www.instagram.com/share/reel/BAabc123/":                   "",
 		"https://www.instagram.com/accounts/login/":                        "",
-		"https://www.tiktok.com:8080/@a/video/7706154029876808993":         "",
-		"https://www.tiktok.com.evil.example/@a/video/7706154029876808993": "",
+		"https://www.tiktok.com:8080/@a/video/7123456789012345678":         "",
+		"https://www.tiktok.com.evil.example/@a/video/7123456789012345678": "",
 		"file:///etc/passwd":                                               "", "--exec=x": "", "": "",
 	} {
 		if got, ok := address(link); got != want || ok != (want != "") {
@@ -63,8 +63,8 @@ func reason(err error) (string, bool) {
 }
 
 func TestResolve(t *testing.T) {
-	at, err := New(web{to: "https://www.tiktok.com/@a/video/7706154029876808993?_r=1"}, quiet()).Resolve(context.Background(), "https://vm.tiktok.com/x/")
-	if at != "https://www.tiktok.com/@a/video/7706154029876808993" || err != nil {
+	at, err := New(web{to: "https://www.tiktok.com/@a/video/7123456789012345678?_r=1"}, quiet()).Resolve(context.Background(), "https://vm.tiktok.com/x/")
+	if at != "https://www.tiktok.com/@a/video/7123456789012345678" || err != nil {
 		t.Errorf("%q %v", at, err)
 	}
 	_, err = New(web{to: "https://www.tiktok.com/"}, quiet()).Resolve(context.Background(), "https://vm.tiktok.com/x/")
@@ -87,7 +87,7 @@ func fake(t *testing.T, script string) *Reader {
 	return &Reader{web: web{}, logger: quiet(), program: path}
 }
 
-const post = "https://www.tiktok.com/@a/video/7706154029876808993"
+const post = "https://www.tiktok.com/@a/video/7123456789012345678"
 
 func TestRead(t *testing.T) {
 	t.Setenv("DOGEAR_GEMINI_API_KEY", "very-secret")
@@ -123,14 +123,14 @@ func TestSeveralPictures(t *testing.T) {
 	}
 }
 
-// TestReasons uses messages that yt-dlp has in its source or that it gave
-// for the test links.
+// TestReasons uses messages that yt-dlp has in its source or that it gives
+// for posts.
 func TestReasons(t *testing.T) {
 	for message, want := range map[string]struct {
 		reason string
 		retry  bool
 	}{
-		"[TikTok] 7233826492197637402: This post may not be comfortable for some audiences. Log in for access. Use --cookies": {importer.Login, false},
+		"[TikTok] 7234567890123456789: This post may not be comfortable for some audiences. Log in for access. Use --cookies": {importer.Login, false},
 		"[TikTok] 1: Your IP address is blocked from accessing this post":                                                     {importer.Blocked, true},
 		"[TikTok] 1: Video not available, status code 10204":                                                                  {importer.Gone, false},
 		"[TikTok] 1: Unable to extract universal data for rehydration; please report this issue":                              {importer.Blocked, true},

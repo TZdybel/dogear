@@ -10,7 +10,7 @@ func TestReadMeasure(t *testing.T) {
 	for code, table := range map[string]map[string]string{
 		// The amount and unit, or "" for what is no measure.
 		"pl": {
-			"półtorej szklanki": "1.5 cup_250", "2–3 łyżki": "2-3 tbsp", "2 lub 3 łyżki": "2-3 tbsp", "1 funt": "1 lb", "2 uncje płynu": "2 fl_oz",
+			"półtorej szklanki": "1.5 cup_250", "1 i pół szklanki": "1.5 cup_250", "2–3 łyżki": "2-3 tbsp", "2 lub 3 łyżki": "2-3 tbsp", "1 funt": "1 lb", "2 uncje płynu": "2 fl_oz",
 			"2 czubate szklanki": "2 cup_250", "2 szklanki, czubate": "", "1½ szklanki amerykańskiej": "1.5 cup_us", "2 amerykańskie szklanki": "2 cup_us",
 			"ok. 2 szklanki": "2 cup_250", "ok.2 szklanki": "2 cup_250", "~2 szklanki": "2 cup_250", "około 30 g": "30 g", "30g": "30 g", "1,5 szkl.": "1.5 cup_250",
 			"Dwie płaskie łyżeczki": "2 tsp", "0,5 kg": "0.5 kg", "1.500 g": "1500 g", "0,250 l": "0.25 l", "1.250 kg": "1.25 kg", "8 oz": "8 oz", "2 cups": "2 cup_us", "1 łyżeczka czubata": "1 tsp",
@@ -21,6 +21,7 @@ func TestReadMeasure(t *testing.T) {
 		"en": {
 			"2 cups": "2 cup_us", "2 US cups": "2 cup_us", "8 oz": "8 oz", "8 ounces": "8 oz", "1 pound": "1 lb", "2 fl. oz.": "2 fl_oz", "1 cup packed": "1 cup_us",
 			"half cup": "0.5 cup_us", "1,500 g": "1500 g", "1,000–1,500 ml": "1000-1500 ml", "1,250 kg": "1.25 kg", "2 heaping tbsp": "2 tbsp", "about 1/2 cup": "0.5 cup_us",
+			"1 and 1/2 cups": "1.5 cup_us", "one and a half cups": "1.5 cup_us", "1 and 1/2 cups chopped": "", "1 and 1/2-inch": "",
 			"6 cups chopped": "", "1 can": "", "1-inch cubes": "", "2 large": "", "softened": "", "14-ounce": "",
 		},
 	} {

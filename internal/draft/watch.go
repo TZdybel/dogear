@@ -301,10 +301,12 @@ func value(word string) (float64, bool) {
 }
 
 // inDigits writes the numbers of a readable text in digits: "two hundred and
-// fifty grams" becomes "250 grams". "Dwie, trzy łyżki" stays two numbers.
+// fifty grams" becomes "250 grams", and "one and a half" becomes "1 1/2". "Dwie,
+// trzy łyżki" stays two numbers.
 func inDigits(s string) string {
 	s = vague.ReplaceAllString(s, " ")
 	words := strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || r == ',' && !strings.ContainsFunc(s, unicode.IsDigit) })
+	words = strings.Fields(joined(strings.Join(words, " ")))
 	var out []string
 	for i := 0; i < len(words); i++ {
 		word := strings.Trim(words[i], ".;:!?\"„”")
@@ -335,12 +337,6 @@ func inDigits(s string) string {
 				break
 			}
 			n, i = n+more, next
-		}
-		// "one and a half", "dwie i pół"
-		for _, half := range [][]string{{"and", "a", "half"}, {"i", "pół"}} {
-			if end := i + 1 + len(half); n >= 1 && end <= len(words) && slices.Equal(words[i+1:end], half) {
-				n, i = n+0.5, end-1
-			}
 		}
 		out = append(out, strconv.FormatFloat(n, 'f', -1, 64))
 	}

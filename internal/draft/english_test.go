@@ -60,6 +60,31 @@ olive oil|olive oil|olive oil||some| → some olive oil|stated
 a pinch of salt|salt|salt||pinch| → 1 pinch salt|stated
 some flour|flour|flour|200|g| → 200 g flour|guessed
 1,000 g potatoes|potato|potatoes|1000|g| → 1000 g potatoes|stated
+1 and 1/2 cups milk|milk|milk|1.5|cup_us| → 360 ml milk (1½ cups)|stated
+one and 1/2 teaspoons salt|salt|salt|1.5|tsp| → 1½ tsp salt|stated
+1 and a half cups milk|milk|milk|1.5|cup_us| → 360 ml milk (1½ cups)|stated
+One and a half cups milk|milk|milk|1.5|cup_us| → 360 ml milk (1½ cups)|stated
+2 and 3/4 cups sugar|sugar|sugar|2.75|cup_us| → 550 g sugar (2¾ cups)|stated
+2 & ½ cups sugar|sugar|sugar|2.5|cup_us| → 500 g sugar (2½ cups)|stated
+one and one-third cups sugar|sugar|sugar|1.333|cup_us| → 270 g sugar (1⅓ cups)|stated
+sugar (1 and 1/2 cups)|sugar|sugar|1.5|cup_us| → 300 g sugar (1½ cups)|stated
+1-1 and 1/2 lb beef|beef|beef|1-1.5|lb| → 450–680 g beef|stated
+1 and 1/2 to 2 tsp salt|salt|salt|1.5-2|tsp| → 1½–2 tsp salt|stated
+300 g (1 and 1/2 cups) sugar|sugar|sugar|300|g|1½ cups → 300 g sugar (1½ cups)|stated
+1 and 1/2 teaspoons each: salt, pepper|salt|salt|1.5|tsp| → 1½ tsp salt|stated
+1 und 1/2 TL Salz|salt|salt|1.5|tsp| → 1½ tsp salt|stated
+eine und eine halbe Zwiebel|onion|onions|1.5|piece| → 1½ onions|stated
+1 i pół łyżki masła|butter|butter|1.5|tbsp| → 1½ tbsp butter|stated
+1 and 1/2 sticks butter|butter|butter|1.5|piece| → 170 g butter (¾ cup)|stated
+1 and 1/2 tsp salt|salt|salt|0.5|tsp| → ½ tsp salt|guessed
+1 egg and 1/2 onion|onion|onions|1.5|piece| → 1½ onions|guessed
+1 egg and 1/2 onion|onion|onions|0.5|piece| → ½ onion|stated
+1 and 3/2 tsp salt|salt|salt|2.5|tsp| → 2½ tsp salt|guessed
+2 and 3 cups milk|milk|milk|2.75|cup_us| → 2¾ cups milk|guessed
+1 cup and 1/2 flour|flour|flour|1.5|cup_us| → 1½ cups flour|guessed
+salt and 1/2 cup sugar|sugar|sugar|0.5|cup_us| → 100 g sugar (½ cup)|stated
+1/2 and 1/2 cup sugar|sugar|sugar|2.5|cup_us| → 2½ cups sugar|guessed
+1 and 1/2-inch pieces ginger|ginger|ginger|1.5|piece| → 1½ ginger|guessed
 `)) {
 		given, want, _ := strings.Cut(strings.TrimSpace(row), " → ")
 		if got := lineOf(t, lang.Get("en"), given); got != want {
