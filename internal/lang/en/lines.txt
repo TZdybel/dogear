@@ -34,6 +34,7 @@ A cup of milk | 240 | ml | milk | 1 cup | 240 ml milk (1 cup) | 480 ml milk (2 c
 2 to 3 US cups flour | 240-360 | g | flour | 2–3 cups | 240–360 g flour (2–3 cups) | 480–720 g flour (4–6 cups)
 flour 2 cups | 240 | g | flour | 2 cups | flour 240 g (2 cups) | flour 480 g (4 cups)
 about 2 cups flour | 240 | g | flour | about 2 cups | 240 g flour (about 2 cups) | 480 g flour (about 4 cups)
+about 2 cups flour (250 g) | none | | about 2 cups flour (250 g) | | = | =
 
 # An amount in brackets counts if it can be the same one.
 1 cup (240 ml) milk | 240 | ml | milk | 1 cup | 240 ml milk (1 cup) | 480 ml milk (2 cups)

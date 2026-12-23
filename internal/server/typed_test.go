@@ -281,7 +281,7 @@ func TestLanguageOfTypedRecipe(t *testing.T) {
 		}
 	}
 
-	// After an error, the lines come back converted, and still in English.
+	// After an error, the lines come back as they were typed, and still in English.
 	change(t, h, url.Values{"language": {"pl"}}, "language")
 	again := func(path string, form url.Values) *store.Recipe {
 		t.Helper()
@@ -302,16 +302,17 @@ func TestLanguageOfTypedRecipe(t *testing.T) {
 		t.Errorf("%s %+v", r.Language, i)
 	}
 
-	// Lines in another language make another recipe of a Polish one. The stored
-	// line comes back in the new words, and it is still the stored line.
+	// Lines in another language make another recipe of a Polish one, but only if
+	// none of its own is left.
 	two := store.Ingredient{Parts: ingredient.Parts{Amount: ptr(2.0), Unit: "cup_250", Name: "mąka", NameAfterAmount: "mąki", Original: "2 cups"}, Source: store.Guessed}
 	id, err := st.CreateRecipe(t.Context(), &store.Recipe{Title: "Old", Language: "pl", Sections: []store.Section{{Ingredients: []store.Ingredient{two}}}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	form := fields(body(t, h, recipeAddress(id)+"/edit", nil))
-	r = again(recipeAddress(id), lines(form, "2 tablespoons butter", "3 cups milk"))
-	if i := r.Sections[0].Ingredients[0]; r.Language != "en" || *i.Amount != 2 || i.Unit != "cup_250" || i.Name != "mąka" || i.Source != store.Guessed {
+	form["row_text"][0] = "2 tablespoons butter"
+	r = again(recipeAddress(id), lines(form, "3 cups milk"))
+	if i := r.Sections[0].Ingredients[0]; r.Language != "en" || *i.Amount != 2 || i.Unit != "tbsp" || i.NameAfterAmount != "butter" || i.Source != "" {
 		t.Errorf("%s %+v", r.Language, i)
 	}
 	// What a form says about its language is not trusted.

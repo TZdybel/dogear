@@ -103,11 +103,25 @@ func TestUnits(t *testing.T) {
 		if !reflect.DeepEqual(sent, c.sent) {
 			t.Errorf("%s: sent %q, want %q", c.units, sent, c.sent)
 		}
-		// Until the form follows the setting, it shows what is stored.
-		wantText(t, body(t, h, at+"/edit", nil), ">2 szklanki mąki</textarea>", ">225 g masła (8 uncji)</textarea>", "Piecz w 180°C, forma 24 cm.", "Dopiecz w 400°F.")
+		mustSave(t, h, at, fields(body(t, h, at+"/edit", nil)))
 	}
-	if after, err := st.GetRecipe(t.Context(), id); err != nil || !reflect.DeepEqual(before, after) {
-		t.Errorf("stored as %+v, was %+v, %v", after, before, err)
+	after, err := st.GetRecipe(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []*store.Recipe{before, after} { // the numbers that saving the form changes
+		r.Revision = 0
+		for _, sec := range r.Sections {
+			for i := range sec.Ingredients {
+				sec.Ingredients[i].ID = 0
+			}
+		}
+		for i := range r.Steps {
+			r.Steps[i].ID = 0
+		}
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Errorf("stored as %+v, was %+v", after, before)
 	}
 }
 

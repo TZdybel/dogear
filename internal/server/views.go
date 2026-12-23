@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/nutrition"
@@ -285,6 +286,10 @@ type rowView struct {
 	Mark  string // like in ingredientView, with a button to confirm it
 	Quote string
 }
+
+// Limit is how long the browser lets a line become. It refuses to send a longer
+// one, so a line that starts longer must be allowed.
+func (r rowView) Limit(usual int) int { return max(usual, len(utf16.Encode([]rune(r.Text)))) }
 
 type reviewPage struct {
 	page

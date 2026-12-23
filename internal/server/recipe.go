@@ -274,9 +274,13 @@ func (s *server) handleTrashList(w http.ResponseWriter, r *http.Request) {
 // cleanText trims text from a form, limits its length and uses one kind of
 // line break.
 func cleanText(s string, limit int) string {
-	s = strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
+	s = trimText(s)
 	if r := []rune(s); len(r) > limit {
 		s = string(r[:limit])
 	}
 	return s
+}
+
+func trimText(s string) string {
+	return strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
 }

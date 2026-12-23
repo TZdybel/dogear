@@ -14,6 +14,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/picture"
+	"github.com/TZdybel/dogear/internal/settings"
 	"github.com/TZdybel/dogear/internal/store"
 )
 
@@ -73,12 +74,13 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 		}
 		p.Categories = append(p.Categories, option{c, t.T("category_" + c), on})
 	}
+	lines, view := s.lines(recipe.Language), ingredient.View{Factor: 1, Imperial: s.set.Units == settings.Imperial}
 	for i, sec := range recipe.Sections {
 		if i > 0 || sec.Name != "" {
 			p.Ingredients = append(p.Ingredients, rowView{Kind: "section", Text: sec.Name})
 		}
 		for _, ing := range sec.Ingredients {
-			row := rowView{Kind: "ingredient", Text: s.lineText(recipe.Language, ing)}
+			row := rowView{Kind: "ingredient", Text: lines.String(lines.Show(ing.Parts, view))}
 			if ing.ID != 0 {
 				row.ID, row.Mark, row.Quote = strconv.FormatInt(ing.ID, 10), amountMark(ing.Source), ing.Quote
 			}
@@ -87,7 +89,7 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 		}
 	}
 	for _, step := range recipe.Steps {
-		row := rowView{Text: step.Text}
+		row := rowView{Text: s.heat(recipe.Language, step.Text)}
 		if step.ID != 0 {
 			row.ID, row.Mark = strconv.FormatInt(step.ID, 10), stepMark(step)
 		}
@@ -101,11 +103,6 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 func (p *formPage) count(row rowView) {
 	p.Guesses = p.Guesses || row.Mark == markGuessed
 	p.Heard = p.Heard || row.Mark == markVideo
-}
-
-// lineText is an ingredient as one line for the form.
-func (s *server) lineText(lang string, i store.Ingredient) string {
-	return strings.ReplaceAll(s.lines(lang).String(i.Parts), "\u00a0", " ")
 }
 
 func numberText(n *int) string {
@@ -172,7 +169,8 @@ func (s *server) formError(w http.ResponseWriter, r *http.Request, recipe *store
 
 func (s *server) renderError(w http.ResponseWriter, r *http.Request, p formPage, message string) {
 	p.Error = s.tr().T(message)
-	p.Agreed, p.AgreedSteps = r.PostForm["agreed"], r.PostForm["agreed_step"]
+	p.Agreed = typed(p.Ingredients, ingredientRows(r.PostForm), r.PostForm["agreed"])
+	p.AgreedSteps = typed(p.StepRows, stepRows(r.PostForm), r.PostForm["agreed_step"])
 	// Show numbers as typed, also when they are the problem.
 	p.Servings, p.Prep, p.Cook = r.PostForm.Get("servings"), r.PostForm.Get("prep"), r.PostForm.Get("cook")
 	s.render(w, http.StatusUnprocessableEntity, "form", p)
@@ -192,24 +190,20 @@ func (s *server) readRecipe(f url.Values, current *store.Recipe) (recipe *store.
 			recipe.Categories = append(recipe.Categories, c)
 		}
 	}
-	// The language that the lines of the form are in. It is another one than
-	// the recipe's if the form came back with an error and lines in another
-	// language had been typed.
-	shown := f.Get("language")
+	// What a form says about its language decides if the lines don't.
+	language, outdated := f.Get("language"), false
 	if current != nil { // what the form does not show
 		recipe.Author, recipe.Original, recipe.Calories = current.Author, current.Original, current.Calories
-		if s.ingredients[shown] == nil {
-			shown = current.Language
+		if current.Language != "" {
+			language = current.Language
 		}
+		outdated = f.Get("revision") != strconv.FormatInt(current.Revision, 10)
 	}
-	recipe.Steps = readSteps(f, current)
-	stored := s.untouched(f, shown, current)
-	if current != nil && current.Language != "" && !stored.changed {
-		recipe.Language = current.Language
-	} else {
-		recipe.Language = s.recipeLanguage(f["row_text"], shown)
-	}
-	recipe.Sections = s.readIngredients(f, recipe.Language, stored)
+	recipe.Steps = readSteps(stepRows(f), s.storedSteps(current, outdated), f["agreed_step"])
+	rows, stored := ingredientRows(f), s.storedIngredients(current, outdated)
+	same := stored.unchanged(rows)
+	recipe.Language = s.languageOf(rows, same, language, current != nil && current.Language != "")
+	recipe.Sections = s.readIngredients(rows, same, stored, recipe.Language, f["agreed"])
 
 	var ok [3]bool
 	recipe.Servings, ok[0] = readNumber(f.Get("servings"), 999)
@@ -233,103 +227,32 @@ func (s *server) readRecipe(f url.Values, current *store.Recipe) (recipe *store.
 	return recipe, ""
 }
 
-// storedLines are the ingredients of the recipe that a form is about.
-type storedLines struct {
-	byID    map[string]store.Ingredient
-	same    map[int]bool // the rows of the form that still say what is stored
-	changed bool         // a line was changed or added
-}
-
-// untouched compares the lines of a form with what is stored. They were shown
-// in the recipe's language or, after an error, perhaps in the language shown.
-func (s *server) untouched(f url.Values, shown string, current *store.Recipe) storedLines {
-	out := storedLines{byID: map[string]store.Ingredient{}, same: map[int]bool{}}
-	languages := []string{shown}
-	if current != nil {
-		languages = append(languages, current.Language)
-		for _, sec := range current.Sections {
-			for _, i := range sec.Ingredients {
-				out.byID[strconv.FormatInt(i.ID, 10)] = i
-			}
-		}
-	}
-	kinds, ids, texts := f["row_kind"], f["row_id"], f["row_text"]
-	for n := range min(len(kinds), len(ids), len(texts)) {
-		line := cleanLine(texts[n], ingredient.MaxLine)
-		if line == "" || kinds[n] == "section" {
+// languageOf is the language of a recipe's lines. A stored recipe keeps its own as
+// long as one of its lines is still there, whatever is added. same is what
+// unchanged says about the rows.
+func (s *server) languageOf(rows []formRow, same []int, preferred string, stored bool) string {
+	kept, changed := false, false
+	var texts []string
+	for n, row := range rows {
+		texts = append(texts, row.text)
+		if row.kind == "section" {
 			continue
 		}
-		i, known := out.byID[ids[n]]
-		for _, lang := range languages {
-			out.same[n] = out.same[n] || known && cleanLine(s.lineText(lang, i), ingredient.MaxLine) == line
-		}
-		out.changed = out.changed || !out.same[n]
-	}
-	return out
-}
-
-// readIngredients reads the lines in order: section names, and the
-// ingredients below them.
-func (s *server) readIngredients(f url.Values, lang string, stored storedLines) []store.Section {
-	kinds, ids, texts := f["row_kind"], f["row_id"], f["row_text"]
-	var out []store.Section
-	for n := range min(len(kinds), len(ids), len(texts)) {
-		line := cleanLine(texts[n], ingredient.MaxLine)
-		switch {
-		case line == "": // an emptied line is a removed line
-		case kinds[n] == "section":
-			out = append(out, store.Section{Name: line})
-		default:
-			if len(out) == 0 {
-				out = append(out, store.Section{})
-			}
-			ing, known := stored.byID[ids[n]]
-			switch {
-			case !known:
-				ing = store.Ingredient{Parts: s.lines(lang).Parse(line)}
-			case !stored.same[n]:
-				old := ing
-				ing = store.Ingredient{ID: old.ID, Parts: s.lines(lang).Parse(line)}
-				// Another amount of the same thing: its basic name is known.
-				if ing.Name == "" && ing.NameAfterAmount == old.NameAfterAmount {
-					ing.Name = old.Name
-				}
-			case ing.Source.Unchecked() && slices.Contains(f["agreed"], ids[n]):
-				ing.Source = store.Confirmed
-			}
-			last := &out[len(out)-1]
-			last.Ingredients = append(last.Ingredients, ing)
-		}
-	}
-	return out
-}
-
-// readSteps reads the steps. One that was not touched keeps its mark until
-// someone confirms it.
-func readSteps(f url.Values, current *store.Recipe) []store.Step {
-	marked := map[string]store.Step{}
-	if current != nil {
-		for _, st := range current.Steps {
-			if st.Unchecked() {
-				marked[strconv.FormatInt(st.ID, 10)] = st
-			}
-		}
-	}
-	var out []store.Step
-	ids := f["step_id"]
-	for n, text := range f["step"] {
-		if text = cleanText(text, 3000); text == "" {
+		kept, changed = kept || same[n] >= 0, changed || same[n] < 0
+		if !stored {
 			continue
 		}
-		step := store.Step{Text: text}
-		if n < len(ids) {
-			if old, ok := marked[ids[n]]; ok && cleanText(old.Text, 3000) == text && !slices.Contains(f["agreed_step"], ids[n]) {
-				step = old
+		for _, code := range slices.Sorted(maps.Keys(s.ingredients)) {
+			if text, ok := s.ingredients[code].CupLine(row.text); ok {
+				texts[n] = text
+				break
 			}
 		}
-		out = append(out, step)
 	}
-	return out
+	if stored && (kept || !changed) {
+		return preferred
+	}
+	return s.recipeLanguage(texts, preferred)
 }
 
 // recipeLanguage is the language that knows the most units in the lines. If

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -68,10 +69,9 @@ func fields(page string) url.Values {
 	f := url.Values{}
 	page, _, _ = strings.Cut(page, "</form>")
 	for _, m := range regexp.MustCompile(`<input type="hidden" name="(\w+)" value="([^"]*)"|<textarea name="(\w+)"[^>]*>([^<]*)</textarea>|<input name="(\w+)"[^>]*? value="([^"]*)"`).FindAllStringSubmatch(page, -1) {
-		unescape := strings.NewReplacer("&lt;", "<", "&gt;", ">", "&#34;", `"`, "&amp;", "&", "&#39;", "'").Replace
 		for n := 1; n < 6; n += 2 {
 			if m[n] != "" {
-				f.Add(m[n], unescape(m[n+1]))
+				f.Add(m[n], html.UnescapeString(m[n+1]))
 			}
 		}
 	}

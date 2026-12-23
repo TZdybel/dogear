@@ -162,12 +162,18 @@ func (l *Language) read(line string) Parts {
 
 	// "ok. 200 g mąki"
 	if first, rest, ok := strings.Cut(text, " "); ok && slices.Contains(l.pack.About, strings.ToLower(first)) {
-		if p.Remark == "" {
-			p.Remark = strings.ToLower(first)
-			text = strings.TrimSpace(rest)
-		} else {
-			return whole
+		about := strings.ToLower(first)
+		if parts := l.Remark(p.Remark); len(parts) > 0 {
+			// "ok. 300 g mąki (2 szklanki)": the page says "ok. 2 szklanki".
+			last := &parts[len(parts)-1]
+			if m, ok := l.readMeasure(last.Text); !ok || !Cup(m.Unit) {
+				return whole
+			} else if m.about == "" {
+				last.Text = about + " " + last.Text
+			}
+			about = JoinRemark(parts)
 		}
+		p.Remark, text = about, strings.TrimSpace(rest)
 	}
 
 	if packages, size, ok := l.cutPackages(text); ok {
@@ -490,9 +496,10 @@ func (l *Language) Format(p Parts) Line {
 	return line
 }
 
-// String is the whole line as text, as it appears in the form.
-func (l *Language) String(p Parts) string {
-	line := l.Format(p)
+// String is the whole line as text.
+func (l *Language) String(p Parts) string { return l.Format(p).text() }
+
+func (line Line) text() string {
 	if line.Remark != "" {
 		line.Remark = "(" + line.Remark + ")"
 	}
