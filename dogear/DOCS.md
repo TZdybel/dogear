@@ -1,8 +1,8 @@
 # Dogear
 
 Your household's cookbook. Share a link from TikTok, Instagram or Chrome and get
-a recipe draft in Polish, or write recipes by hand. Rate them and find them
-again.
+a recipe draft in English or Polish, or write recipes by hand. Rate them and find
+them again.
 
 This page is about Dogear as a Home Assistant app. How to use it is in the
 [manual](https://github.com/TZdybel/dogear/blob/master/docs/manual.md).
@@ -24,8 +24,8 @@ Assistant itself has to be open at its home address.
 If port 443 is taken, or if you want a port that looks more usual for `http`,
 choose another one under *Network*, such as 8080.
 
-Then open *Settings* in Dogear (the gear) and choose the language. Two things are
-still missing, and both are optional:
+Then open *Settings* in Dogear (the gear) and choose the language, also for new
+recipes, and the units. Two things are still missing, and both are optional:
 
 - **Imports** need a Gemini API key.
 - **Phones** can install Dogear and share links to it only with HTTPS.
@@ -85,8 +85,8 @@ options*.
 Use only one of DuckDNS, Cloudflare and your own files. Two of them together are an
 error, and Dogear doesn't start.
 
-**In the app, not here:** language, shopping list and the Gemini model are on Dogear's
-own *Settings* page. The time zone is Home Assistant's.
+**In the app, not here:** language, units, shopping list and the Gemini model are on
+Dogear's own *Settings* page. The time zone is Home Assistant's.
 
 **Network:** the port Dogear is reached on. With **443** the address has no
 port (`https://dogear.example.com`). Phones install the app for the exact

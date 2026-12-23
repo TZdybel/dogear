@@ -88,8 +88,9 @@ video counts as about 6,000 tokens. Long recipes cost more.
 - **The whole video**, if the text is not the whole recipe or if you upload one.
   Dogear deletes Google's copy after the import. If that fails, Google does after
   two days.
-- **Names of ingredients** that Dogear's own table of foods lacks, to estimate
-  calories. They come from all recipes, also those written by hand.
+- **Names of ingredients** whose calories or weight Dogear's own table of foods lacks,
+  to estimate calories. They come from all recipes, also those written by hand. With
+  each name goes its unit, such as "slice", but not the amount or the recipe.
 - **Names of ingredients that are counted**, such as eggs, to learn how they change
   with the number when a recipe is scaled.
 

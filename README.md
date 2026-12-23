@@ -5,9 +5,9 @@
 [![Licence](https://img.shields.io/github/license/TZdybel/dogear)](LICENSE)
 
 A small, self-hosted cookbook for one household. Tap **Share** in TikTok,
-Instagram or Chrome on an Android phone, pick Dogear, and get a recipe draft in
-Polish to check and save. Write recipes by hand, rate them after the meal, and
-find them again.
+Instagram or Chrome on an Android phone, pick Dogear, and get a recipe draft to
+check and save. It is in English or Polish, as you choose, whatever the language of
+the post. Write recipes by hand, rate them after the meal, and find them again.
 
 It is one container with one data folder, for `amd64` and `arm64`: an ordinary PC,
 a small server or a Raspberry Pi. It also runs as a Home Assistant app.
@@ -63,7 +63,9 @@ You need a computer that is always on, with [Docker](https://docs.docker.com/get
 3. On the same computer, open `http://localhost:8080`. On other devices, use the
    computer's address in your network, such as `http://192.168.1.10:8080`. You find
    it in the computer's network settings or in your router's list of devices.
-4. Open *Settings* (the gear) and choose the language.
+4. Open *Settings* (the gear) and choose the language. New recipes are in it too.
+   English starts with ounces and °F, Polish with grams and °C. *Units* on the same
+   page changes that.
 
 To turn links into recipes, Dogear needs a **Gemini API key**. The free tier is
 enough: [make a key](docs/gemini.md#get-a-key) in a Google project without billing,
@@ -112,6 +114,7 @@ installing; changing it later means reinstalling on every phone.
 - [HTTPS](docs/https.md): installing Dogear on phones
 - [Gemini](docs/gemini.md): the key, limits, costs and what is sent to Google
 - [Home Assistant app](dogear/DOCS.md)
+- [How to add a language](docs/languages.md)
 - [Security](SECURITY.md)
 
 ## How it works
@@ -131,7 +134,15 @@ installing; changing it later means reinstalling on every phone.
   What is not there is **marked as a guess** until a person confirms or
   changes it. Amounts from a video can't be looked up, and the AI can mishear.
   They are marked as well, with the words that were said. Amounts from the text
-  always win. American measures are converted by Dogear's own tables.
+  always win.
+- New recipes are in the language of the interface. A recipe that is saved keeps its
+  own.
+- One setting shows all recipes in metric or in imperial units. Dogear converts them
+  itself, with its own tables, and not the AI. Cups and the Polish szklanka become a
+  weight, or a volume for liquids and for foods whose weight isn't known. The recipe's
+  own measure stays in brackets: "240 g flour (2 cups)" or "8½ oz flour (2 cups)". Only
+  if an imported recipe has a US cup of a food that the tables lack, Dogear takes the
+  AI's weight and marks it as a guess.
 - A draft is not in the cookbook until someone saves it.
 - Ingredients are typed as one line and stored as amount, unit and name, next
   to the original wording.
@@ -139,17 +150,18 @@ installing; changing it later means reinstalling on every phone.
   the sums itself, with a table of about 290 foods from
   [USDA FoodData Central](https://fdc.nal.usda.gov/). Gemini is asked once about
   each food that the table lacks, and its answer is checked and remembered. The
-  page says what is not counted and whether amounts are guessed.
+  page says what is not counted and whether amounts are guessed. The units make no
+  difference to it.
 - The recipe page scales the amounts to another number of servings, or ×½ to ×3
   when the recipe doesn't give one. Amounts are rounded to what can be measured.
-  Amounts inside the steps stay as written. Polish names change with the number
-  ("3 jajka", "6 jajek"): Gemini is asked once for the forms of each counted
-  name, and its answer is checked and remembered. Until then such a line reads
-  "jajko: 6".
+  Amounts inside the steps stay as written. Names of what is counted change with
+  the number ("1 egg", "2 eggs", in Polish "3 jajka", "6 jajek"): Gemini is asked
+  once for the forms of each name, and its answer is checked and remembered. Until
+  then such a line reads "egg: 2".
 - *Add to shopping list* on a recipe page lists its ingredients at the same
-  scale, with water, salt, pepper and what is "to taste" unticked. Share the
-  ticked lines to any app, or send them to a Home Assistant script or to-do
-  list.
+  scale and in the same units, with water, salt, pepper and what is "to taste"
+  unticked. Lines of the same thing are added together. Share the ticked lines to
+  any app, or send them to a Home Assistant script or to-do list.
 - Uploaded pictures are shrunk and saved without location data.
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
@@ -249,8 +261,8 @@ below. The older Windows PowerShell doesn't know `&&`.
 
 ## Settings
 
-Most things are set in the app, under *Settings* (the gear): language, shopping list
-and Gemini model. A change there counts at once for everyone at home.
+Most things are set in the app, under *Settings* (the gear): language, units, shopping
+list and Gemini model. A change there counts at once for everyone at home.
 Outside the app is only what Dogear needs to start, and the keys.
 
 ### Set outside the app
@@ -304,7 +316,7 @@ ignored. You don't need them.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DOGEAR_LANGUAGE` | `en` | Interface language: `en` or `pl`. |
+| `DOGEAR_LANGUAGE` | `en` | Language of the interface and of new recipes: `en` or `pl`. |
 | `DOGEAR_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model. Only the default is tested. |
 | `DOGEAR_SHOPPING_LIST_BUTTON` | `true` | *Add to shopping list* on recipe pages. |
 | `DOGEAR_SHOPPING_LIST` | | A Home Assistant script or to-do list, such as `todo.shopping_list`. |
@@ -324,8 +336,11 @@ The second command starts Dogear at `http://localhost:8080`, with empty data.
 - To run your own changes in Docker, put `build: .` for the service `dogear` into
   `compose.override.yaml` and start with `docker compose up -d --build`. Without
   `--build`, Docker goes on using the image that it built before.
-- Interface text lives in `internal/i18n/locales/*.toml`, never in code. The
-  words for units, which the ingredient splitter reads, are there too.
+- Interface text lives in `internal/i18n/locales/*.toml`, never in code.
+- What belongs to a language of recipes is in a folder of `internal/lang`, such as
+  `internal/lang/en`: words for units and numbers, names of foods, and what the AI is
+  told about the language. [How to add a language](docs/languages.md) explains each
+  file.
 - To try it on a phone in the same network, use `DOGEAR_LISTEN=:8080` and open the
   computer's address. Sharing and "keep screen on" need HTTPS.
 - Database changes are goose migrations in `internal/store/migrations`;
@@ -338,9 +353,12 @@ The second command starts Dogear at `http://localhost:8080`, with empty data.
   a new patch version of Dogear. `go run ./tools/ytdlp` does the same step by
   hand; with `-now` it doesn't wait three days.
 - The instructions for the AI are in `internal/ai/rules.txt` and, for videos,
-  `rules_video.txt`. Those for foods are in `rules_foods.txt`.
-- Foods that Dogear knows by itself are in `internal/nutrition/foods.txt`. The
-  file explains its format. Each row has its number in FoodData Central.
+  `rules_video.txt`. Those for foods are in `rules_foods.txt`. The pieces that depend
+  on the language come from the `rules.toml` of its folder.
+- What is in the foods that Dogear knows by itself is in
+  `internal/nutrition/foods.txt`, with each food's number in FoodData Central. What a
+  US cup of a food weighs is in `cups.txt` next to it. Their names are in the
+  `foods.txt` and `cups.txt` of each language folder. The files explain their format.
 - Icons are drawn by `go run ./tools/icons`.
 - A release is a tag `vX.Y.Z` matching `version` in `dogear/config.yaml`;
   GitHub Actions builds and pushes the image and makes a GitHub release from

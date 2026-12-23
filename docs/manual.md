@@ -6,6 +6,7 @@ it is in the [README](../README.md), and what phones need is in
 
 - [Install it on a phone](#install-it-on-a-phone)
 - [Everyday use](#everyday-use)
+- [Units and cups](#units-and-cups)
 - [Settings](#settings)
 - [Shopping lists](#shopping-lists)
 - [When an import fails](#when-an-import-fails)
@@ -25,7 +26,8 @@ You have to be in your home network, unless you use
 ## Everyday use
 
 - **Share** a link to Dogear, or paste a link or the whole text of a recipe
-  under **+**. You can close Dogear, the import goes on.
+  under **+**. It can be in any language: the draft is in the one that is set under
+  [Settings](#settings). You can close Dogear, the import goes on.
 - **To review** shows how it went. Check a finished draft against the original
   text and save it. Only then is it in the cookbook.
 - If a post's description is not the whole recipe, Dogear watches the video too.
@@ -38,19 +40,21 @@ You have to be in your home network, unless you use
   *Import* or *Watch the video*.
 - *Upload a video* takes a saved video or a screen recording of up to 200 MB, for
   a link that could not be imported or under **+**.
-- *Write by hand* under **+** opens an empty recipe. Only the name is required.
-  Type one ingredient per line, such as "2 tbsp butter", or paste a whole list.
+- *Write it by hand* under **+** opens an empty recipe. Only the name is required.
+  Type one ingredient per line, such as "2 tbsp butter", or paste a whole list. A line
+  that Dogear doesn't understand stays as you typed it.
 - **Nutrition** on a recipe page is an estimate of calories, protein, fat and
   carbohydrates, for one serving or, without a number of servings, for the whole
   recipe. It says what is not counted and whether amounts are guessed. *How this
   was calculated* shows every ingredient. Foods that Dogear doesn't know are
-  looked up by the AI, usually within a minute. It is no dietary advice.
+  looked up by the AI, usually within a minute. Without a key for the AI they are not
+  counted. It is no dietary advice.
 - Next to *Ingredients* on a recipe page, **−** and **+** change the number of
   servings, and the amounts change with it. A recipe without a number of
   servings offers ×½ to ×3 there. Nothing is saved, and amounts inside the steps
   stay as written.
-  Names that change with the number, such as "3 jajka" and "6 jajek", are looked
-  up by the AI, usually within a minute; until then the line reads "jajko: 6".
+  Names that change with the number, such as "1 egg" and "2 eggs", are looked up by
+  the AI, usually within a minute; until then the line reads "egg: 2".
 - **Add to shopping list**, under the heading of the ingredients, lists them at
   the same number of servings. Water, salt, pepper and what is "to taste" start
   unticked. Untick what you have, then share the rest to any app (the share menu
@@ -67,13 +71,48 @@ You have to be in your home network, unless you use
 - Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
   camera to JPEG. Dogear stores a smaller copy without the photo's location.
 
+## Units and cups
+
+*Settings* → *Units* has two choices. Recipes, drafts, the form and shopping lists all
+follow it:
+
+| | Metric | Imperial |
+|---|---|---|
+| Weight | g, kg | oz, lb |
+| Volume | ml, l | fl oz |
+| Oven | °C | °F |
+
+- **Cups** are always converted, because they differ from country to country. What the
+  recipe says stays in brackets: "240 g flour (2 cups)" or "8½ oz flour (2 cups)". The
+  same goes for the Polish szklanka: "300 g mąki (2 szklanki)". The brackets follow the
+  number of servings.
+- An American cup has 240 ml and a szklanka 250 ml. What a cup of a food weighs is a
+  typical value. If Dogear doesn't know it, the page shows ml or fl oz.
+- Spoons, pinches and pieces stay as they are. So do very small weights, such as 7 g of
+  yeast.
+- **In steps**, only temperatures change. If it isn't clear whether "20°C" is a
+  temperature or a difference, it stays as it was written, and so do amounts such as "200 g
+  of flour".
+- You can type in any units, whatever is set: "8 oz cream cheese" becomes "225 g cream
+  cheese". A "cup" in an English line is the American one.
+- Changing the setting doesn't change saved recipes, only how they are shown.
+
+**In the form:**
+
+- Lines and steps that you don't touch stay exactly as they are saved, also if you
+  change the units.
+- If you change the weight in "240 g flour (2 cups)", the cups go. If you change the
+  cups, the weight follows. If you change both, both stay as you typed them.
+
 ## Settings
 
 The gear on the first page opens the settings. Unless it says otherwise, a change
 counts at once and **for everyone at home**.
 
-- **Language** of the interface: English or Polish. Saved recipes keep their
-  language, and new drafts are in Polish for now, whatever you choose.
+- **Language**: English or Polish, for the interface and for new recipes, whatever the
+  language of the post. Saved recipes and drafts that wait keep theirs.
+- **Units**: metric or imperial. See [Units and cups](#units-and-cups). Until someone
+  chooses, English has imperial units and Polish metric ones.
 - **Shopping list**: whether recipe pages have *Add to shopping list*, and where in
   Home Assistant a list can be sent. See [Shopping lists](#shopping-lists).
 - **Imports**: another Gemini model. Leave it empty for the one that Dogear was
@@ -93,6 +132,14 @@ Assistant, the app's *Configuration* tab.
 ticked lines to any app through the phone's share menu, which can also copy them.
 In a browser without a share menu, and without [HTTPS](https.md), the button says
 *Copy* and copies them.
+
+The list is in the units of the setting, and without cups in brackets, because shops sell
+by weight. The same food in two parts of a recipe becomes one line, if Dogear knows the
+basic form of its name and nothing else is written next to it.
+
+If someone changes the ingredients of the recipe while the list is open, Dogear doesn't
+send it to Home Assistant. It shows the new list instead. Check the ticks and send it
+again. If only the units were changed, the list is sent as you see it.
 
 ### Send lists to Home Assistant
 
@@ -121,10 +168,10 @@ What you can enter:
   Todoist or Google Tasks. Each ticked line becomes an item: the name, with the
   quantity as its description.
 - **A script** (`script.…`), for any other list. It gets the variables `items`,
-  `recipe` and `url`. Each item has a `name` ("mąka pszenna"), a `quantity`
-  ("500 g") and the whole line as `text`. A line typed by hand, such as
-  "2 łyżki masła", comes whole as the `name`, with an empty `quantity`. Dogear
-  waits until the script has finished and shows if it failed.
+  `recipe` and `url`. Each item has a `name` ("flour"), a `quantity` ("500 g") and the
+  whole line as `text`. If Dogear doesn't know the basic form of a name, as in "2 łyżki
+  masła" typed by hand in Polish, the whole line is the `name`, with an empty
+  `quantity`. Dogear waits until the script has finished and shows if it failed.
 
 An example script that does the same as naming a to-do list. Change the action for
 your own list:

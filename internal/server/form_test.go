@@ -35,7 +35,7 @@ func TestLunch(t *testing.T) {
 // TestInterfaceOnly: a file with interface text is enough to choose a language.
 // Without a folder of recipe words for it, new recipes are in English.
 func TestInterfaceOnly(t *testing.T) {
-	const code = "de"
+	const code = "en-x-interface" // for private use, so nobody adds a folder for it
 	if lang.Get(code) != nil {
 		t.Fatalf("%s has recipes, choose another language for this test", code)
 	}
@@ -46,16 +46,16 @@ func TestInterfaceOnly(t *testing.T) {
 	real := i18n.Files
 	t.Cleanup(func() { i18n.Files = real })
 	i18n.Files = fstest.MapFS{
-		"locales/en.toml": {Data: english},
-		"locales/de.toml": {Data: []byte("language_name = \"Deutsch\"\nsave = \"Speichern\"\n")},
+		"locales/en.toml":             {Data: english},
+		"locales/en-x-interface.toml": {Data: []byte("language_name = \"Deutsch\"\nsave = \"Speichern\"\n")},
 	}
 	st := openStore(t)
 	h := newTestServerWith(t, st)
-	wantText(t, body(t, h, "/settings", nil), `value="de"><span lang="de">Deutsch</span>`)
+	wantText(t, body(t, h, "/settings", nil), `value="en-x-interface"><span lang="en-x-interface">Deutsch</span>`)
 	wantText(t, body(t, h, "/settings", nil), "New recipes are in this language too")
 	change(t, h, url.Values{"language": {code}}, "language")
 	wantText(t, body(t, h, "/settings", nil), "so new ones are in English")
-	wantText(t, body(t, h, "/recipes/new", nil), `<html lang="de"`, "Speichern", "Ingredients", `value="lunch"`)
+	wantText(t, body(t, h, "/recipes/new", nil), `<html lang="en-x-interface"`, "Speichern", "Ingredients", `value="lunch"`)
 
 	for line, shown := range map[string]string{"2 tablespoons butter": "tbsp", "Butter": "Butter"} {
 		at := mustSave(t, h, "/recipes", url.Values{"title": {"Toast"}, "row_kind": {"ingredient"}, "row_id": {""}, "row_text": {line}})

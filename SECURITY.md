@@ -36,9 +36,9 @@ Only the latest version gets fixes.
   fit a fixed format, are checked, and are shown as plain text. Uploaded videos
   are never opened by Dogear itself, only stored and passed on. Uploaded pictures
   are always decoded and saved again.
-- **Your own recipes** stay at home, except for names of ingredients: those that
-  Dogear doesn't know go to the AI, to estimate calories, and those that are
-  counted, such as eggs, to learn how they change with the number when a recipe
+- **Your own recipes** stay at home, except for names of ingredients: those whose
+  calories or weight Dogear doesn't know go to the AI, with their unit, and those that
+  are counted, such as eggs, to learn how they change with the number when a recipe
   is scaled. Without a key for the AI, nothing is sent.
 - **Home Assistant**, if you set up a shopping list, is reached through a
   connection of its own. It reaches only the address on the *Settings* page and

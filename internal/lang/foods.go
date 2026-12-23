@@ -41,7 +41,17 @@ func (w FoodWord) fits(word string) bool {
 func (p *Pack) readFoods(files fs.FS, file string) error {
 	return readNames(files, file, 1, func(key, name string, _ int) {
 		if key == harmless {
-			p.Harmless.Forms = append(p.Harmless.Forms, name)
+			forms := []string{""}
+			for _, word := range strings.Fields(name) {
+				var longer []string
+				for _, start := range forms {
+					for form := range strings.SplitSeq(word, "/") {
+						longer = append(longer, strings.TrimSpace(start+" "+form))
+					}
+				}
+				forms = longer
+			}
+			p.Harmless.Forms = append(p.Harmless.Forms, forms...)
 			return
 		}
 		f := FoodName{Key: key}

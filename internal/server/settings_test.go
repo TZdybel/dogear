@@ -460,7 +460,7 @@ func TestChangeEverythingAtOnce(t *testing.T) {
 		people.Go(func() {
 			for n := range rounds {
 				form := url.Values{
-					"language": {i18n.Languages()[n%2]}, "units": {[]string{"metric", "imperial"}[n%2]}, "gemini_model": {fmt.Sprint("model-", n%3)},
+					"language": {[]string{"en", "pl"}[n%2]}, "units": {[]string{"metric", "imperial"}[n%2]}, "gemini_model": {fmt.Sprint("model-", n%3)},
 					"shopping_list_button": {fmt.Sprint(n%4 != 0)}, "shopping_list": {fmt.Sprintf("todo.list%d_%d", person, n%3)}, "ha_url": {ha.URL},
 				}
 				if rec := do(h, "POST", "/settings", form, nil); rec.Code != http.StatusSeeOther {

@@ -141,7 +141,7 @@ func TestLanguageWithoutLines(t *testing.T) {
 	n := 2.0
 	list := []store.Ingredient{{Parts: ingredient.Parts{Amount: &n, Unit: "tbsp", NameAfterAmount: "x", Original: "x"}}}
 	for _, c := range []struct{ language, section, line, want string }{
-		{"pl", "2 cups cream", "", "pl"}, {"en", "2 łyżki kremu", "", "en"}, {"de", "", "", "de"},
+		{"pl", "2 cups cream", "", "pl"}, {"en", "2 łyżki kremu", "", "en"}, {"xx", "", "", "xx"},
 		{"", "", "*", "en"}, {"", "", "", "en"}, {"", "", "2 łyżki masła", "pl"},
 	} {
 		st := openStore(t)
@@ -254,7 +254,7 @@ func TestFormWithoutAFolder(t *testing.T) {
 	n := 2.0
 	butter := store.Ingredient{Parts: ingredient.Parts{Amount: &n, Unit: "tbsp", NameAfterAmount: "Butter", Original: "2 EL Butter"}, Source: store.Guessed}
 	for id, apps := range [][2]string{{"en", "pl"}, {"pl", "en"}} {
-		if _, err := st.CreateRecipe(t.Context(), &store.Recipe{Title: "T", Language: "de", Sections: []store.Section{{Ingredients: []store.Ingredient{butter}}}, Steps: []store.Step{{Text: "180 stopni C, 180 degrees C", Guessed: true}}}, now); err != nil {
+		if _, err := st.CreateRecipe(t.Context(), &store.Recipe{Title: "T", Language: "xx", Sections: []store.Section{{Ingredients: []store.Ingredient{butter}}}, Steps: []store.Step{{Text: "180 stopni C, 180 degrees C", Guessed: true}}}, now); err != nil {
 			t.Fatal(err)
 		}
 		at := recipeAddress(int64(id + 1))
@@ -268,7 +268,7 @@ func TestFormWithoutAFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := r.Sections[0].Ingredients[0]
-		if got.ID = 0; r.Language != "de" || !reflect.DeepEqual(got, butter) || !r.Steps[0].Guessed || r.Steps[0].Text != "180 stopni C, 180 degrees C" {
+		if got.ID = 0; r.Language != "xx" || !reflect.DeepEqual(got, butter) || !r.Steps[0].Guessed || r.Steps[0].Text != "180 stopni C, 180 degrees C" {
 			t.Errorf("opened in %s, saved in %s: stored in %s as %+v, %+v", apps[0], apps[1], r.Language, got, r.Steps)
 		}
 	}

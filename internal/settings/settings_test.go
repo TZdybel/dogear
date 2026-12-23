@@ -193,7 +193,7 @@ func TestSaveTogether(t *testing.T) {
 	s, _ := open(t, st, Options{})
 	for n := range 100 {
 		values := map[Key]string{
-			Language:         i18n.Languages()[(n+1)%2],
+			Language:         []string{"pl", "en"}[n%2], // the first is not the default, which isn't stored
 			GeminiModel:      fmt.Sprint("model-", n),
 			ShoppingList:     fmt.Sprint("todo.list", n),
 			HomeAssistantURL: fmt.Sprint("http://home:", 8000+n),
@@ -349,7 +349,7 @@ func TestUnits(t *testing.T) {
 	}
 	s, _ = open(t, st, Options{})
 	is(Metric, false)
-	if got := initial(Units, "de"); got != Metric {
+	if got := initial(Units, "xx"); got != Metric {
 		t.Errorf("a language without recipes starts with %s", got)
 	}
 }

@@ -269,7 +269,7 @@ func TestMistakes(t *testing.T) {
 func TestFood(t *testing.T) {
 	const table = `
 # note
-* | plus more, for, big, fresh*
+* | plus more/extra, for, big/huge, fresh*
 - | fresh pasta, piece: pepper
 pasta | pasta dry?
 pepper | pepper
@@ -290,11 +290,11 @@ juice | juice of #? lemon`
 		}
 		backwards := map[bool]string{true: "", false: "milk_chocolate"}[inOrder]
 		for name, want := range map[string]string{
-			"pasta": "pasta", "dry pasta": "pasta", "pasta dry": "pasta", "big pasta 2": "pasta", "fresh pasta": "", "pasta sauce": "", "": "", "big": "", "2": "",
+			"pasta": "pasta", "dry pasta": "pasta", "pasta dry": "pasta", "big pasta 2": "pasta", "huge pasta": "pasta", "big/huge pasta": "", "fresh pasta": "", "pasta sauce": "", "": "", "big": "", "2": "",
 			"milk 3,2%": "milk", "3,2%": "", "milk chocolate": "milk_chocolate", "milk big chocolate": "milk_chocolate", "chocolate milk": backwards,
 			"pepper": "pepper", "piece: pepper": "", "piece: big pepper": "", "can: pepper": "pepper",
 			"tomatoes": "tomato", "can: tomatoes": "canned", "can: tomato": "tomato", "canned tomatoes": "canned", "crushed tomatoes": "crushed", "can: crushed tomatoes": "crushed", "tomatoes tomatoes": "",
-			"egg yolk": "yolk", "2 egg yolk 2": "yolk", "plus more": "", "flour plus": "", "flour plus more": "flour", "flour plus more for 2": "flour", "egg plus more yolk": "",
+			"egg yolk": "yolk", "2 egg yolk 2": "yolk", "plus more": "", "flour plus": "", "flour plus more": "flour", "flour plus extra": "flour", "flour extra": "", "flour plus more for 2": "flour", "egg plus more yolk": "",
 			"white flour": "flour", "raw flour": "", "old white flour": "", "flour raw": "", "juice of lemon": "juice", "juice of 2 lemon": "juice",
 			"egg 1 yolk": map[bool]string{true: "", false: "yolk"}[inOrder],
 		} {
