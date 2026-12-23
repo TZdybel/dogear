@@ -1,7 +1,7 @@
 # Home Assistant app definition for Dogear.
 # "version" must match an image tag pushed by .github/workflows/release.yml.
 name: Dogear
-version: "1.4.0"
+version: "1.4.1"
 slug: dogear
 description: Your household's cookbook. Share a link and get a recipe draft, write, rate and find recipes. Home network only.
 url: https://github.com/TZdybel/dogear

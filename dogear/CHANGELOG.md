@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.4.1
+
+**No action needed for this update.** The database keeps its format.
+
+Fixed:
+
+- A link that you share, or a recipe that you save, is kept even if the app is closed
+  right afterwards.
+- An import could stay on "working" until a restart if its result could not be saved,
+  for example because the disk was full. It now starts again by itself, and an uploaded
+  video is kept until then.
+- A crash while looking up foods or names no longer stops Dogear.
+- Small picture files that would need a lot of memory are refused. Very large PNG
+  pictures with 16-bit colour are refused too.
+- The data folder can have "#", "?" and "%" in its path.
+
+New:
+
+- Before an update changes the database, Dogear copies it to
+  `snapshots/before-update.db`. If that fails, it doesn't start and changes nothing.
+- An older version refuses to open the database of a newer one, instead of risking
+  damage.
+- *Settings* → *Versions* links to the licences of everything that Dogear uses.
+- A guide to [all ways of installing Dogear](https://github.com/TZdybel/dogear/blob/master/docs/install.md),
+  and one about [backups and moving](https://github.com/TZdybel/dogear/blob/master/docs/data.md).
+
 ## 1.4.0
 
 **Before this update:** make a Home Assistant backup. The database keeps its format,
