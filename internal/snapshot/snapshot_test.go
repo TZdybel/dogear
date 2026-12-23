@@ -67,6 +67,42 @@ func TestRestore(t *testing.T) {
 	}
 }
 
+// TestBeforeUpdate: only the last such copy stays, and it is none of the daily
+// ones.
+func TestBeforeUpdate(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	st, err := store.Open(ctx, filepath.Join(dir, "dogear.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	f, err := Open(filepath.Join(dir, "snapshots"), st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := st.CreateRecipe(ctx, &store.Recipe{Title: "Zupa"}, day); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.BeforeUpdate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, _ := os.ReadDir(filepath.Join(dir, "snapshots"))
+	if len(entries) != 1 || !f.Last().IsZero() {
+		t.Errorf("left %v, last daily copy %v", entries, f.Last())
+	}
+	copied, err := store.Open(ctx, filepath.Join(dir, "snapshots", beforeUpdate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = copied.Close() }()
+	if cards, err := copied.ListCards(ctx); len(cards) != 2 || err != nil {
+		t.Errorf("%d recipes in the copy, want 2 (%v)", len(cards), err)
+	}
+}
+
 type broken struct{}
 
 func (broken) Snapshot(_ context.Context, path string) error {

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"io"
 	"mime"
@@ -62,7 +63,8 @@ func (s *server) handleVideo(w http.ResponseWriter, r *http.Request) {
 		name, message, status = s.receiveVideo(w, r)
 	}
 	if message == "" {
-		err := s.Store.StartUpload(r.Context(), i.ID, name, s.Now())
+		// The video is here. A phone that goes to sleep now doesn't stop it.
+		err := s.Store.StartUpload(context.WithoutCancel(r.Context()), i.ID, name, s.Now())
 		if err == nil {
 			s.Logger.Info("video uploaded", "import", i.ID)
 			s.wake()
@@ -92,7 +94,7 @@ func (s *server) handleNewVideo(w http.ResponseWriter, r *http.Request) {
 		s.uploadError(w, r, "add", message, status, func(text string) any { p.Error = text; return p })
 		return
 	}
-	id, _, err := s.Store.AddImport(r.Context(), store.NewImport{Video: name}, s.Now())
+	id, _, err := s.Store.AddImport(context.WithoutCancel(r.Context()), store.NewImport{Video: name}, s.Now())
 	if err != nil {
 		s.dropVideo(name)
 		s.fail(w, "saving upload", err)

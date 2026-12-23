@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"image/png"
 	"io"
@@ -29,8 +30,15 @@ import (
 	"golang.org/x/image/webp"
 )
 
-// MaxPixels allows 50-megapixel phone photos. Memory use grows with it.
-const MaxPixels = 50_500_000
+// Limits for what a picture takes in memory. A file of a few kilobytes can hold
+// a picture of any size.
+const (
+	// MaxPixels allows 50-megapixel phone photos.
+	MaxPixels = 50_500_000
+	// maxSide allows panoramas. Rows of any length would need much more memory
+	// than their pixels.
+	maxSide = 20_000
+)
 
 const (
 	largeSide = 1600 // longest side of the picture on the recipe page
@@ -236,7 +244,11 @@ func decode(data []byte) (image.Image, error) {
 	if err != nil || c.Width < 1 || c.Height < 1 {
 		return nil, ErrFormat
 	}
-	if int64(c.Width)*int64(c.Height) > MaxPixels {
+	pixels := int64(c.Width) * int64(c.Height)
+	if c.ColorModel == color.NRGBA64Model || c.ColorModel == color.RGBA64Model {
+		pixels *= 2 // twice the memory of others
+	}
+	if max(c.Width, c.Height) > maxSide || pixels > MaxPixels {
 		return nil, ErrTooLarge
 	}
 	img, err := read(bytes.NewReader(data))

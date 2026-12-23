@@ -200,14 +200,15 @@ func (w *Worker) Wake() {
 // Run does imports until ctx ends.
 func (w *Worker) Run(ctx context.Context) {
 	w.SweepVideos(ctx, w.Now())
-	if n, err := w.Store.RecoverImports(ctx); err != nil {
-		w.Logger.Error("recovering imports", "err", err)
-	} else if n > 0 {
-		w.Logger.Warn("imports were interrupted and start again", "count", n)
-	}
 	w.foodsDue, w.formsDue = true, true
+	interrupted := true // there may be imports that nobody works on any more
 	for ctx.Err() == nil {
+		if interrupted {
+			interrupted = !w.recoverImports(ctx)
+		}
 		worked, err := w.Step(ctx)
+		// If a result could not be stored, its import still counts as running.
+		interrupted = interrupted || err != nil
 		if err != nil && ctx.Err() == nil {
 			w.Logger.Error("import queue", "err", err)
 		}
@@ -221,6 +222,22 @@ func (w *Worker) Run(ctx context.Context) {
 		case <-time.After(w.idle(ctx, err)):
 		}
 	}
+}
+
+// recoverImports puts imports back in the queue that count as running, although
+// this worker, the only one, is not at work on any.
+func (w *Worker) recoverImports(ctx context.Context) (ok bool) {
+	n, err := w.Store.RecoverImports(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			w.Logger.Error("recovering imports", "err", err)
+		}
+		return false
+	}
+	if n > 0 {
+		w.Logger.Warn("imports were interrupted and start again", "count", n)
+	}
+	return true
 }
 
 // idle is how long there is nothing to do. It is never long: timers stand
@@ -259,7 +276,7 @@ func (w *Worker) Step(ctx context.Context) (worked bool, err error) {
 	}
 	if problem != nil {
 		waits, err := w.failed(keep, log, i, result, problem)
-		if !waits || errors.Is(err, store.ErrNotFound) {
+		if !waits && err == nil || errors.Is(err, store.ErrNotFound) {
 			w.forget(keep, i.Video)
 		}
 		return true, gone(err)
@@ -271,9 +288,10 @@ func (w *Worker) Step(ctx context.Context) (worked bool, err error) {
 	w.limits, w.busy = 0, 0
 	log.Info("import finished", "status", result.Status, "reason", result.Reason, "took", w.Now().Sub(started).Round(time.Millisecond),
 		"tokens_in", result.TokensIn, "tokens_out", result.TokensOut)
-	err = w.Store.FinishImport(keep, i.ID, *result)
-	w.forget(keep, i.Video)
-	return true, gone(err)
+	if err = gone(w.Store.FinishImport(keep, i.ID, *result)); err == nil {
+		w.forget(keep, i.Video) // else it is needed once more
+	}
+	return true, err
 }
 
 // gone is no error: someone saved the draft as a recipe while the import ran,

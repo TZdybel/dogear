@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"syscall"
@@ -79,7 +80,15 @@ func run(logger *slog.Logger) error {
 			return err
 		}
 	}
-	st, err := store.Open(ctx, filepath.Join(cfg.DataDir, "dogear.db"))
+	copies := filepath.Join(cfg.DataDir, "snapshots")
+	st, err := store.OpenWith(ctx, filepath.Join(cfg.DataDir, "dogear.db"), func(ctx context.Context, old *store.Store) error {
+		folder, err := snapshot.Open(copies, old)
+		if err != nil {
+			return err
+		}
+		logger.Info("this version changes the database, so it is copied first", "folder", copies)
+		return folder.BeforeUpdate(ctx)
+	})
 	if err != nil {
 		return err
 	}
@@ -100,7 +109,7 @@ func run(logger *slog.Logger) error {
 	}
 	defer func() { _ = videos.Close() }()
 
-	snapshots, err := snapshot.Open(filepath.Join(cfg.DataDir, "snapshots"), st)
+	snapshots, err := snapshot.Open(copies, st)
 	if err != nil {
 		return err
 	}
@@ -162,32 +171,27 @@ func run(logger *slog.Logger) error {
 		srv.TLSConfig = tlsCfg
 	}
 
-	go func() {
-		var cleaned time.Time
-		for ; ; sleepOneHour(ctx) {
-			if ctx.Err() != nil {
-				return
-			}
-			// The copy comes before anything is deleted for good.
-			if made, err := snapshots.Daily(ctx, time.Now()); err != nil {
-				logger.Error("daily copy of the database", "err", err)
-			} else if made {
-				logger.Info("daily copy of the database made")
-			}
-			if time.Since(cleaned) < 24*time.Hour {
-				continue
-			}
-			server.CleanUp(ctx, st, pictures, time.Now(), logger)
-			if wake != nil {
-				wake() // to ask again about the foods and names that were forgotten
-			}
-			if !cleaned.IsZero() { // at the start, the worker does it
-				// Not those that someone is uploading right now.
-				sweepVideos(ctx, time.Now().Add(-time.Hour))
-			}
-			cleaned = time.Now()
+	var cleaned time.Time
+	go everyHour(ctx, logger, func() {
+		// The copy comes before anything is deleted for good.
+		if made, err := snapshots.Daily(ctx, time.Now()); err != nil {
+			logger.Error("daily copy of the database", "err", err)
+		} else if made {
+			logger.Info("daily copy of the database made")
 		}
-	}()
+		if time.Since(cleaned) < 24*time.Hour {
+			return
+		}
+		server.CleanUp(ctx, st, pictures, time.Now(), logger)
+		if wake != nil {
+			wake() // to ask again about the foods and names that were forgotten
+		}
+		if !cleaned.IsZero() { // at the start, the worker does it
+			// Not those that someone is uploading right now.
+			sweepVideos(ctx, time.Now().Add(-time.Hour))
+		}
+		cleaned = time.Now()
+	})
 
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.Listen)
@@ -302,10 +306,23 @@ func startPanel(ctx context.Context, cfg config.Config, set *settings.Settings, 
 	return func() { _ = srv.Close() }
 }
 
-func sleepOneHour(ctx context.Context) {
-	select {
-	case <-ctx.Done():
-	case <-time.After(time.Hour):
+// everyHour does the work now and once an hour until ctx ends. A crash in it is
+// noted and must not stop the app.
+func everyHour(ctx context.Context, logger *slog.Logger, work func()) {
+	guarded := func() {
+		defer func() {
+			if x := recover(); x != nil {
+				logger.Error("the hourly work crashed", "panic", fmt.Sprint(x), "stack", string(debug.Stack()))
+			}
+		}()
+		work()
+	}
+	for ctx.Err() == nil {
+		guarded()
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Hour):
+		}
 	}
 }
 

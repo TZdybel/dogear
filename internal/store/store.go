@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -23,21 +24,32 @@ var migrations embed.FS
 // TrashDays is how long a deleted recipe or a removed link can be restored.
 const TrashDays = 30
 
+// ErrNewer means that a newer version of Dogear has written the database.
+var ErrNewer = errors.New("a newer version of Dogear has written this database. Install that version or a newer one, or go back to a backup from before the update")
+
 // Store is the app's database.
 type Store struct {
 	sqlDB   *sql.DB
 	queries *db.Queries
 }
 
+// address is the path of a database file as SQLite wants it. "#", "?" and "%"
+// would mean something else there.
+func address(path string) string { return "file:" + (&url.URL{Path: path}).EscapedPath() }
+
 // Open opens (or creates) the database file at path and applies all
 // pending migrations.
-func Open(ctx context.Context, path string) (*Store, error) {
+func Open(ctx context.Context, path string) (*Store, error) { return OpenWith(ctx, path, nil) }
+
+// OpenWith is Open, but calls beforeUpdate before a migration changes data that
+// is there already. If that fails, nothing is changed.
+func OpenWith(ctx context.Context, path string, beforeUpdate func(context.Context, *Store) error) (*Store, error) {
 	q := url.Values{}
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "synchronous(NORMAL)")
-	sqlDB, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+	sqlDB, err := sql.Open("sqlite", address(path)+"?"+q.Encode())
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
 	}
@@ -58,11 +70,25 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("preparing migrations: %w", err)
 	}
+	st := &Store{sqlDB: sqlDB, queries: db.New(sqlDB)}
+	version, newest, err := provider.GetVersions(ctx)
+	switch {
+	case err != nil:
+		err = fmt.Errorf("reading the version of the database: %w", err)
+	case version > newest:
+		err = ErrNewer
+	case version > 0 && version < newest && beforeUpdate != nil:
+		err = beforeUpdate(ctx, st)
+	}
+	if err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
 	if _, err := provider.Up(ctx); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("migrating database: %w", err)
 	}
-	return &Store{sqlDB: sqlDB, queries: db.New(sqlDB)}, nil
+	return st, nil
 }
 
 // Close closes the database.

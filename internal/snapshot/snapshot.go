@@ -13,8 +13,12 @@ import (
 	"time"
 )
 
-// Keep is how many copies stay.
+// Keep is how many daily copies stay.
 const Keep = 7
+
+// beforeUpdate is the name of the copy from before the last update that changed
+// the database. It is none of the daily ones.
+const beforeUpdate = "before-update.db"
 
 var names = regexp.MustCompile(`^dogear-\d{4}-\d{2}-\d{2}\.db$`)
 
@@ -40,27 +44,11 @@ func Open(dir string, store Store) (*Folder, error) {
 // Daily makes the copy of the day now is in, if it is not there yet, and
 // deletes the oldest ones. made is false if there was nothing to do.
 func (f *Folder) Daily(ctx context.Context, now time.Time) (made bool, err error) {
-	path := filepath.Join(f.dir, "dogear-"+now.Format(time.DateOnly)+".db")
-	if _, err := os.Stat(path); err == nil {
+	name := "dogear-" + now.Format(time.DateOnly) + ".db"
+	if _, err := os.Stat(filepath.Join(f.dir, name)); err == nil {
 		return false, nil
 	}
-	// Under another name until it is whole, so that a copy that was cut off
-	// never counts, and never pushes out a good one.
-	part := filepath.Join(f.dir, "unfinished.tmp")
-	if err := os.RemoveAll(part); err != nil {
-		return false, err
-	}
-	defer func() { _ = os.RemoveAll(part) }()
-	if err := f.store.Snapshot(ctx, part); err != nil {
-		return false, err
-	}
-	if err := os.Chmod(part, 0o600); err != nil {
-		return false, err
-	}
-	if err := sync(part); err != nil {
-		return false, err
-	}
-	if err := os.Rename(part, path); err != nil {
+	if err := f.write(ctx, name); err != nil {
 		return false, err
 	}
 	all, err := f.all()
@@ -73,6 +61,35 @@ func (f *Folder) Daily(ctx context.Context, now time.Time) (made bool, err error
 		}
 	}
 	return true, nil
+}
+
+// BeforeUpdate makes a copy that replaces the one from the update before.
+func (f *Folder) BeforeUpdate(ctx context.Context) error {
+	if err := f.write(ctx, beforeUpdate); err != nil {
+		return fmt.Errorf("copying the database before the update, so nothing was changed: %w", err)
+	}
+	return nil
+}
+
+// write makes a copy with this name.
+func (f *Folder) write(ctx context.Context, name string) error {
+	// Under another name until it is whole, so that a copy that was cut off
+	// never counts, and never pushes out a good one.
+	part := filepath.Join(f.dir, "unfinished.tmp")
+	if err := os.RemoveAll(part); err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(part) }()
+	if err := f.store.Snapshot(ctx, part); err != nil {
+		return err
+	}
+	if err := os.Chmod(part, 0o600); err != nil {
+		return err
+	}
+	if err := sync(part); err != nil {
+		return err
+	}
+	return os.Rename(part, filepath.Join(f.dir, name))
 }
 
 func sync(path string) error {

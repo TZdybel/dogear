@@ -166,6 +166,15 @@ func TestSizesAndFormats(t *testing.T) {
 	}
 }
 
+func asPNG(t *testing.T, img image.Image) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&out, img); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
 func TestRejected(t *testing.T) {
 	f, dir := folder(t)
 	good := asJPEG(t, corners())
@@ -184,6 +193,10 @@ func TestRejected(t *testing.T) {
 		"heic":        {[]byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"), ErrFormat},
 		"broken jpeg": {good[:200], ErrFormat},
 		"huge jpeg":   {huge, ErrTooLarge},
+		// Small files that would need hundreds of megabytes.
+		"long line":   {asPNG(t, image.NewGray(image.Rect(0, 0, 30_000, 1))), ErrTooLarge},
+		"tall line":   {asPNG(t, image.NewGray(image.Rect(0, 0, 1, 30_000))), ErrTooLarge},
+		"deep colour": {asPNG(t, image.NewNRGBA64(image.Rect(0, 0, 6000, 5000))), ErrTooLarge},
 	} {
 		if _, err := f.Save(c.data); !errors.Is(err, c.want) {
 			t.Errorf("%s: got %v, want %v", name, err, c.want)

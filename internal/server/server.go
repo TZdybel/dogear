@@ -32,6 +32,9 @@ import (
 // maxBody limits what a form or share may send.
 const maxBody = 64 << 10
 
+// saveTime is how long storing something may take.
+const saveTime = 30 * time.Second
+
 // Store is what the server needs from the database.
 type Store interface {
 	AddImport(ctx context.Context, n store.NewImport, now time.Time) (id int64, existed bool, err error)
@@ -144,33 +147,42 @@ func New(opts Options) (http.Handler, error) {
 	handle := func(pattern string, h func(*server, http.ResponseWriter, *http.Request)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { h(s.now(), w, r) })
 	}
+	// Android may close the app as soon as something was shared or saved. What
+	// these store must be there all the same.
+	save := func(pattern string, h func(*server, http.ResponseWriter, *http.Request)) {
+		handle(pattern, func(s *server, w http.ResponseWriter, r *http.Request) {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), saveTime)
+			defer cancel()
+			h(s, w, r.WithContext(ctx))
+		})
+	}
 	handle("GET /{$}", (*server).handleHome)
 	handle("GET /add", (*server).handleAdd)
 	handle("GET /review", (*server).handleReview)
 	handle("GET /review/{id}", (*server).handleDraft)
-	handle("POST /review/{id}", (*server).handleSaveDraft)
-	handle("POST /review/{id}/import", (*server).handleStart)
+	save("POST /review/{id}", (*server).handleSaveDraft)
+	save("POST /review/{id}/import", (*server).handleStart)
 	handle("GET /review/{id}/text", (*server).handleText)
-	handle("POST /review/{id}/text", (*server).handleSaveText)
-	handle("POST /review/{id}/watch", (*server).handleWatch)
+	save("POST /review/{id}/text", (*server).handleSaveText)
+	save("POST /review/{id}/watch", (*server).handleWatch)
 	handle("GET /review/{id}/video", (*server).handleVideoPage)
 	handle("POST /review/{id}/video", (*server).handleVideo)
-	handle("POST /review/videos", (*server).handleWatchAll)
+	save("POST /review/videos", (*server).handleWatchAll)
 	handle("POST /videos", (*server).handleNewVideo)
-	handle("POST /review/{id}/remove", (*server).handleRemove)
-	handle("POST /review/{id}/restore", (*server).handleRestoreImport)
-	handle("POST /links", (*server).handlePaste)
+	save("POST /review/{id}/remove", (*server).handleRemove)
+	save("POST /review/{id}/restore", (*server).handleRestoreImport)
+	save("POST /links", (*server).handlePaste)
 	handle("GET /recipes/new", (*server).handleNew)
-	handle("POST /recipes", (*server).handleCreate)
+	save("POST /recipes", (*server).handleCreate)
 	handle("GET /recipes/{id}", (*server).handleRecipe)
-	handle("POST /recipes/{id}", (*server).handleUpdate)
+	save("POST /recipes/{id}", (*server).handleUpdate)
 	handle("GET /recipes/{id}/edit", (*server).handleEdit)
 	handle("GET /recipes/{id}/shopping", (*server).handleShopping)
 	handle("POST /recipes/{id}/shopping", (*server).handleSendShopping)
-	handle("POST /recipes/{id}/rating", (*server).handleRating)
-	handle("POST /recipes/{id}/notes", (*server).handleNotes)
-	handle("POST /recipes/{id}/trash", (*server).handleTrash)
-	handle("POST /recipes/{id}/restore", (*server).handleRestore)
+	save("POST /recipes/{id}/rating", (*server).handleRating)
+	save("POST /recipes/{id}/notes", (*server).handleNotes)
+	save("POST /recipes/{id}/trash", (*server).handleTrash)
+	save("POST /recipes/{id}/restore", (*server).handleRestore)
 	handle("GET /trash", (*server).handleTrashList)
 	handle("GET /settings", (*server).handleSettings)
 	handle("POST /settings", (*server).handleSaveSettings)
@@ -179,7 +191,7 @@ func New(opts Options) (http.Handler, error) {
 	handle("POST /settings/corgi", (*server).handleCorgi)
 	handle("POST /pictures", (*server).handleUpload)
 	mux.Handle("GET /pictures/{name}", opts.Pictures)
-	handle("POST /share", (*server).handleShare)
+	save("POST /share", (*server).handleShare)
 	handle("GET /manifest.webmanifest", (*server).handleManifest)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(http.FileServerFS(static))))
 	handle("GET /", (*server).handleUnknown)

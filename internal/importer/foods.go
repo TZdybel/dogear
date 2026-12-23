@@ -3,6 +3,8 @@ package importer
 import (
 	"context"
 	"errors"
+	"fmt"
+	"runtime/debug"
 	"slices"
 	"time"
 
@@ -33,7 +35,7 @@ func (w *Worker) aside(ctx context.Context, due *bool, next *time.Time, what str
 	if !*due || now.Before(w.paused) || now.Before(*next) {
 		return false
 	}
-	asked, err := ask(ctx)
+	asked, err := guarded(ctx, ask)
 	var limit ai.LimitError
 	switch {
 	case err == nil:
@@ -47,6 +49,17 @@ func (w *Worker) aside(ctx context.Context, due *bool, next *time.Time, what str
 		w.Logger.Warn("asking about "+what+" failed, trying again later", "err", err, "next", *next)
 	}
 	return false
+}
+
+// guarded turns a crash into an error. What is asked about comes from recipes,
+// and one that can't be read must not stop the app, at each start again.
+func guarded(ctx context.Context, ask func(context.Context) (bool, error)) (asked bool, err error) {
+	defer func() {
+		if x := recover(); x != nil {
+			asked, err = false, fmt.Errorf("crash: %v\n%s", x, debug.Stack())
+		}
+	}()
+	return ask(ctx)
 }
 
 func (w *Worker) askFoods(ctx context.Context) (asked bool, err error) {
