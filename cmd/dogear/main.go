@@ -48,20 +48,24 @@ var version = "dev"
 
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	if err := run(logger); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Getenv, logger)
+	stop()
+	if err != nil {
 		logger.Error("dogear stopped", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(logger *slog.Logger) error {
-	cfg, err := config.Load(os.Getenv, os.ReadFile)
+// run is Dogear from start to end. It ends well when ctx does.
+func run(ctx context.Context, getenv func(string) string, logger *slog.Logger) error {
+	cfg, err := config.Load(getenv, os.ReadFile)
 	if err != nil {
 		return fmt.Errorf("configuration: %w", err)
 	}
 	logger.Info("dogear starting", append([]any{"version", version, "time", time.Now().Format("15:04 MST")}, cfg.LogAttrs()...)...)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
@@ -114,6 +118,12 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	// The database closes only after all work on it has ended. An import that was
+	// cut off goes back into the queue first.
+	var running sync.WaitGroup
+	defer running.Wait()
+	defer stop()
+
 	// Links are imported only with a key for the AI.
 	var wake func()
 	var checkModel func(context.Context, string) error
@@ -126,12 +136,7 @@ func run(logger *slog.Logger) error {
 		}
 		worker := newWorker(gemini, st, set, pictures, videos, logger)
 		wake, sweepVideos, checkModel = worker.Wake, worker.SweepVideos, gemini.CheckModel
-		var running sync.WaitGroup
 		running.Go(func() { worker.Run(ctx) })
-		// Before the database closes, an import that was cut off goes back
-		// into the queue.
-		defer running.Wait()
-		defer stop()
 	}
 
 	handler, err := server.New(server.Options{
@@ -172,9 +177,11 @@ func run(logger *slog.Logger) error {
 	}
 
 	var cleaned time.Time
-	go everyHour(ctx, logger, func() {
+	hourly := func() {
 		// The copy comes before anything is deleted for good.
-		if made, err := snapshots.Daily(ctx, time.Now()); err != nil {
+		if made, err := snapshots.Daily(ctx, time.Now()); ctx.Err() != nil {
+			return // the app stops, and the next start makes the copy
+		} else if err != nil {
 			logger.Error("daily copy of the database", "err", err)
 		} else if made {
 			logger.Info("daily copy of the database made")
@@ -182,7 +189,7 @@ func run(logger *slog.Logger) error {
 		if time.Since(cleaned) < 24*time.Hour {
 			return
 		}
-		server.CleanUp(ctx, st, pictures, time.Now(), logger)
+		server.CleanUp(context.WithoutCancel(ctx), st, pictures, time.Now(), logger) // it is quick
 		if wake != nil {
 			wake() // to ask again about the foods and names that were forgotten
 		}
@@ -191,7 +198,8 @@ func run(logger *slog.Logger) error {
 			sweepVideos(ctx, time.Now().Add(-time.Hour))
 		}
 		cleaned = time.Now()
-	})
+	}
+	running.Go(func() { everyHour(ctx, logger, hourly) })
 
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.Listen)
@@ -210,7 +218,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	// Home Assistant gives a token to every app that it runs.
-	if token := os.Getenv("SUPERVISOR_TOKEN"); token != "" {
+	if token := getenv("SUPERVISOR_TOKEN"); token != "" {
 		closePanel := startPanel(ctx, cfg, set, token, logger)
 		defer closePanel()
 	}
@@ -336,7 +344,7 @@ func ytdlpVersion() string {
 	if err != nil {
 		return ""
 	}
-	version, _ := os.ReadFile(filepath.Join(filepath.Dir(path), "VERSION")) //nolint:gosec // part of the image
+	version, _ := os.ReadFile(filepath.Join(filepath.Dir(path), "VERSION"))
 	return strings.TrimSpace(string(version))
 }
 

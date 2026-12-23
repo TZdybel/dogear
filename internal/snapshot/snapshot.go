@@ -93,7 +93,7 @@ func (f *Folder) write(ctx context.Context, name string) error {
 }
 
 func sync(path string) error {
-	file, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // our own file
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		return err
 	}

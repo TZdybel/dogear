@@ -145,7 +145,7 @@ func (s *server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 func (s *server) checkModel(ctx context.Context, name string) error {
 	name, err := settings.Check(settings.GeminiModel, name)
 	if err != nil || name == "" || s.CheckModel == nil {
-		return nil // Save says what is wrong
+		return nil //nolint:nilerr // Save says what is wrong
 	}
 	err = s.CheckModel(ctx, name)
 	if errors.Is(err, ai.ErrModel) {

@@ -11,6 +11,14 @@ go test -race ./...                                     # all tests; they need n
 go test ./internal/draft -run 'TestName/subtest' -v     # one test
 gofmt -l . && go vet ./...                              # CI fails on both
 go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run   # the version CI uses
+sh .github/coverage.sh 85                               # all tests, and fails if they reach less of the program, as in CI
+go test ./internal/draft -run '^$' -fuzz FuzzAnswer -fuzztime 1m   # random input; weekly.yml runs all fuzz tests
+
+# After changing a workflow, a shell script or app.js. CI fails on all of them.
+go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+uvx zizmor@1.33.1 .github
+shellcheck .github/*.sh .claude/scripts/*.sh
+npx @biomejs/biome@2.6.12 lint --error-on-warnings web/static/app.js
 
 # After changing internal/store/queries.sql or a migration. CI runs the same with "diff".
 go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
@@ -86,7 +94,7 @@ Server-rendered `html/template` files with a vendored htmx and plain CSS and Jav
 
 ## Releases
 
-- `version` in `dogear/config.yaml` must match the tag `vX.Y.Z`, and `dogear/CHANGELOG.md` needs a `## X.Y.Z` section: it becomes the text of the GitHub release. Pushing the tag builds and publishes the image.
+- `version` in `dogear/config.yaml` must match the tag `vX.Y.Z`, and `dogear/CHANGELOG.md` needs a `## X.Y.Z` section: it becomes the text of the GitHub release. Pushing the tag runs all of `ci.yml`, and then builds and publishes the image.
 - Merging the automatic `update/yt-dlp` pull request releases a patch version with everything on master since the last release.
 - `docs/manual.md` is the user manual, `docs/https.md` the guide to certificates, `docs/gemini.md` the one to the AI key and `docs/languages.md` the one for contributors who add a language. `dogear/` is the Home Assistant app definition, and `dogear/DOCS.md` has only what is special to Home Assistant, with full links, because Home Assistant shows it by itself. Changes that users notice usually belong in one of these or in `README.md`, and in the changelog.
 - The app links to `docs/https.md` on GitHub (`web/templates/trash.html`), so don't rename that file.

@@ -1,0 +1,4 @@
+# Settings of zizmor, which checks the workflows in ci.yml.
+rules:
+  self-repository:
+    disable: true # "uses: ./…" does the same as the newer "uses: $/…"

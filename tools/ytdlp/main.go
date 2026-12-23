@@ -166,7 +166,7 @@ func verify(sums, signature []byte) error {
 		return err
 	}
 	for _, args := range [][]string{{"--import", key}, {"--verify", sig, signed}} {
-		cmd := exec.CommandContext(context.Background(), "gpg", append([]string{"--batch", "--no-autostart", "--homedir", home}, args...)...) //nolint:gosec // our own files
+		cmd := exec.CommandContext(context.Background(), "gpg", append([]string{"--batch", "--no-autostart", "--homedir", home}, args...)...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("the checksums are not signed by yt-dlp: %w\n%s", err, out)
 		}

@@ -1,0 +1,15 @@
+// Checks for web/static/app.js: npx @biomejs/biome@2.6.12 lint web/static/app.js
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": { "includes": ["web/static/app.js"] },
+  "linter": {
+    "rules": {
+      "style": { "useTemplate": "off" }, // a matter of taste
+      "suspicious": {
+        "noDocumentCookie": "off", // the other way needs HTTPS, and browser-only mode has none
+        "noRedundantUseStrict": "off" // app.js is an ordinary script and no module
+      }
+    }
+  },
+  "formatter": { "enabled": false }
+}

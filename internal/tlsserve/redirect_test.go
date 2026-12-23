@@ -75,7 +75,7 @@ func TestRedirectPlain(t *testing.T) {
 	if _, err := h.Listener.Accept(); !errors.Is(err, net.ErrClosed) {
 		t.Errorf("after closing: %v", err)
 	}
-	if _, err := tls.Dial("tcp", at, &tls.Config{InsecureSkipVerify: true}); err == nil { //nolint:gosec // only whether it connects
+	if _, err := tls.Dial("tcp", at, &tls.Config{InsecureSkipVerify: true}); err == nil {
 		t.Error("still listening")
 	}
 	h.Close()

@@ -205,7 +205,7 @@ func (f *Folder) Save(data []byte) (string, error) {
 	}
 	size := img.Bounds().Size()
 	large := upright(shrink(img, float64(largeSide)/float64(max(size.X, size.Y))), turn)
-	img = nil // the full-size picture can be freed now
+	img = nil //nolint:wastedassign // the full-size picture can be freed now
 	size = large.Bounds().Size()
 	small := shrink(large, float64(smallSide)/float64(min(size.X, size.Y)))
 

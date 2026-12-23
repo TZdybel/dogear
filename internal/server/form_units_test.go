@@ -202,7 +202,7 @@ func TestFormUnits(t *testing.T) {
 		change(t, h, url.Values{"units": {units}}, "units")
 		for _, at := range []string{recipeAddress(id) + "/edit", recipeAddress(id) + "/edit?servings=8", importAddress(draft)} {
 			form := fields(body(t, h, at, nil))
-			if got := append(form["row_text"], form["step"]...); !reflect.DeepEqual(got, want) {
+			if got := slices.Concat(form["row_text"], form["step"]); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s of %s:\n%q\nwant\n%q", units, at, got, want)
 			}
 		}

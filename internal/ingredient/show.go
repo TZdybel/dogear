@@ -269,10 +269,11 @@ func (l *Language) measured(p Parts, v View, withCups bool) (out Parts, how roun
 func (l *Language) addCups(remark string, p Parts, factor float64) string {
 	m := measure{Parts: Parts{Amount: p.Amount, AmountMax: p.AmountMax, Unit: p.Unit}}
 	if factor != 1 {
-		ok := false
-		if m, ok = m.times(factor); !ok {
+		scaled, ok := m.times(factor)
+		if !ok {
 			return remark
 		}
+		m = scaled
 	}
 	if slices.Contains(l.pack.About, strings.ToLower(remark)) {
 		return remark + " " + l.Measure(m.Parts) // "ok. 2 szklanki"

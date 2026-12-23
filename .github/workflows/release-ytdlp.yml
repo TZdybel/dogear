@@ -60,21 +60,16 @@ jobs:
             exit 1
           fi
           ytdlp="$(sed -n 's/^ARG YTDLP_VERSION=//p' Dockerfile)"
-          if git show "v$current:Dockerfile" | grep -qx "ARG YTDLP_VERSION=$ytdlp"; then
+          if [ "$(git show "v$current:Dockerfile" | sed -n 's/^ARG YTDLP_VERSION=//p')" = "$ytdlp" ]; then
             echo "Version $current has yt-dlp $ytdlp already: nothing to release."
             exit 0
           fi
           echo "version=$next" >> "$GITHUB_OUTPUT"
 
-  test:
-    name: Test
+  image:
+    name: Test and image
     needs: decide
     if: needs.decide.outputs.version != ''
-    uses: ./.github/workflows/ci.yml
-
-  image:
-    name: Image
-    needs: [decide, test]
     permissions: # the most that jobs in there may ask for; building gets no write access
       contents: write
       packages: write
@@ -91,7 +86,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1  # zizmor: ignore[artipacked] this job pushes
         with:
           ref: master
           fetch-depth: 0

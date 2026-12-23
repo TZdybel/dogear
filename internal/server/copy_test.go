@@ -68,10 +68,10 @@ func load(t *testing.T, h http.Handler, data string) url.Values {
 	return to.Query()
 }
 
-func wantCounts(t *testing.T, got url.Values, loaded, links, known, broken string) {
+func wantCounts(t *testing.T, got url.Values, loaded, links, known string) {
 	t.Helper()
-	if got.Get("loaded") != loaded || got.Get("links") != links || got.Get("known") != known || got.Get("broken") != broken {
-		t.Errorf("counts: %v, want %s %s %s %s", got, loaded, links, known, broken)
+	if got.Get("loaded") != loaded || got.Get("links") != links || got.Get("known") != known || got.Get("broken") != "0" {
+		t.Errorf("counts: %v, want %s %s %s 0", got, loaded, links, known)
 	}
 }
 
@@ -87,7 +87,7 @@ func same(export string) string {
 }
 
 // fullCookbook has something of everything.
-func fullCookbook(t *testing.T) (*store.Store, http.Handler) {
+func fullCookbook(t *testing.T) http.Handler {
 	t.Helper()
 	ctx := context.Background()
 	st := openStore(t)
@@ -160,12 +160,12 @@ func fullCookbook(t *testing.T) (*store.Store, http.Handler) {
 	if _, _, err := st.AddImport(ctx, store.NewImport{SourceURL: "https://e.com/czeka", PageURL: "https://e.com/czeka", Wait: true}, tick()); err != nil {
 		t.Fatal(err)
 	}
-	return st, h
+	return h
 }
 
 func TestCopyRoundTrip(t *testing.T) {
 	ctx := context.Background()
-	_, h := fullCookbook(t)
+	h := fullCookbook(t)
 	wantText(t, body(t, h, "/settings", nil), `action="/settings/copy"`, "Load a copy")
 	export := do(h, "GET", "/export", nil, nil).Body.String()
 	before := unpack(t, export)
@@ -173,7 +173,7 @@ func TestCopyRoundTrip(t *testing.T) {
 	st := openStore(t)
 	empty := newTestServerWake(t, st, func() {})
 	got := load(t, empty, export)
-	wantCounts(t, got, "3", "5", "0", "0")
+	wantCounts(t, got, "3", "5", "0")
 	wantText(t, body(t, empty, "/settings?"+got.Encode(), nil), "New recipes: 3. New links and drafts: 5.")
 	if i, err := st.ClaimImport(ctx, now.AddDate(1, 0, 0)); err != nil || i != nil {
 		t.Errorf("loading a copy started an import: %+v %v", i, err)
@@ -216,7 +216,7 @@ func TestCopyRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = load(t, empty, export)
-	wantCounts(t, got, "0", "0", "8", "0")
+	wantCounts(t, got, "0", "0", "8")
 	wantText(t, body(t, empty, "/settings?"+got.Encode(), nil), "Already here: 8.")
 	if r, err := st.GetRecipe(ctx, cards[1].ID); err != nil || r.Notes != "inne" {
 		t.Errorf("changed by the copy: %+v %v", r, err)
@@ -226,7 +226,7 @@ func TestCopyRoundTrip(t *testing.T) {
 // TestCopyNextToOtherThings: what came here since is not touched or doubled.
 func TestCopyNextToOtherThings(t *testing.T) {
 	ctx := context.Background()
-	_, h := fullCookbook(t)
+	h := fullCookbook(t)
 	export := do(h, "GET", "/export", nil, nil).Body.String()
 
 	st := openStore(t)
@@ -238,7 +238,7 @@ func TestCopyNextToOtherThings(t *testing.T) {
 	// The same post, this time under its long address, and one whose recipe is in the trash of the copy.
 	kept := finished(t, st, store.NewImport{SourceURL: "https://www.tiktok.com/@a/video/1", PageURL: "https://www.tiktok.com/@a/video/1"}, "", store.Result{Status: store.Ready, Draft: cake()})
 	open := finished(t, st, store.NewImport{SourceURL: "https://e.com/usuniety", PageURL: "https://e.com/usuniety"}, "", store.Result{Status: store.Ready, Draft: cake()})
-	wantCounts(t, load(t, other, export), "1", "4", "3", "0")
+	wantCounts(t, load(t, other, export), "1", "4", "3")
 	if r, err := st.GetRecipe(ctx, mine); err != nil || r.Title != "Moje" {
 		t.Error(r, err)
 	}
@@ -252,7 +252,7 @@ func TestCopyNextToOtherThings(t *testing.T) {
 // TestCopyFromFirstVersion: 1.0.0 wrote less into the file.
 func TestCopyFromFirstVersion(t *testing.T) {
 	ctx := context.Background()
-	_, h := fullCookbook(t)
+	h := fullCookbook(t)
 	files := unpack(t, do(h, "GET", "/export", nil, nil).Body.String())
 	var all map[string]any
 	if err := json.Unmarshal([]byte(files["dogear.json"]), &all); err != nil {
@@ -279,7 +279,7 @@ func TestCopyFromFirstVersion(t *testing.T) {
 	files["dogear.json"] = string(old)
 	st := openStore(t)
 	empty := newTestServerWake(t, st, func() {})
-	wantCounts(t, load(t, empty, pack(t, files)), "3", "5", "0", "0")
+	wantCounts(t, load(t, empty, pack(t, files)), "3", "5", "0")
 	links, err := st.ListImports(ctx, 10)
 	if err != nil {
 		t.Fatal(err)

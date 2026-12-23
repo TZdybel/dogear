@@ -8,14 +8,14 @@ require (
 	github.com/libdns/cloudflare v0.2.2
 	github.com/libdns/duckdns v0.3.0
 	github.com/libdns/libdns v1.1.1
-	github.com/mholt/acmez/v3 v3.1.7
+	github.com/mholt/acmez/v3 v3.2.0
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
 	github.com/pressly/goose/v3 v3.30.2
 	go.uber.org/zap v1.28.0
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
-	google.golang.org/genai v1.84.0
+	google.golang.org/genai v1.85.0
 	modernc.org/sqlite v1.64.0
 )
 

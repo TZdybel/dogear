@@ -1,0 +1,62 @@
+# New vulnerabilities become known also while nobody changes anything here. So
+# everything is checked again once a week, and the image that people have as well.
+# GitHub sends an e-mail if something fails. If only the published image does, a
+# new release fixes it, because that takes the latest packages.
+#
+# GitHub stops timers after 60 days without a change in a public repository.
+name: Weekly
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  everything:
+    name: Master
+    uses: ./.github/workflows/ci.yml
+
+  published:
+    name: Published image
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Scan image for known vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/tzdybel/dogear:latest
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # Random input for everything that reads what strangers or people write. What
+  # it finds is in the log, to be added to the test as another example.
+  fuzz:
+    name: Fuzz ${{ matrix.test }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { package: draft, test: FuzzAnswer }
+          - { package: ingredient, test: FuzzEdit }
+          - { package: ingredient, test: FuzzParse }
+          - { package: ingredient, test: FuzzScaleRemark }
+          - { package: ingredient, test: FuzzShow }
+          - { package: picture, test: FuzzOrientation }
+          - { package: temperature, test: FuzzRewrite }
+          - { package: webpage, test: FuzzRead }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Fuzz
+        env:
+          PACKAGE: ${{ matrix.package }}
+          TEST: ${{ matrix.test }}
+        run: go test "./internal/$PACKAGE" -run '^$' -fuzz "^$TEST\$" -fuzztime 5m -fuzzminimizetime 100x

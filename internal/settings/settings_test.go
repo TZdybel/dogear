@@ -360,7 +360,7 @@ func TestLanguageCode(t *testing.T) {
 	real := i18n.Files
 	t.Cleanup(func() { i18n.Files = real })
 	i18n.Files = fstest.MapFS{"locales/en.toml": {}, "locales/pt-BR.toml": {}}
-	for value, want := range map[string]string{" EN ": "en", "pt-br": "pt-BR", "pt-BR": "pt-BR", "pt": "", "pl": "", "": ""} {
+	for value, want := range map[string]string{"\tEN\n": "en", "pt-br": "pt-BR", "pt-BR": "pt-BR", "pt": "", "pl": "", "": ""} {
 		if got, err := Check(Language, value); got != want || (err == nil) != (want != "") {
 			t.Errorf("%q: %q, %v", value, got, err)
 		}

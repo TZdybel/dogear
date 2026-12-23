@@ -349,7 +349,7 @@ func (f found) in(to scale) string {
 func (f found) written(low, high float64) string {
 	text := func(n float64) string { return strconv.Itoa(int(n)) }
 	word := strings.ReplaceAll(strings.TrimSpace(f.between), "-", "–")
-	switch sign := strings.Contains("–/", word); {
+	switch sign := strings.Contains("–/", word); { //nolint:gocritic // one of these signs, or none
 	case word == "", sign && low == high:
 		return text(low)
 	case sign:

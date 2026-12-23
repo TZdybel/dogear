@@ -145,7 +145,7 @@ func TestStatesAddUp(t *testing.T) {
 		sum := l.ToBuy(c.lines[0], View{Factor: 1})
 		for _, p := range c.lines[1:] {
 			before := p.parts()
-			ok := false
+			var ok bool
 			if sum, ok = sum.Add(l.ToBuy(p, View{Factor: 1})); !ok {
 				t.Errorf("%q is not added", l.String(p))
 			}
