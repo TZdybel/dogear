@@ -1,7 +1,7 @@
 # Using Dogear
 
 This manual is for everyone at home, however Dogear was installed. How to install
-it is in the [README](../README.md), and what phones need is in
+it is in [Installing Dogear](install.md), and what phones need is in
 [HTTPS](https.md).
 
 - [Install it on a phone](#install-it-on-a-phone)
@@ -128,7 +128,7 @@ counts at once and **for everyone at home**.
   and pictures. *Load a ZIP* adds what is missing from such a file.
 
 Keys, the domain, HTTPS and the time zone are not on this page. They are set where Dogear is
-started: see [Settings](../README.md#settings) in the README or, in Home
+started: see [Configuration](configuration.md) or, in Home
 Assistant, the app's *Configuration* tab.
 
 ## Shopping lists

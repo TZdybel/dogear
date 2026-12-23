@@ -6,3 +6,5 @@
 !cmd/
 !internal/
 !web/
+!LICENSE
+!THIRD_PARTY_LICENSES.txt

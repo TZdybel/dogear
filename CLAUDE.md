@@ -96,9 +96,10 @@ Server-rendered `html/template` files with a vendored htmx and plain CSS and Jav
 
 - `version` in `dogear/config.yaml` must match the tag `vX.Y.Z`, and `dogear/CHANGELOG.md` needs a `## X.Y.Z` section: it becomes the text of the GitHub release. Pushing the tag runs all of `ci.yml`, and then builds and publishes the image.
 - Merging the automatic `update/yt-dlp` pull request releases a patch version with everything on master since the last release.
-- `docs/manual.md` is the user manual, `docs/https.md` the guide to certificates, `docs/gemini.md` the one to the AI key and `docs/languages.md` the one for contributors who add a language. `dogear/` is the Home Assistant app definition, and `dogear/DOCS.md` has only what is special to Home Assistant, with full links, because Home Assistant shows it by itself. Changes that users notice usually belong in one of these or in `README.md`, and in the changelog.
-- The app links to `docs/https.md` on GitHub (`web/templates/trash.html`), so don't rename that file.
-- Never name another file `config.yaml`: Home Assistant treats each one in this repository as an app. That is why `sqlc.yaml` and `.golangci.yml` have those names.
+- `README.md` is for people who see Dogear for the first time, so keep it short. `docs/install.md` has the ways to install it, `docs/configuration.md` all variables, `docs/data.md` backups and restoring, and `docs/how-it-works.md` the way from a link to a recipe. `docs/manual.md` is the user manual, `docs/https.md` the guide to certificates, `docs/gemini.md` the one to the AI key and `docs/languages.md` the one for contributors who add a language. `dogear/` is the Home Assistant app definition, and `dogear/DOCS.md` has only what is special to Home Assistant, with full links, because Home Assistant shows it by itself. Changes that users notice usually belong in one of these or in `README.md`, and in the changelog.
+- The app links to `docs/https.md` and `THIRD_PARTY_LICENSES.txt` on GitHub (`web/templates/trash.html`), so don't rename them. The page for Home Assistant in released versions links to `#your-data` in `README.md`: keep that heading.
+- `go run ./tools/licenses` writes `THIRD_PARTY_LICENSES.txt`, and CI fails if it is out of date. The image has a copy.
+- Never name another file `config.yaml`, `config.yml` or `config.json`: Home Assistant treats each one in this repository as an app, except in folders that begin with a dot. That is why `sqlc.yaml` and `.golangci.yml` have those names.
 
 ## Conventions
 

@@ -68,4 +68,6 @@ Only the latest version gets fixes.
   by itself, and in Home Assistant all keys from the settings. Treat them as
   secrets.
 
-Dogear comes [without any warranty](README.md#disclaimer).
+How you run Dogear, who can reach it and how you back it up is
+[your responsibility](README.md#your-responsibility). It comes
+[without any warranty](README.md#disclaimer).

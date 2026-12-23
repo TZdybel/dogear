@@ -317,6 +317,7 @@ snapshots_none = "Jeszcze żadnej. Pierwsza powstanie w ciągu godziny."
 panel_open = "Otwórz Dogear"
 panel_elsewhere = "Dogear nie ma jeszcze domeny, więc ten przycisk działa tylko wtedy, gdy Home Assistant jest otwarty pod swoim domowym adresem, na przykład http://homeassistant.local:8123."
 versions_title = "Wersje"
+licences_link = "Licencje tego, z czego korzysta Dogear"
 
 # Appearance and trash
 theme_toggle = "Jasny lub ciemny wygląd"

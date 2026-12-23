@@ -1,0 +1,74 @@
+name: Bug
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling. If an **import** fails, look first at
+        [When an import fails](https://github.com/TZdybel/dogear/blob/master/docs/manual.md#when-an-import-fails).
+        For HTTPS there is [When it doesn't work](https://github.com/TZdybel/dogear/blob/master/docs/https.md#when-it-doesnt-work).
+
+        **Everyone can read this. Leave out keys, tokens and your domain.**
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: And what did you expect instead? A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: Step by step. For an import, the link, if it is public.
+      placeholder: |
+        1. Open …
+        2. Tap …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom of Settings.
+      placeholder: Dogear 1.4.0, yt-dlp 2026.12.12
+    validations:
+      required: true
+  - type: dropdown
+    id: installed
+    attributes:
+      label: How is Dogear installed?
+      options:
+        - Docker Compose
+        - Docker without Compose
+        - Home Assistant app
+        - From source
+        - Another way
+    validations:
+      required: true
+  - type: dropdown
+    id: https
+    attributes:
+      label: How is it opened?
+      options:
+        - Browser-only mode, without HTTPS
+        - DuckDNS
+        - Cloudflare
+        - My own certificate files
+        - A reverse proxy
+        - Tailscale
+        - I don't know
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, and browser
+      placeholder: Pixel 9, Android 16, Chrome
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "From the time when it happened: `docker compose logs --tail 100`, or the Log tab in Home Assistant. Keys are never in it, but your domain and links can be. Take out what is private."
+      render: text

@@ -51,6 +51,8 @@ RUN apt-get update \
 COPY --from=ytdlp /out/yt-dlp /opt/yt-dlp
 RUN ln -s /opt/yt-dlp/yt-dlp /usr/local/bin/yt-dlp
 COPY --from=build /out/dogear /usr/local/bin/dogear
+# yt-dlp brings its own licences: /opt/yt-dlp/_internal/THIRD_PARTY_LICENSES.txt
+COPY LICENSE THIRD_PARTY_LICENSES.txt /usr/share/doc/dogear/
 # For certificates from outside: yt-dlp runs as another user and can't get in,
 # even if the files are readable for everyone.
 RUN mkdir -m 0700 /private

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or feedback
+    url: https://github.com/TZdybel/dogear/discussions
+    about: How do I …? What do you think of …? Please ask there.
+  - name: Security problem
+    url: https://github.com/TZdybel/dogear/security/advisories/new
+    about: Please don't describe it in public. Only the maintainer can read this form.

@@ -1,0 +1,39 @@
+Dogear is under the MIT License: see LICENSE. It is built from, and shipped with,
+work of others. Their licences are below. "go run ./tools/licenses" writes this
+file, so change tools/licenses/others.txt instead.
+
+
+In the program, besides the Go modules below
+--------------------------------------------
+
+htmx
+  https://htmx.org. Its licence is below.
+
+Figtree and Bricolage Grotesque
+  The fonts, under the SIL Open Font License 1.1. Their licences are below.
+
+The Home Assistant logo from Material Design Icons
+  https://pictogrammers.com, under the Apache License 2.0, which is below. The logo
+  belongs to Home Assistant. Dogear is not affiliated with it.
+
+USDA FoodData Central
+  U.S. Department of Agriculture, Agricultural Research Service.
+  https://fdc.nal.usda.gov. The values in internal/nutrition/foods.txt come from
+  there. The data are in the public domain (CC0 1.0).
+
+
+Only in the Docker image, as separate programs
+----------------------------------------------
+
+yt-dlp
+  https://github.com/yt-dlp/yt-dlp. Its source code is under the Unlicense. The
+  image has the ready-made program of its authors, which holds code of other
+  projects. As a whole, that program is under the GNU General Public License,
+  version 3 or later. Dogear starts it as a separate program.
+  In the image, /opt/yt-dlp/VERSION tells the version, and
+  /opt/yt-dlp/_internal/THIRD_PARTY_LICENSES.txt has all licences. The source of
+  each version is at https://github.com/yt-dlp/yt-dlp/releases.
+
+Debian
+  The image is based on Debian. The licences of its packages are in
+  /usr/share/doc in the image, and their source is at https://sources.debian.org.

@@ -34,6 +34,8 @@ jobs:
         run: go vet ./...
       - name: go test
         run: sh .github/coverage.sh 85
+      - name: THIRD_PARTY_LICENSES.txt is up to date
+        run: go run ./tools/licenses -check
       - name: sqlc generated code is up to date
         run: go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 diff
 
@@ -128,6 +130,11 @@ jobs:
           want="$(sed -n 's/^ARG YTDLP_VERSION=//p' Dockerfile)"
           got="$(docker run --rm --entrypoint yt-dlp dogear:ci --version)"
           [ "$want" = "$got" ] || { echo "yt-dlp is $got, want $want"; exit 1; }
+      - name: Licences are in the image
+        run: |
+          for file in /usr/share/doc/dogear/LICENSE /usr/share/doc/dogear/THIRD_PARTY_LICENSES.txt /opt/yt-dlp/_internal/THIRD_PARTY_LICENSES.txt; do
+            docker run --rm --entrypoint test dogear:ci -s "$file" || { echo "$file is missing"; exit 1; }
+          done
       - name: Dogear starts with only a port and a volume
         run: |
           docker run -d --name dogear -p 8080:8443 -v dogear-data:/data dogear:ci

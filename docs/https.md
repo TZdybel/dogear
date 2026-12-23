@@ -74,7 +74,7 @@ and 8.8.8.8.
 The examples are whole `compose.yaml` files with example names. Put in your own,
 then run `docker compose up -d`. Such a file holds your tokens, so keep it
 private. A token can also come from a file: see
-[Settings](../README.md#settings).
+[Configuration](configuration.md).
 
 ## DuckDNS
 

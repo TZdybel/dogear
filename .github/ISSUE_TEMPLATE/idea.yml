@@ -1,0 +1,33 @@
+name: Idea
+description: Something that Dogear should do, or do in another way.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dogear stays small on purpose.
+        [What is decided already](https://github.com/TZdybel/dogear/blob/master/CONTRIBUTING.md#ways-to-help)
+        tells what won't change, such as a login or another AI.
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: The situation in your kitchen, more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Dogear help?
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you help?
+      options:
+        - label: I could build it myself, or try it out.

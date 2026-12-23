@@ -1,6 +1,6 @@
 # Dogear with Docker Compose. Put this file into a folder of its own and run
 #   docker compose up -d
-# Then open http://localhost:8080. The README explains the rest.
+# Then open http://localhost:8080. docs/install.md explains the rest.
 #
 # With keys in it, keep this file private. If you work in a clone of the
 # repository, put your changes into compose.override.yaml instead: Docker Compose

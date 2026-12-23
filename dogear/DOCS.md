@@ -10,6 +10,8 @@ This page is about Dogear as a Home Assistant app. How to use it is in the
 **Home network only.** Dogear has no login. Don't make it reachable from the
 internet. To use it away from home, see
 [Tailscale](https://github.com/TZdybel/dogear/blob/master/docs/https.md#tailscale).
+Who can reach it and how it is backed up is
+[your responsibility](https://github.com/TZdybel/dogear#your-responsibility).
 
 Dogear runs on its own port and does not depend on Home Assistant. Ingress only
 serves the small page that leads from Home Assistant to Dogear's address.
@@ -119,7 +121,7 @@ that starts again.
 key of a certificate that Dogear got by itself. Encrypt it if it leaves your home.
 
 Dogear also copies its database once a day into `snapshots` and keeps seven. The
-[README](https://github.com/TZdybel/dogear#your-data) tells how to go back to one
+guide to [your data](https://github.com/TZdybel/dogear/blob/master/docs/data.md) tells how to go back to one
 of them, and how to open a backup on another computer.
 
 **Uninstalling the app deletes its data.** Make a backup first. An export from

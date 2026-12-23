@@ -316,6 +316,7 @@ snapshots_none = "None yet. The first one is made within the hour."
 panel_open = "Open Dogear"
 panel_elsewhere = "Dogear has no domain yet, so this button works only if Home Assistant is open at its home address, such as http://homeassistant.local:8123."
 versions_title = "Versions"
+licences_link = "Licences of what Dogear uses"
 
 # Appearance and trash
 theme_toggle = "Light or dark"
