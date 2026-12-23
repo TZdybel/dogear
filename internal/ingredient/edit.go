@@ -125,7 +125,7 @@ func (l *Language) cupsIn(remark string) (cups []measure) {
 
 // plain writes a measure in one way, however it was typed.
 func (l *Language) plain(m measure) string {
-	m.about = ""
+	m.about, m.word = "", ""
 	return l.showMeasure(m)
 }
 

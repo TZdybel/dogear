@@ -21,7 +21,10 @@ trochę oleju | none | some | oleju | | = | =
 225 g masła (8 uncji) | 225 | g | masła | 8 uncji | = | 450 g masła (16 uncji)
 2 łyżki masła (30 g) | 2 | tbsp | masła | 30 g | = | 4 łyżki masła (60 g)
 200 g szpinaku (6 szklanek po posiekaniu) | 200 | g | szpinaku | 6 szklanek po posiekaniu | = | 400 g szpinaku
-1 puszka pomidorów (400 g) | 1 | can | pomidorów | 400 g | = | 2 puszki pomidorów (400 g)
+1 puszka pomidorów (400 g) | 1 | can | pomidorów | 400 g | = | 2 puszki pomidorów (800 g)
+6 żółtek (110 g) | 6 | | żółtek | 110 g | = | 12 żółtek (220 g)
+3 opakowania budyniu (120 g proszku) | 3 | pack | budyniu | 120 g proszku | = | 6 opakowań budyniu (240 g proszku)
+2 puszki pomidorów (po 400 g) | 2 | can | pomidorów | po 400 g | = | 4 puszki pomidorów (po 400 g)
 45 g miodu (ok. 2 czubate łyżki) | 45 | g | miodu | ok. 2 czubate łyżki | = | 90 g miodu (ok. 4 czubate łyżki)
 1,500 g mąki | 1.5 | g | mąki | | 1,5 g mąki | 3 g mąki
 1.500 g mąki | 1500 | g | mąki | | 1500 g mąki | 3000 g mąki
@@ -70,7 +73,7 @@ mąka typ 45 2 funty | none | | mąka typ 45 2 funty | | = | =
 mąka 1 szklanka amerykańska | 120 | g | mąka | 1 szklanka amerykańska | mąka 120 g (1 szklanka amerykańska) | mąka 240 g (2 szklanki amerykańskie)
 
 # The size of a package. A number as a word never joins the digits after it.
-jedna 400 g puszka fasoli | 1 | can | fasoli | 400 g | 1 puszka fasoli (400 g) | 2 puszki fasoli (400 g)
+jedna 400 g puszka fasoli | 1 | can | fasoli | 400 g | 1 puszka fasoli (400 g) | 2 puszki fasoli (800 g)
 jedna 500 g wołowina | none | | jedna 500 g wołowina | | = | =
 1 400 g ziemniaków | 1400 | g | ziemniaków | | 1400 g ziemniaków | 2800 g ziemniaków
 1 000 g puszka fasoli | 1000 | g | puszka fasoli | | 1000 g puszka fasoli | 2000 g puszka fasoli

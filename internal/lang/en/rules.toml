@@ -21,7 +21,7 @@ coriander" or "coriander seeds". A food without an American name keeps its own: 
 name = '''
 the ingredient in American English, never left in another language: "sugar" for "200 g cukru",
   "ground beef" for "500g mince". In its basic form, with the words that belong to it: "all-purpose flour", "unsalted
-  butter", "dried chives". Singular for what is counted: "egg", "onion", "chicken thigh". Plural for small things
+  butter", "dried chives", "dark chocolate", "2% milk", "5% fat ground beef", "bay leaf". Singular for what is counted: "egg", "onion", "chicken thigh". Plural for small things
   that nobody counts: "blueberries", "black beans", "rolled oats". In lowercase, except for proper names: "Parmesan".
   Name a color, a kind or a flavor only if the source names it: "1 onion" is "onion", never "yellow onion", and "1 stock
   cube" is "bouillon cube", never "beef bouillon cube".'''
@@ -33,10 +33,11 @@ the same words as in name, in the form that follows this amount and unit in an A
   eggs". 0.5 piece: "onion". 1.5 piece: "onions". 1-2 piece: "onions" (the larger number decides). 1 can: "black beans".
   some: "olive oil". Never begin with "of", and never repeat the unit: with 2 clove write "garlic", not "garlic cloves"
   or "cloves of garlic", and with 4 slice write "cheese", not "cheese slices".'''
-# "details from the source in …, such as"
+# "details from the source in …, such as". Then how some of another language are translated.
 remark = '''
 "softened", "finely chopped" or "at room
-  temperature". Another measure is a number and a unit: "2 cups", "8 oz".'''
+  temperature". Another measure is a number and a unit: "2 cups", "8 oz".
+  "posiekana" is "chopped", "surowe" is "raw", "lub 50:50 z indykiem" is "or half turkey".'''
 # An example of a way of cutting that belongs only to the second of two ingredients.
 remark_of_another = '''"mozzarella and diced peppers" says nothing about the mozzarella.'''
 # Examples that say what a missing time is about.

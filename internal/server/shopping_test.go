@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -308,5 +309,53 @@ func TestSendChangedList(t *testing.T) {
 	// The new list goes.
 	if rec := do(h, "POST", at, form(at+"?changed=1"), htmx); rec.Code != http.StatusOK || len(ha.lists) != 1 || ha.lists[0].Items[0].Name != "jajka" {
 		t.Errorf("%d, sent %+v", rec.Code, ha.lists)
+	}
+}
+
+// TestListWithoutBrackets: brackets never reach the list, wherever a line has
+// them, so the same thing with other words in them is one line. A list that was
+// opened when it still had them is not sent.
+func TestListWithoutBrackets(t *testing.T) {
+	st, ha := openStore(t), &fakeHA{}
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = withHA(t, st, ha) })
+	line := func(n float64, unit, name, after, remark string) store.Ingredient {
+		return store.Ingredient{Parts: ingredient.Parts{Amount: &n, Unit: unit, Name: name, NameAfterAmount: after, Remark: remark}}
+	}
+	id, err := st.CreateRecipe(t.Context(), &store.Recipe{Title: "Kruche ciasto z bezą", Language: "pl", Servings: ptr(24), Sections: []store.Section{
+		{Name: "Ciasto", Ingredients: []store.Ingredient{
+			line(200, "g", "masło", "masła", "zimne, czyli prosto z lodówki"), line(6, "", "żółtko", "żółtek", "110 g"), line(1, "pack", "cukier wanilinowy", "cukru wanilinowego", "16 g"),
+			line(1, "cup_250", "woda", "wody", "ciepła"),
+		}},
+		{Name: "Krem", Ingredients: []store.Ingredient{
+			line(200, "g", "masło", "masła", "miękkie"), line(1, "pack", "cukier wanilinowy", "cukru wanilinowego", "16 g"),
+			line(50, "g", "", "masła (dobrego) (do formy)", ""), {Parts: ingredient.Parts{Name: "orzechy", Remark: "opcjonalnie"}},
+		}},
+	}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := recipeAddress(id)
+	wantText(t, body(t, h, at+"?servings=48", nil), "(220\u00a0g)", "(32\u00a0g)", "(zimne, czyli prosto z lodówki)")
+	page := body(t, h, at+"/shopping?servings=48", nil)
+	wantText(t, page, `value="0" data-text="900 g masła" checked`, `value="1" data-text="12 żółtek" checked`, `value="2" data-text="4 opakowania cukru wanilinowego" checked`,
+		`value="3" data-text="500 ml wody">`, `value="4" data-text="orzechy" checked`)
+	if _, items, _ := strings.Cut(page, `<ul class="shopping-items">`); strings.ContainsAny(strings.SplitN(items, "</ul>", 2)[0], "()") || strings.Contains(page, `value="5"`) {
+		t.Error("the list has a bracket, or a line too many")
+	}
+	if rec := sendList(t, h, at+"/shopping?servings=48", []string{"0", "1", "2", "3", "4"}, htmx); rec.Code != http.StatusOK || len(ha.lists) != 1 {
+		t.Fatalf("%d, %d lists", rec.Code, len(ha.lists))
+	}
+	want := []homeassistant.Item{
+		{Name: "masło", Quantity: "900 g", Text: "900 g masła"}, {Name: "żółtko", Quantity: "12 sztuk", Text: "12 żółtek"}, {Name: "cukier wanilinowy", Quantity: "4 opakowania", Text: "4 opakowania cukru wanilinowego"},
+		{Name: "woda", Quantity: "500 ml", Text: "500 ml wody"}, {Name: "orzechy", Text: "orzechy"},
+	}
+	if !slices.Equal(ha.lists[0].Items, want) {
+		t.Errorf("sent %+v, want %+v", ha.lists[0].Items, want)
+	}
+
+	form := listForm(t, h, at+"/shopping", "0")
+	form.Set("list", fingerprint([]shoppingItem{{Item: homeassistant.Item{Name: "masło", Quantity: "200 g (zimne, czyli prosto z lodówki)", Text: "200 g masła (zimne, czyli prosto z lodówki)"}}}))
+	if rec := do(h, "POST", at+"/shopping", form, nil); rec.Code != http.StatusSeeOther || !strings.Contains(rec.Header().Get("Location"), "changed=1") || len(ha.lists) != 1 {
+		t.Errorf("a list from before the update: %d, %d lists", rec.Code, len(ha.lists))
 	}
 }

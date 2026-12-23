@@ -30,6 +30,9 @@ spora szczypta świeżo mielonej gałki|świeżo mielonej gałki|freshly ground 
 80 g sera owczego Pecorino|sera owczego Pecorino|Pecorino sheep cheese|80|g| → 80 g Pecorino sheep cheese|
 2 jajka|jajko|eggs|2|piece| → 2 eggs|
 200 g cukru|sugar|cukru|200|g| → sugar 200 g|sugar
+200 g śmietany 18%|18% sour cream|18% sour cream|200|g|18% → 200 g 18% sour cream|18% sour cream
+200 g śmietany 18%|śmietany 18%|18% sour cream|200|g| → 200 g 18% sour cream|
+100 g gorzkiej czekolady|dark chocolate|dark chocolate|100|g|chopped → 100 g dark chocolate (chopped)|dark chocolate
 3 żółtka|żółtko kurze|egg yolks|3|piece| → 3 egg yolks|
 3 żółtka|egg yolk|żółtka kurze|3|piece| → egg yolk: 3|egg yolk
 2 szklanki mąki|mąki|flour|2|cup_250| → 2 cups flour|
@@ -40,6 +43,7 @@ sól do smaku|soli|salt||to_taste| → salt to taste|
 250g 5% beef mince|beef mince|ground beef|250|g|5% fat → 250 g ground beef (5% fat)|
 500 g minced beef|minced beef|ground beef|500|g| → 500 g ground beef|
 300 g beef mince|beef mince|ground beef|300|g| → 300 g ground beef|
+250g 5% beef mince|5% fat ground beef|5% fat ground beef|250|g| → 250 g 5% fat ground beef|5% fat ground beef
 150 g spring onions|spring onion|green onions|150|g| → 150 g green onions|
 1 tbsp tomato purée|tomato purée|tomato paste|1|tbsp| → 1 tbsp tomato paste|
 1 tsp chilli flakes|chilli flakes|red pepper flakes|1|tsp| → 1 tsp red pepper flakes|
@@ -61,6 +65,10 @@ sól do smaku|soli|salt||to_taste| → salt to taste|
 6 żółtek|żółtko|żółtek|6|piece| → 6 żółtek|żółtko
 makaron 400 g|makaron|makaronu|400|g| → 400 g makaronu|makaron
 śmietanka 30% 200 ml|śmietanka 30%|śmietanki|200|ml| → 200 ml śmietanki|śmietanka 30%
+200 g śmietany 18%|śmietana 18%|śmietany 18%|200|g|18% → 200 g śmietany 18%|śmietana 18%
+350 g mąki pszennej typ 550|mąka pszenna typ 550|mąki pszennej typ 550|350|g|przesiana → 350 g mąki pszennej typ 550 (przesiana)|mąka pszenna typ 550
+100 g gorzkiej czekolady|czekolada gorzka|czekolady gorzkiej|100|g|gorzka → 100 g czekolady gorzkiej|czekolada gorzka
+200 g śmietany 18%|śmietana 18%|jogurtu 18%|200|g| → śmietana 18% 200 g|śmietana 18%
 1 cebula|cebula|szalotki|1|piece| → 1 cebula|cebula
 1/2 cebuli|cebula|cebuli|0.5|piece| → ½ cebuli|cebula
 1,5 cebuli|cebula|cebuli|1.5|piece| → 1½ cebuli|cebula

@@ -90,9 +90,22 @@ type Words struct {
 	Articles        List    `toml:"articles"`
 	GoesOn          List    `toml:"amount_goes_on_words"`
 	Each            List    `toml:"each_words"`
-	Staples         List    `toml:"staple_words"`
-	Joiners         List    `toml:"staple_joiners"`
-	Times           Numbers `toml:"time_words"` // in minutes
+	// Sizes say that a measure in brackets is that of one and not of all, and
+	// SizesBefore do so only right before the amount.
+	Sizes       List `toml:"size_words"`
+	SizesBefore List `toml:"size_words_before"`
+	Totals      List `toml:"total_words"` // stand before the weight of all
+	// Kinds are words for the kind of a food: "gorzka=gorzkiej", "typ #".
+	Kinds         List `toml:"kind_words"`
+	KindAfterName bool `toml:"kind_after_name"`
+	// States are words such as "zimne", with what stays of a phrase behind "=".
+	States List `toml:"state_words"`
+	// HowMuch are words such as "bardzo" before a state, and Not deny it.
+	HowMuch List    `toml:"degree_of_state_words"`
+	Not     List    `toml:"not_words"`
+	Staples List    `toml:"staple_words"`
+	Joiners List    `toml:"staple_joiners"`
+	Times   Numbers `toml:"time_words"` // in minutes
 	// Fahrenheit and Celsius have the words for °F and °C, and Degrees those that
 	// don't say which. TemperatureRanges are between two temperatures, Or between
 	// two forms of one, and Ovens are about the same heat in another oven. The
@@ -140,6 +153,8 @@ type Rules struct {
 type Unit struct {
 	Forms
 	Also List `toml:"also"`
+	// Adjectives are the beginnings of words such as "uncjowa" in "8-uncjowa".
+	Adjectives List `toml:"adjectives"`
 }
 
 // Forms are the forms of a word after numbers of each plural category, as in
@@ -230,7 +245,7 @@ func Load(files fs.FS) (map[string]*Pack, error) {
 
 // needed are the keys that every words.toml has.
 var needed = []string{
-	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "fraction_joiners", "fraction_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "staple_words", "staple_joiners",
+	"decimal_separator", "to_taste", "some", "optional", "range_words", "about_words", "number_words", "fraction_joiners", "fraction_words", "after_unit_words", "articles", "amount_goes_on_words", "each_words", "size_words", "size_words_before", "total_words", "kind_words", "kind_after_name", "state_words", "degree_of_state_words", "not_words", "staple_words", "staple_joiners",
 	"time_words", "fahrenheit_words", "celsius_words", "degree_words", "temperature_range_words", "oven_words", "temperature_change_words", "temperature_by_words", "temperature_less_words", "temperature_add_words", "minus_words", "or_words", "common_words", "lunch", "rewords_sources", "unit_ends_name", "name_in_order", "basic_after_unit", "imperial", "unit", "fill",
 }
 

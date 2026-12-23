@@ -86,6 +86,11 @@ follow it:
   recipe says stays in brackets: "240 g flour (2 cups)" or "8½ oz flour (2 cups)". The
   same goes for the Polish szklanka: "300 g mąki (2 szklanki)". The brackets follow the
   number of servings.
+- **Other brackets** follow the number of servings too. "6 egg yolks (110 g)" becomes
+  "12 egg yolks (220 g)". So does the size of a can or a pack: "2 cans tomatoes (400 g)"
+  becomes "4 cans tomatoes (800 g)". Only if the brackets themselves say that it is the
+  size of one, they stay: "2 cans (400 g each)". An amount that Dogear can't work out is
+  left out until you go back to the servings of the recipe.
 - An American cup has 240 ml and a szklanka 250 ml. What a cup of a food weighs is a
   typical value. If Dogear doesn't know it, the page shows ml or fl oz.
 - Spoons, pinches and pieces stay as they are. So do very small weights, such as 7 g of
@@ -133,9 +138,14 @@ ticked lines to any app through the phone's share menu, which can also copy them
 In a browser without a share menu, and without [HTTPS](https.md), the button says
 *Copy* and copies them.
 
-The list is in the units of the setting, and without cups in brackets, because shops sell
-by weight. The same food in two parts of a recipe becomes one line, if Dogear knows the
-basic form of its name and nothing else is written next to it.
+The list is in the units of the setting and has no brackets: "200 g butter (soft)" is
+"200 g butter". Only what says which kind to buy stays, behind the name: "250 g ground
+beef (5% fat)" is "250 g ground beef, 5% fat". That is a percentage, a type of flour,
+and words such as "dark", "smoked" or "unsalted" if nothing else stands with them. Words
+such as "cold" and "softened" are left out, also in a name: "50 g cold butter" is "50 g
+butter". The same food in two parts of a recipe becomes one line, if both have the same
+name and kind, and amounts that can be added. Counted things, such as "2 eggs", stay
+apart.
 
 If someone changes the ingredients of the recipe while the list is open, Dogear doesn't
 send it to Home Assistant. It shows the new list instead. Check the ticks and send it

@@ -25,6 +25,51 @@ amount_goes_on_words = "and, plus, minus, less"
 # Words that say that an amount counts for each of several foods. Such a line
 # stays as it is typed: "1/2 cup each sugar and flour".
 each_words = "each"
+# Words that say that a weight in brackets is that of one and not of all: "2 cans
+# (14 oz each)". For more servings it stays as it is. The second list only counts
+# right before the amount: "packs of 200 g", but "200 g of powder" is all of it.
+size_words = "each, apiece, per, every, size, sized, bottle, box, carton, tub, tube, block, bar, packet, sachet, container"
+size_words_before = "of, at"
+# Words that can stand before the weight of all: "in total 300 g".
+total_words = "total, in total, a total of, altogether, together"
+# Words in brackets that say which kind of a food to buy. A shopping list has no
+# brackets, but these stand behind the name there: "100 g chocolate (dark)" is "100 g
+# chocolate, dark". A percentage always counts, and "#" is a number: "type 550". No
+# words for how it is prepared, such as "soft": lines that differ only in them are
+# added together.
+kind_words = """
+dark, milk, white, semisweet, semi-sweet, bittersweet, black, red, green, yellow, brown, light, smoked, dried, dry,
+active dry, fresh, frozen, canned, pickled, whole wheat, whole-wheat, whole grain, whole-grain, whole, skim,
+low-fat, low fat, reduced-fat, reduced fat, full-fat, full fat, nonfat, non-fat, fat-free, lean, plain, unsalted,
+salted, low-sodium, unsweetened, sweetened, sugar-free, gluten-free, dairy-free, lactose-free, vegan, sweet, mild,
+instant, extra-virgin, extra virgin, clarified, boneless, skinless, bone-in, skin-on, sparkling, beef, pork,
+turkey, chicken, veal, lamb, duck, powdered, granulated, confectioners', confectioner's, confectioners, icing,
+caster, superfine, cane, demerara, evaporated, condensed, heavy, whipping, sour, all-purpose, all purpose, bread,
+cake, self-rising, self-raising, rye, spelt, buckwheat, corn, potato, almond, oat, soy, coconut, rice, goat, sheep,
+kosher, sea, iodized, olive, canola, rapeseed, sunflower, sesame, peanut, grapeseed, wine, cider, apple cider,
+balsamic, greek, italian, basmati, jasmine, arborio, long-grain, long grain, short-grain, short grain, cheddar,
+gouda, swiss, feta, mozzarella, parmesan, cherry, plum, roma, silken, walnuts, pecans, hazelnuts, cashews, in oil,
+in water, in brine, in olive oil, in syrup, in juice, type #, fat, cocoa, vegetable, maple, penne, spaghetti,
+fusilli, tagliatelle, farfalle, rigatoni, linguine, fettuccine, pappardelle, orzo, cannelloni, vermicelli, ramen,
+udon, soba, macaroni, lasagna"""
+# Whether a kind stands right behind the name, as in the Polish "czekolada gorzka".
+# If not, there is a comma: "chocolate, dark".
+kind_after_name = false
+# Words for the temperature or softness of a food. On a shopping list, and only there,
+# they leave the name: "50 g cold butter" is "50 g butter". Behind "=" stands what
+# stays of a phrase. So a word that makes another product of many foods is there only
+# with the right ones ("soft butter=butter", but not "soft cheese"), and a product that
+# has such a word keeps it ("cold cuts=cold cuts").
+state_words = """
+softened, cold, warm, warmed, lukewarm, chilled, melted, room-temperature, room temperature, at room temperature,
+ice cold, ice-cold, well-chilled, well-softened, soft butter=butter, soft unsalted butter=unsalted butter,
+soft salted butter=salted butter, soft margarine=margarine, soft cream cheese=cream cheese, cold cuts=cold cuts,
+cold cut=cold cut, cold brew=cold brew, cold foam=cold foam, cold smoked=cold smoked, cold pressed=cold pressed,
+cold meat=cold meat, cold meats=cold meats, cold cereal=cold cereal, melted cheese=melted cheese"""
+# Words of degree. Right before such a state they leave the name with it: "completely
+# melted butter". After a word that denies it, as in "not melted", the name stays.
+degree_of_state_words = "very, well, completely, fully, slightly, almost, nearly, partially, partly, just, really, lightly, freshly, previously"
+not_words = "not, never"
 # On a shopping list, lines named only with these words start unticked,
 # such as "salt and pepper". Give every form a name can take in a recipe.
 # The joiners also part the two foods of "1 cup walnuts or raisins".
@@ -185,7 +230,7 @@ also = "lbs, pound, pounds"
 other = "fl oz"
 also = "fluid ounce, fluid ounces"
 
-# Words that say how a spoon or a cup is filled: "2 heaped tbsp". A measure in
+# Words that say how a spoon or a cup is filled: "2 heaped tbsp". A cup in
 # brackets with another word is not scaled, but left out.
 [fill.heaped]
 other = "heaped"

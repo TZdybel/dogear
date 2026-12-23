@@ -98,10 +98,10 @@ func TestScaleRemark(t *testing.T) {
 		{pl, "3 szklanki mąki (120 g)", 2, "6 szklanek mąki"},
 		{pl, "1 łyżka masła (200 g)", 2, "2 łyżki masła"},
 		{en, "1 kg water (1,000 ml)", 2, "2 kg water (2000 ml)"},
-		// Next to something counted, a measure is a size.
-		{pl, "1 puszka pomidorów (400 g)", 2, "2 puszki pomidorów (400 g)"},
-		{pl, "2 piersi (300 g)", 2, "4 piersi (300 g)"},
-		{pl, "2 garście szpinaku (60 g)", 2, "4 garście szpinaku (60 g)"},
+		// Next to something counted, a measure is the amount of all: see total_test.go.
+		{pl, "1 puszka pomidorów (400 g)", 2, "2 puszki pomidorów (800 g)"},
+		{pl, "2 piersi (300 g)", 2, "4 piersi (600 g)"},
+		{pl, "2 garście szpinaku (60 g)", 2, "4 garście szpinaku (120 g)"},
 		{pl, "sól do smaku (1 łyżeczka)", 2, "sól do smaku (1 łyżeczka)"},
 		{en, "240 g flour (2 cups)", 0.25, "60 g flour (½ cup)"},
 		{en, "240 g flour (packed, 2 cups)", 2, "480 g flour (packed, 4 cups)"},

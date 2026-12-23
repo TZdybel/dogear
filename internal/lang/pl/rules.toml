@@ -1,8 +1,8 @@
 # The parts of the AI's instructions that depend on the language of the recipes. They fill the places in
 # internal/ai/rules.txt, rules_video.txt and rules_foods.txt that have their names. The rest is the same for all languages.
 #
-# A test compares the whole instructions in Polish with those of version 1.3.0, letter by letter. Imports were
-# tested with real links and these words, so change them only together with such a test.
+# A test compares the whole instructions in Polish with those of version 1.3.0, letter by letter, and lists what was
+# changed since. Imports are tested with real links, so change these words only together with such a test.
 
 # What the AI calls the language.
 language = "Polish"
@@ -14,18 +14,21 @@ the title, section names and everything else except original are in natural, cor
 the source language: "papryka" and never "paprika", "kmin rzymski" and never "cumin", "mozzarella" even if the source
 writes "mozarella".'''
 # The basic form of an ingredient's name.
-name = '''the ingredient in the nominative, with the words that belong to it: "cukier", "jajko", "suszony szczypiorek".'''
+name = '''the ingredient in the nominative, with the words that belong to it: "cukier", "jajko", "suszony szczypiorek",
+  "czekolada gorzka", "śmietana 18%", "mąka pszenna typ 550", "liść laurowy" for "bay leaves".'''
 # The form of the name that follows an amount.
 name_after_amount = '''
 the same Polish name in the form that follows this amount and unit in a Polish sentence. Never in
   the source's language: for "1 cup flour" it is "mąki", not "flour".
-  1 tsp: "cukru". 1 pinch: "soli". 300 g: "makaronu". 2 piece: "jajka". 5 piece: "jajek". 1 piece: "szalotka".
+  1 tsp: "cukru". 1 pinch: "soli". 300 g: "makaronu", "śmietany 18%", "czekolady gorzkiej". 2 piece: "jajka". 5 piece: "jajek". 1 piece: "szalotka".
   After 2, 3 and 4 pieces comes the nominative plural, also of adjectives: "duże jajka", "dojrzałe banany", never
   "dużych jajek".
   0.5 piece: "papryki". some: "oleju". 1-2 piece: "cebule" (the larger number decides). Never repeat the unit: with
   1 clove write "czosnku", not "ząbek czosnku".'''
-# "details from the source in …, such as"
-remark = '''"zimne" or "pokrojona w kostkę". Never the words "cup" or "ounce".'''
+# "details from the source in …, such as". Then how some of another language are translated.
+remark = '''
+"zimne" or "pokrojona w kostkę". Never the words "cup" or "ounce".
+  "chopped" is "posiekana", "uncooked" is "surowy", "or half pork" is "lub pół na pół z wieprzowiną".'''
 # An example of a way of cutting that belongs only to the second of two ingredients.
 remark_of_another = '''"mozzarella i pokrojona w kostkę papryka" says nothing about the mozzarella.'''
 # Examples that say what a missing time is about.

@@ -30,10 +30,10 @@ whole_milk | milk whole? full-fat? cow*? cold/chilled/warm/warmed?, whole milk c
 reduced_fat_milk | 2% milk reduced-fat? reduced? fat? cold/chilled/warm/warmed?, reduced-fat milk cold/chilled/warm/warmed?, semi-skimmed milk cold/chilled/warm/warmed?
 condensed_milk | condensed milk sweetened?
 whole_milk_powder | whole milk powder, whole powdered/dry/dried milk, powdered/dry/dried whole milk
-whipping_cream | whipping cream light? cold/chilled/warm/warmed?
-heavy_cream | heavy cream whipping? cold/chilled/warm/warmed?
-sour_cream | sour cream full-fat? cold/chilled/warm/warmed?
-light_sour_cream | light/reduced-fat sour cream, reduced fat sour cream
+whipping_cream | whipping cream light? cold/chilled/warm/warmed?, 30% whipping? cream, whipping? cream 30%
+heavy_cream | heavy cream whipping? 36%? cold/chilled/warm/warmed?, 36% heavy? whipping? cream
+sour_cream | sour cream full-fat? 18%? 20%? cold/chilled/warm/warmed?, 18%/20% sour cream
+light_sour_cream | light/reduced-fat sour cream, reduced fat sour cream, 12% sour cream, sour cream 12%
 half_and_half | half and half cold/chilled/warm/warmed?, half-and-half cold/chilled/warm/warmed?
 yogurt | yogurt/yoghurt plain? natural? whole-milk? whole? milk? full-fat? cold/chilled/warm/warmed?
 greek_yogurt | greek yogurt/yoghurt plain? natural? whole-milk? whole? milk? full-fat? cold/chilled/warm/warmed?, greek-style yogurt/yoghurt plain? natural? cold/chilled/warm/warmed?
@@ -63,9 +63,9 @@ sesame_oil | sesame oil toasted? dark?
 coconut_oil | coconut oil refined? unrefined? virgin? cold/chilled/warm/warmed?
 mayonnaise | mayonnaise, mayo
 # Flour, starch, baking
-wheat_flour | flour all-purpose? all? purpose? plain? white? ap? wheat? unbleached? bleached?, bread/cake/pastry flour white? unbleached?, strong flour white? bread? plain?
+wheat_flour | flour all-purpose? all? purpose? plain? white? ap? wheat? unbleached? bleached? type?, bread/cake/pastry flour white? unbleached?, strong flour white? bread? plain?
 whole_wheat_flour | whole wheat flour, whole-wheat/wholewheat/wholemeal/wholegrain/graham flour bread? plain?, whole grain flour, whole-grain flour wheat?
-rye_flour | rye flour
+rye_flour | rye flour type?
 corn_starch | cornstarch, corn starch, cornflour
 corn_flour | corn flour yellow? white?
 rice_flour | rice flour white?

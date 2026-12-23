@@ -76,8 +76,8 @@ func (s *server) nameForms(ctx context.Context, recipe *store.Recipe, sc scale) 
 }
 
 // shoppingList is the recipe's ingredients as things to buy, with the
-// amounts the recipe page shows at the same scale. Lines of the same thing
-// are added together where that can't go wrong, and staples such as salt
+// amounts the recipe page shows at the same scale, but no brackets. Lines of the
+// same thing are added together where that can't go wrong, and staples such as salt
 // start unticked.
 func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scale, units string) []shoppingItem {
 	type entry struct {
@@ -112,14 +112,11 @@ func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scal
 				quantity = "~" + quantity
 			}
 		}
-		if line.Remark != "" {
-			line.Remark = "(" + line.Remark + ")"
-		}
-		text := strings.Join(strings.Fields(line.Before+" "+line.Amount+" "+line.After+" "+line.Remark), " ")
+		text := strings.Join(strings.Fields(line.Before+" "+line.Amount+" "+line.After), " ")
 		items = append(items, shoppingItem{
 			Item:    homeassistant.Item{Name: name, Quantity: quantity, Text: text},
 			Index:   k,
-			Checked: !lines.Staple(p),
+			Checked: !e.Staple(),
 		})
 	}
 	return items
@@ -196,8 +193,8 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 	}
 	t := s.tr()
 	sc := readScale(r.PostForm, recipe.Servings)
-	// Someone may have changed the units since the page was opened. The lines
-	// can be others then, because fewer or more of them add up.
+	// Someone may have changed the units since the page was opened. What was
+	// ticked is sent as it was shown.
 	units, err := settings.Check(settings.Units, r.PostForm.Get("units"))
 	if err != nil {
 		units = s.set.Units

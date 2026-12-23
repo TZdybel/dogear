@@ -18,7 +18,10 @@ some oil | none | some | oil | | = | =
 240 g flour (sifted, 2 cups) | 240 | g | flour | sifted, 2 cups | = | 480 g flour (sifted, 4 cups)
 225 g cream cheese (8 oz) | 225 | g | cream cheese | 8 oz | = | 450 g cream cheese (16 oz)
 30 g cocoa (about 2 heaped tbsp) | 30 | g | cocoa | about 2 heaped tbsp | = | 60 g cocoa (about 4 heaped tbsp)
-1 can tomatoes (400 g) | 1 | can | tomatoes | 400 g | = | 2 cans tomatoes (400 g)
+1 can tomatoes (400 g) | 1 | can | tomatoes | 400 g | = | 2 cans tomatoes (800 g)
+6 egg yolks (110 g) | 6 | | egg yolks | 110 g | = | 12 egg yolks (220 g)
+2 packets yeast (2¼ tsp each) | 2 | | packets yeast | 2¼ tsp each | = | 4 packets yeast (2¼ tsp each)
+2 cans tomatoes (14 oz each) | 2 | can | tomatoes | 14 oz each | = | 4 cans tomatoes (14 oz each)
 1,000 g flour | 1000 | g | flour | | 1000 g flour | 2000 g flour
 1,000 to 1,500 ml stock | 1000-1500 | ml | stock | | 1000–1500 ml stock | 2000–3000 ml stock
 flour 1,500 g | 1500 | g | flour | | flour 1500 g | flour 3000 g
@@ -42,7 +45,7 @@ about 1 and 1/2 tsp salt | 1.5 | tsp | salt | about | 1½ tsp salt (about) | 3 t
 salt 1 and 1/2 tsp | 1.5 | tsp | salt | | salt 1½ tsp | salt 3 tsp
 eggs: 1 and 1/2 | 1.5 | | eggs | | eggs: 1½ | eggs: 3
 1 lb 4 and 1/2 oz beef | 580 | g | beef | | 580 g beef | 1160 g beef
-1 and 1/2 14-oz cans tomatoes | 1.5 | can | tomatoes | 14-oz | 1½ cans tomatoes (14-oz) | 3 cans tomatoes (14-oz)
+1 and 1/2 14-oz cans tomatoes | 1.5 | can | tomatoes | 14-oz | 1½ cans tomatoes (14-oz) | 3 cans tomatoes (28 oz)
 200 g flour (1 and 1/2 cups) | 200 | g | flour | 1 and 1/2 cups | = | 400 g flour (3 cups)
 
 # But not these.
@@ -170,19 +173,19 @@ an egg | none | | an egg | | = | =
 half an onion | 0.5 | | an onion | | ½ an onion | 1 an onion
 
 # The size of a package. A number as a word never joins the digits after it.
-1 (14 oz) can tomatoes | 1 | can | tomatoes | 14 oz | 1 can tomatoes (14 oz) | 2 cans tomatoes (14 oz)
-1 14-ounce can tomatoes | 1 | can | tomatoes | 14-ounce | 1 can tomatoes (14-ounce) | 2 cans tomatoes (14-ounce)
-one 400 g can of beans | 1 | can | beans | 400 g | 1 can beans (400 g) | 2 cans beans (400 g)
-1 400 g can of beans | 1 | can | beans | 400 g | 1 can beans (400 g) | 2 cans beans (400 g)
-1 8-oz package cream cheese | 1 | pack | cream cheese | 8-oz | 1 pack cream cheese (8-oz) | 2 packs cream cheese (8-oz)
-2 (8 oz) packages cream cheese | 2 | pack | cream cheese | 8 oz | 2 packs cream cheese (8 oz) | 4 packs cream cheese (8 oz)
-a 14 oz can of tomatoes | 1 | can | tomatoes | 14 oz | 1 can tomatoes (14 oz) | 2 cans tomatoes (14 oz)
-An 8-ounce package of cream cheese | 1 | pack | cream cheese | 8-ounce | 1 pack cream cheese (8-ounce) | 2 packs cream cheese (8-ounce)
-1 400g tin chopped tomatoes | 1 | can | chopped tomatoes | 400g | 1 can chopped tomatoes (400g) | 2 cans chopped tomatoes (400g)
+1 (14 oz) can tomatoes | 1 | can | tomatoes | 14 oz | 1 can tomatoes (14 oz) | 2 cans tomatoes (28 oz)
+1 14-ounce can tomatoes | 1 | can | tomatoes | 14-ounce | 1 can tomatoes (14-ounce) | 2 cans tomatoes (28 oz)
+one 400 g can of beans | 1 | can | beans | 400 g | 1 can beans (400 g) | 2 cans beans (800 g)
+1 400 g can of beans | 1 | can | beans | 400 g | 1 can beans (400 g) | 2 cans beans (800 g)
+1 8-oz package cream cheese | 1 | pack | cream cheese | 8-oz | 1 pack cream cheese (8-oz) | 2 packs cream cheese (16 oz)
+2 (8 oz) packages cream cheese | 2 | pack | cream cheese | 8 oz | 2 packs cream cheese (8 oz) | 4 packs cream cheese (16 oz)
+a 14 oz can of tomatoes | 1 | can | tomatoes | 14 oz | 1 can tomatoes (14 oz) | 2 cans tomatoes (28 oz)
+An 8-ounce package of cream cheese | 1 | pack | cream cheese | 8-ounce | 1 pack cream cheese (8-ounce) | 2 packs cream cheese (16 oz)
+1 400g tin chopped tomatoes | 1 | can | chopped tomatoes | 400g | 1 can chopped tomatoes (400g) | 2 cans chopped tomatoes (800 g)
 2 tins tomatoes | 2 | can | tomatoes | | 2 cans tomatoes | 4 cans tomatoes
 a 14 oz steak | none | | a 14 oz steak | | = | =
-one or two 400 g cans of beans (drained) | 1-2 | can | beans | drained, 400 g | 1–2 cans beans (drained, 400 g) | 2–4 cans beans (drained, 400 g)
-one 1/2 lb bag of rice | 1 | bag | rice | 1/2 lb | 1 bag rice (1/2 lb) | 2 bags rice (1/2 lb)
+one or two 400 g cans of beans (drained) | 1-2 | can | beans | drained, 400 g | 1–2 cans beans (drained, 400 g) | 2–4 cans beans (drained, 800 g)
+one 1/2 lb bag of rice | 1 | bag | rice | 1/2 lb | 1 bag rice (1/2 lb) | 2 bags rice (1 lb)
 1 400 g potatoes | 1400 | g | potatoes | | 1400 g potatoes | 2800 g potatoes
 1 1/2 lb potatoes | 680 | g | potatoes | | 680 g potatoes | 1360 g potatoes
 one 500 g steak | none | | one 500 g steak | | = | =

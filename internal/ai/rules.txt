@@ -21,6 +21,9 @@ Ingredients:
   that goes into the sauce.
 - original: the exact words of the source for this ingredient and its amount, copied, not translated.
 - name: {{.Name}}
+  Whatever decides which product to buy is part of name and name_after_amount and never goes into remark, if the source
+  names it: the kind, the fat, the type of flour, smoked, dried, canned unless the unit says it, whole-grain, unsalted.
+  What is done with it or how it is at that moment goes into remark: chopped, softened, cold, for the pan, an alternative.
 - amount, amount_max, unit: copy the source's amount and unit. Do not convert units yourself and do not round.
   A range "1-2" is amount 1, amount_max 2. "łyżka" without a number is 1 tbsp, "łyżeczka" 1 tsp. "a pinch"
   is 1 pinch, "a handful" 1 handful. A Polish szklanka is cup_250, an American cup is cup_us. If the source gives both
@@ -35,6 +38,8 @@ Ingredients:
   fat for frying, herbs for garnish and similar things where a number would not help.
 - name_after_amount: {{.NameAfterAmount}}
 - remark: details from the source in {{.Language}}, such as {{.Remark}}
+  If the source is in another language, translate all of it, also states and alternatives; unlike original, it is never
+  copied.
   Give a way of cutting only if it is written about this very ingredient; never carry it over from the ingredient next
   to it. {{.RemarkOfAnother}}
 - optional: true only if the source itself says that this ingredient can be left out ("opcjonalnie", "optional", "if you

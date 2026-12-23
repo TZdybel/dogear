@@ -24,6 +24,130 @@ amount_goes_on_words = "i, oraz, plus, minus"
 # Words that say that an amount counts for each of several foods. Such a line
 # stays as it is typed.
 each_words = "-"
+# Words that say that a weight in brackets is that of one and not of all: "2 puszki
+# (400 g każda)". For more servings it stays as it is. The second list only counts
+# right before the amount: "po 400 g", but "120 g po obraniu" is all of it.
+size_words = "każda, każdy, każde, jedna, jeden, jedno, sztuka, sztukę, szt, osobę, porcja, porcję, kostka, tabliczka, butelka, karton, kubek, kubeczek, saszetka, tubka"
+size_words_before = "po, à"
+# Words that can stand before the weight of all: "razem 300 g".
+total_words = "łącznie, razem, w sumie, ogółem"
+# Words in brackets that say which kind of a food to buy. A shopping list has no
+# brackets, but these stand behind the name there: "200 g śmietany (18%)" is "200 g
+# śmietany 18%". A percentage always counts, and "#" is a number: "typ 550". After
+# "=" stands the form after an amount: "czekolada gorzka", "200 g czekolady
+# gorzkiej". A word that has two such forms is there twice. No words for how it is
+# prepared, such as "miękkie": lines that differ only in them are added together.
+kind_words = """
+mleczny=mlecznego, mleczna=mlecznej, mleczne=mlecznego, mleczne=mlecznych, biały=białego, biała=białej,
+białe=białego, białe=białych, ciemny=ciemnego, ciemna=ciemnej, ciemne=ciemnego, ciemne=ciemnych, czarny=czarnego,
+czarna=czarnej, czarne=czarnego, czarne=czarnych, czerwony=czerwonego, czerwona=czerwonej, czerwone=czerwonego,
+czerwone=czerwonych, zielony=zielonego, zielona=zielonej, zielone=zielonego, zielone=zielonych, żółty=żółtego,
+żółta=żółtej, żółte=żółtego, żółte=żółtych, brązowy=brązowego, brązowa=brązowej, brązowe=brązowego,
+brązowe=brązowych, wędzony=wędzonego, wędzona=wędzonej, wędzone=wędzonego, wędzone=wędzonych, suszony=suszonego,
+suszona=suszonej, suszone=suszonego, suszone=suszonych, suchy=suchego, sucha=suchej, suche=suchego, suche=suchych,
+mrożony=mrożonego, mrożona=mrożonej, mrożone=mrożonego, mrożone=mrożonych, świeży=świeżego, świeża=świeżej,
+świeże=świeżego, świeże=świeżych, kiszony=kiszonego, kiszona=kiszonej, kiszone=kiszonego, kiszone=kiszonych,
+kwaszony=kwaszonego, kwaszona=kwaszonej, kwaszone=kwaszonego, kwaszone=kwaszonych, konserwowy=konserwowego,
+konserwowa=konserwowej, konserwowe=konserwowego, konserwowe=konserwowych, pełnoziarnisty=pełnoziarnistego,
+pełnoziarnista=pełnoziarnistej, pełnoziarniste=pełnoziarnistego, pełnoziarniste=pełnoziarnistych, razowy=razowego,
+razowa=razowej, razowe=razowego, razowe=razowych, ostry=ostrego, ostra=ostrej, ostre=ostrego, ostre=ostrych,
+chudy=chudego, chuda=chudej, chude=chudego, chude=chudych, tłusty=tłustego, tłusta=tłustej, tłuste=tłustego,
+tłuste=tłustych, półtłusty=półtłustego, półtłusta=półtłustej, półtłuste=półtłustego, półtłuste=półtłustych,
+naturalny=naturalnego, naturalna=naturalnej, naturalne=naturalnego, naturalne=naturalnych, solony=solonego,
+solona=solonej, solone=solonego, solone=solonych, niesolony=niesolonego, niesolona=niesolonej,
+niesolone=niesolonego, niesolone=niesolonych, słodzony=słodzonego, słodzona=słodzonej, słodzone=słodzonego,
+słodzone=słodzonych, niesłodzony=niesłodzonego, niesłodzona=niesłodzonej, niesłodzone=niesłodzonego,
+niesłodzone=niesłodzonych, gazowany=gazowanego, gazowana=gazowanej, gazowane=gazowanego, gazowane=gazowanych,
+niegazowany=niegazowanego, niegazowana=niegazowanej, niegazowane=niegazowanego, niegazowane=niegazowanych,
+wytrawny=wytrawnego, wytrawna=wytrawnej, wytrawne=wytrawnego, wytrawne=wytrawnych, półwytrawny=półwytrawnego,
+półwytrawna=półwytrawnej, półwytrawne=półwytrawnego, półwytrawne=półwytrawnych, deserowy=deserowego,
+deserowa=deserowej, deserowe=deserowego, deserowe=deserowych, klarowany=klarowanego, klarowana=klarowanej,
+klarowane=klarowanego, klarowane=klarowanych, skondensowany=skondensowanego, skondensowana=skondensowanej,
+skondensowane=skondensowanego, skondensowane=skondensowanych, zagęszczony=zagęszczonego, zagęszczona=zagęszczonej,
+zagęszczone=zagęszczonego, zagęszczone=zagęszczonych, młody=młodego, młoda=młodej, młode=młodego, młode=młodych,
+wołowy=wołowego, wołowa=wołowej, wołowe=wołowego, wołowe=wołowych, wieprzowy=wieprzowego, wieprzowa=wieprzowej,
+wieprzowe=wieprzowego, wieprzowe=wieprzowych, drobiowy=drobiowego, drobiowa=drobiowej, drobiowe=drobiowego,
+drobiowe=drobiowych, cielęcy=cielęcego, cielęca=cielęcej, cielęce=cielęcego, cielęce=cielęcych,
+jagnięcy=jagnięcego, jagnięca=jagnięcej, jagnięce=jagnięcego, jagnięce=jagnięcych, indyczy=indyczego,
+indycza=indyczej, indycze=indyczego, indycze=indyczych, wieprzowo-wołowy=wieprzowo-wołowego,
+wieprzowo-wołowa=wieprzowo-wołowej, wieprzowo-wołowe=wieprzowo-wołowego, wieprzowo-wołowe=wieprzowo-wołowych,
+wołowo-wieprzowy=wołowo-wieprzowego, wołowo-wieprzowa=wołowo-wieprzowej, wołowo-wieprzowe=wołowo-wieprzowego,
+wołowo-wieprzowe=wołowo-wieprzowych, pszenny=pszennego, pszenna=pszennej, pszenne=pszennego, pszenne=pszennych,
+orkiszowy=orkiszowego, orkiszowa=orkiszowej, orkiszowe=orkiszowego, orkiszowe=orkiszowych,
+kukurydziany=kukurydzianego, kukurydziana=kukurydzianej, kukurydziane=kukurydzianego, kukurydziane=kukurydzianych,
+ziemniaczany=ziemniaczanego, ziemniaczana=ziemniaczanej, ziemniaczane=ziemniaczanego, ziemniaczane=ziemniaczanych,
+gryczany=gryczanego, gryczana=gryczanej, gryczane=gryczanego, gryczane=gryczanych, jaglany=jaglanego,
+jaglana=jaglanej, jaglane=jaglanego, jaglane=jaglanych, ryżowy=ryżowego, ryżowa=ryżowej, ryżowe=ryżowego,
+ryżowe=ryżowych, owsiany=owsianego, owsiana=owsianej, owsiane=owsianego, owsiane=owsianych, sojowy=sojowego,
+sojowa=sojowej, sojowe=sojowego, sojowe=sojowych, migdałowy=migdałowego, migdałowa=migdałowej,
+migdałowe=migdałowego, migdałowe=migdałowych, kokosowy=kokosowego, kokosowa=kokosowej, kokosowe=kokosowego,
+kokosowe=kokosowych, rzepakowy=rzepakowego, rzepakowa=rzepakowej, rzepakowe=rzepakowego, rzepakowe=rzepakowych,
+słonecznikowy=słonecznikowego, słonecznikowa=słonecznikowej, słonecznikowe=słonecznikowego,
+słonecznikowe=słonecznikowych, roślinny=roślinnego, roślinna=roślinnej, roślinne=roślinnego, roślinne=roślinnych,
+sezamowy=sezamowego, sezamowa=sezamowej, sezamowe=sezamowego, sezamowe=sezamowych, lniany=lnianego, lniana=lnianej,
+lniane=lnianego, lniane=lnianych, palmowy=palmowego, palmowa=palmowej, palmowe=palmowego, palmowe=palmowych,
+laskowy=laskowego, laskowa=laskowej, laskowe=laskowego, laskowe=laskowych, ziemny=ziemnego, ziemna=ziemnej,
+ziemne=ziemnego, ziemne=ziemnych, trzcinowy=trzcinowego, trzcinowa=trzcinowej, trzcinowe=trzcinowego,
+trzcinowe=trzcinowych, waniliowy=waniliowego, waniliowa=waniliowej, waniliowe=waniliowego, waniliowe=waniliowych,
+wanilinowy=wanilinowego, wanilinowa=wanilinowej, wanilinowe=wanilinowego, wanilinowe=wanilinowych,
+śmietankowy=śmietankowego, śmietankowa=śmietankowej, śmietankowe=śmietankowego, śmietankowe=śmietankowych,
+czekoladowy=czekoladowego, czekoladowa=czekoladowej, czekoladowe=czekoladowego, czekoladowe=czekoladowych,
+jabłkowy=jabłkowego, jabłkowa=jabłkowej, jabłkowe=jabłkowego, jabłkowe=jabłkowych, winny=winnego, winna=winnej,
+winne=winnego, winne=winnych, balsamiczny=balsamicznego, balsamiczna=balsamicznej, balsamiczne=balsamicznego,
+balsamiczne=balsamicznych, spirytusowy=spirytusowego, spirytusowa=spirytusowej, spirytusowe=spirytusowego,
+spirytusowe=spirytusowych, owczy=owczego, owcza=owczej, owcze=owczego, owcze=owczych, pleśniowy=pleśniowego,
+pleśniowa=pleśniowej, pleśniowe=pleśniowego, pleśniowe=pleśniowych, jaśminowy=jaśminowego, jaśminowa=jaśminowej,
+jaśminowe=jaśminowego, jaśminowe=jaśminowych, długoziarnisty=długoziarnistego, długoziarnista=długoziarnistej,
+długoziarniste=długoziarnistego, długoziarniste=długoziarnistych, koktajlowy=koktajlowego, koktajlowa=koktajlowej,
+koktajlowe=koktajlowego, koktajlowe=koktajlowych, malinowy=malinowego, malinowa=malinowej, malinowe=malinowego,
+malinowe=malinowych, cukrowy=cukrowego, cukrowa=cukrowej, cukrowe=cukrowego, cukrowe=cukrowych, gorzki=gorzkiego,
+gorzka=gorzkiej, gorzkie=gorzkiego, gorzkie=gorzkich, słodki=słodkiego, słodka=słodkiej, słodkie=słodkiego,
+słodkie=słodkich, włoski=włoskiego, włoska=włoskiej, włoskie=włoskiego, włoskie=włoskich, grecki=greckiego,
+grecka=greckiej, greckie=greckiego, greckie=greckich, francuski=francuskiego, francuska=francuskiej,
+francuskie=francuskiego, francuskie=francuskich, wiejski=wiejskiego, wiejska=wiejskiej, wiejskie=wiejskiego,
+wiejskie=wiejskich, morski=morskiego, morska=morskiej, morskie=morskiego, morskie=morskich,
+himalajski=himalajskiego, himalajska=himalajskiej, himalajskie=himalajskiego, himalajskie=himalajskich,
+pekiński=pekińskiego, pekińska=pekińskiej, pekińskie=pekińskiego, pekińskie=pekińskich, chiński=chińskiego,
+chińska=chińskiej, chińskie=chińskiego, chińskie=chińskich, edamski=edamskiego, edamska=edamskiej,
+edamskie=edamskiego, edamskie=edamskich, wegański=wegańskiego, wegańska=wegańskiej, wegańskie=wegańskiego,
+wegańskie=wegańskich, dziki=dzikiego, dzika=dzikiej, dzikie=dzikiego, dzikie=dzikich, półsłodki=półsłodkiego,
+półsłodka=półsłodkiej, półsłodkie=półsłodkiego, półsłodkie=półsłodkich, żytni=żytniego, żytnia=żytniej,
+żytnie=żytniego, żytnie=żytnich, kozi=koziego, kozia=koziej, kozie=koziego, kozie=kozich, krowi=krowiego,
+krowia=krowiej, krowie=krowiego, krowie=krowich, tortowa=tortowej, chlebowa=chlebowej, kremówka=kremówki,
+dymka=dymki, puder, kryształ, light, instant, extra virgin, basmati, arborio, gouda, cheddar, feta, mozzarella,
+parmezan, camembert, brie, mascarpone, ricotta, bez cukru, bez laktozy, bez glutenu, bez skóry, bez kości,
+ze skórą, z kością, z puszki, z indyka, z kurczaka, z kaczki, z wołowiny, z wieprzowiny, z cielęciny, z jagnięciny,
+z drobiu, nerkowca, w oleju, w oliwie, w sosie własnym, w zalewie, w occie, w syropie, w proszku, typ #, typu #,
+tłuszczu, kakao, warzywny=warzywnego, warzywna=warzywnej, warzywne=warzywnego, warzywne=warzywnych,
+klonowy=klonowego, klonowa=klonowej, klonowe=klonowego, klonowe=klonowych, penne, spaghetti, fusilli, tagliatelle,
+farfalle, rigatoni, linguine, fettuccine, pappardelle, orzo, cannelloni, vermicelli, ramen, udon, soba, lasagne,
+świderki, kokardki, muszelki, kolanka, rurki, nitki, wstążki"""
+# Whether a kind stands right behind the name, as in "czekolada gorzka". If not,
+# there is a comma: "chocolate, dark".
+kind_after_name = true
+# Words for the temperature or softness of a food. On a shopping list, and only there,
+# they leave the name: "50 g zimnego masła" is "50 g masła". Behind "=" stands what
+# stays of a phrase. So a word that makes another product of many foods is there only
+# with the right ones ("miękkie masło=masło", but not "miękki ser"), and a product
+# that has such a word keeps it ("zimne nóżki=zimne nóżki").
+state_words = """
+zimny, zimna, zimne, zimnego, zimnej, zimnych, ciepły, ciepła, ciepłe, ciepłego, ciepłej, ciepłych, schłodzony,
+schłodzona, schłodzone, schłodzonego, schłodzonej, schłodzonych, roztopiony, roztopiona, roztopione, roztopionego,
+roztopionej, roztopionych, rozpuszczony, rozpuszczona, rozpuszczone, rozpuszczonego, rozpuszczonej, rozpuszczonych,
+w temperaturze pokojowej, o temperaturze pokojowej, miękkie masło=masło, miękkiego masła=masła,
+masło miękkie=masło, masła miękkiego=masła, miękka margaryna=margaryna, miękkiej margaryny=margaryny,
+margaryna miękka=margaryna, margaryny miękkiej=margaryny, miękki serek=serek, miękkiego serka=serka,
+serek miękki=serek, serka miękkiego=serka, masło bardzo miękkie=masło, masła bardzo miękkiego=masła,
+margaryna bardzo miękka=margaryna, margaryny bardzo miękkiej=margaryny, serek bardzo miękki=serek,
+serka bardzo miękkiego=serka, miękkie niesolone masło=niesolone masło,
+miękkiego niesolonego masła=niesolonego masła, letnia woda=woda, woda letnia=woda, letniej wody=wody,
+wody letniej=wody, letnie mleko=mleko, mleko letnie=mleko, letniego mleka=mleka, mleka letniego=mleka,
+zimne nóżki=zimne nóżki, zimnych nóżek=zimnych nóżek, zimna płyta=zimna płyta, zimnej płyty=zimnej płyty,
+ciepłe lody=ciepłe lody, ciepłych lodów=ciepłych lodów"""
+# Words of degree. Right before such a state they leave the name with it: "bardzo dobrze
+# schłodzona śmietanka". After a word that denies it, as in "nie zimne", the name stays.
+degree_of_state_words = "bardzo, dobrze, mocno, lekko, całkowicie, prawie, niemal, zupełnie, trochę, dość, naprawdę, porządnie, delikatnie, wcześniej, świeżo"
+not_words = "nie"
 # On a shopping list, lines named only with these words start unticked,
 # such as "sól i pieprz". Give every form a name can take in a recipe.
 # The joiners also part the two foods of "2 szklanki mąki i cukru".
@@ -82,27 +206,33 @@ imperial = false
 # Units, by the codes that recipes are stored with. A unit has a form for each
 # plural category of the language (CLDR), or only "other" if it never changes.
 # In Polish, "other" is the form after a fraction: "½ łyżki".
-# "also" lists more spellings that are understood when typed.
+# "also" lists more spellings that are understood when typed. "adjectives" has the
+# beginnings of words for a size in brackets: "8-uncjowa". They are only read there.
 
 [unit.g]
 other = "g"
 also = "gram, gramy, gramów, grama, gr"
+adjectives = "gramow"
 
 [unit.dag]
 other = "dag"
 also = "deko, dkg, dekagram, dekagramy, dekagramów"
+adjectives = "dekagramow"
 
 [unit.kg]
 other = "kg"
 also = "kilogram, kilogramy, kilogramów, kilograma, kilo"
+adjectives = "kilogramow, kilow"
 
 [unit.ml]
 other = "ml"
 also = "mililitr, mililitry, mililitrów"
+adjectives = "mililitrow"
 
 [unit.l]
 other = "l"
 also = "litr, litry, litrów, litra"
+adjectives = "litrow"
 
 [unit.cm]
 other = "cm"
@@ -216,6 +346,7 @@ few = "uncje"
 many = "uncji"
 other = "uncji"
 also = "uncję, oz"
+adjectives = "uncjow"
 
 [unit.lb]
 one = "funt"
@@ -223,6 +354,7 @@ few = "funty"
 many = "funtów"
 other = "funta"
 also = "lb, lbs"
+adjectives = "funtow"
 
 [unit.fl_oz]
 one = "uncja płynu"
@@ -231,8 +363,8 @@ many = "uncji płynu"
 other = "uncji płynu"
 also = "uncję płynu, uncja płynna, uncje płynne, uncji płynnych, uncji płynnej, uncję płynną, fl oz"
 
-# Words that say how a spoon or a cup is filled: "2 czubate łyżki". A measure
-# in brackets with another word is not scaled, but left out.
+# Words that say how a spoon or a cup is filled: "2 czubate łyżki". A szklanka
+# or a spoon in brackets with another word is not scaled, but left out.
 [fill.heaped]
 one = "czubata"
 few = "czubate"

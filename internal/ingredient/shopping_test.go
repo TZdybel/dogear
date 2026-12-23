@@ -16,10 +16,10 @@ func TestShopping(t *testing.T) {
 		{Parts{Amount: num(3), Name: "jajka"}, "jajka", "3 sztuki"},
 		{Parts{Amount: num(1), Name: "cebula"}, "cebula", "1 sztuka"},
 		{Parts{Amount: num(1), AmountMax: num(2), Unit: "clove", Name: "czosnek", NameAfterAmount: "czosnku"}, "czosnek", "1–2 ząbki"},
-		{Parts{Amount: num(2), Name: "cebule", Remark: "duże"}, "cebule", "2 sztuki (duże)"},
+		{Parts{Amount: num(2), Name: "cebule", Remark: "duże"}, "cebule", "2 sztuki"},
 		{Parts{Unit: ToTaste, Name: "sól"}, "sól", "do smaku"},
 		{Parts{Name: "natka pietruszki"}, "natka pietruszki", ""},
-		{Parts{Name: "mąka", Remark: "do podsypania"}, "mąka", "(do podsypania)"},
+		{Parts{Name: "mąka", Remark: "do podsypania"}, "mąka", ""},
 		// Typed by hand: only the form after the amount is known.
 		{pl.Parse("2 łyżki masła"), "2 łyżki masła", ""},
 		{pl.Parse("1/2 łyżeczki kminku"), "½ łyżeczki kminku", ""},
@@ -27,7 +27,7 @@ func TestShopping(t *testing.T) {
 		// Typed by hand with the name first: the basic form is known.
 		{pl.Parse("mąka pszenna 500 g"), "mąka pszenna", "500 g"},
 	} {
-		name, quantity := pl.Shopping(c.parts)
+		name, quantity := pl.Shopping(pl.ToBuy(c.parts, View{Factor: 1}).Shown())
 		if name != c.name || quantity != c.quantity {
 			t.Errorf("%+v: got %q, %q; want %q, %q", c.parts, name, quantity, c.name, c.quantity)
 		}
@@ -84,12 +84,25 @@ func TestAdd(t *testing.T) {
 		"other unit":    {Amount: num(2), Unit: "tbsp", Name: "masło"},
 		"other name":    {Amount: num(50), Unit: "g", Name: "masło klarowane"},
 		"range":         {Amount: num(50), AmountMax: num(60), Unit: "g", Name: "masło"},
-		"remark":        {Amount: num(50), Unit: "g", Name: "masło", Remark: "miękkie"},
 		"no amount":     {Unit: "g", Name: "masło"},
-		"no basic form": {Amount: num(50), Unit: "g", NameAfterAmount: "masła"},
+		"a volume":      {Amount: num(50), Unit: "ml", Name: "masło"},
+		"same genitive": {Amount: num(50), Unit: "g", Name: "masło klarowane", NameAfterAmount: "masła"},
+		"other, typed":  {Amount: num(50), Unit: "g", NameAfterAmount: "masła klarowanego"},
 	} {
 		if _, ok := Add(butter(100), b); ok {
 			t.Errorf("%s: added", name)
+		}
+	}
+	// Typed by hand, only the form after the unit is known.
+	typed := Parts{Amount: num(50), Unit: "g", NameAfterAmount: "masła"}
+	for _, two := range [][2]Parts{{butter(100), typed}, {typed, butter(100)}} {
+		if got, ok := Add(two[0], two[1]); !ok || *got.Amount != 150 || got.Name != "masło" || got.NameAfterAmount != "masła" {
+			t.Errorf("typed butter: %+v %v", got, ok)
+		}
+	}
+	for _, two := range [][2]Parts{{butter(200), {Amount: num(1), Unit: "kg", Name: "masło"}}, {{Amount: num(1), Unit: "kg", Name: "masło"}, butter(200)}} {
+		if got, ok := Add(two[0], two[1]); !ok || *got.Amount != 1200 || got.Unit != "g" {
+			t.Errorf("1 kg and 200 g: %+v %v", got, ok)
 		}
 	}
 	eggs := Parts{Amount: num(2), Name: "jajka"}

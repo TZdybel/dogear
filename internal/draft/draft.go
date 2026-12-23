@@ -423,11 +423,11 @@ func (b builder) ingredient(raw ai.Ingredient) (out store.Ingredient, ok bool) {
 	return out, true
 }
 
-// related reports whether two names share a word, in any of its forms.
+// related reports whether two names share a word, in any of its forms. "18%" is none.
 func (b builder) related(one, other string) bool {
 	for _, x := range strings.Fields(textfold.Fold(one)) {
 		for _, y := range strings.Fields(textfold.Fold(other)) {
-			if utf8.RuneCountInString(x) > 1 && b.words.SameWord(x, y) {
+			if utf8.RuneCountInString(x) > 1 && strings.ContainsFunc(x, unicode.IsLetter) && b.words.SameWord(x, y) {
 				return true
 			}
 		}

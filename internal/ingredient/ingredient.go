@@ -71,6 +71,8 @@ type Language struct {
 	// form of a word such as "czubata" → its key.
 	units, fills map[string]string
 	longest      int // how many words the name of a unit has at most
+	kinds        map[string]kindForms
+	states       map[string]string
 
 	leading, trailing, sized *regexp.Regexp
 	// mixed is "1 and 1/2" at the start of a text, and ranged the first half of
@@ -80,7 +82,7 @@ type Language struct {
 
 // New prepares the words of one language.
 func New(pack *lang.Pack, cups CupWeight) *Language {
-	l := &Language{pack: pack, cups: cups, units: map[string]string{}, fills: map[string]string{}}
+	l := &Language{pack: pack, cups: cups, units: map[string]string{}, fills: map[string]string{}, kinds: readKinds(pack.Kinds), states: readStates(pack.States)}
 	// If both cups have the same word, as in English, it means the later one
 	// here: the cup from the USA.
 	for _, code := range slices.Concat(units, converted) {

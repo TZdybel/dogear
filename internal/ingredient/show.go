@@ -37,31 +37,65 @@ type Purchase struct {
 	parts    Parts // metric, and not rounded if it will be shown in ounces
 	how      rounding
 	imperial bool
+	alone    bool // never added to another line
+	staple   bool
 }
 
-// ToBuy is Show for a shopping list. It leaves the cups out, because people buy
-// by weight.
+// ToBuy is Show for a shopping list. It leaves out all brackets: "200 g masła
+// (miękkie)" and "200 g masła (zimne)" are one thing to buy. Only the kind of a
+// food moves behind its name: "200 g śmietany 18%". Its state leaves the name, as
+// in "30 g miękkiego masła".
 func (l *Language) ToBuy(p Parts, v View) Purchase {
 	p, how := l.measured(p, v, false)
-	if Measured(p.Unit) {
-		rest := slices.DeleteFunc(l.Remark(p.Remark), isCup)
-		if len(rest) < len(l.Remark(p.Remark)) {
-			p.Remark = JoinRemark(rest)
-		}
-	}
-	if l.pack.BasicAfterUnit && p.Name == "" && p.Unit != "" && l.onlyName(p.NameAfterAmount) {
+	said := p.Remark
+	p.Name, said = withoutBrackets(p.Name, said)
+	p.NameAfterAmount, said = withoutBrackets(p.NameAfterAmount, said)
+	p.Remark, p.Name, p.NameAfterAmount = "", l.withoutState(p.Name), l.withoutState(p.NameAfterAmount)
+	// "1 kg i pół mięsa" twice is not "2 kg i pół mięsa".
+	alone := p.Name == "" && !l.onlyName(p.NameAfterAmount)
+	if l.pack.BasicAfterUnit && p.Name == "" && p.Unit != "" && !alone {
 		p.Name = l.withoutOf(p.NameAfterAmount)
 	}
+	staple := l.Staple(p) // "pieprz (czarny)" is pepper
+	p = l.withKinds(p, said)
 	if !v.Imperial {
 		p, how = p.finish(how, false), exactly
 	}
-	return Purchase{p, how, v.Imperial}
+	return Purchase{p, how, v.Imperial, alone, staple}
 }
+
+// Staple is Language.Staple for the line.
+func (b Purchase) Staple() bool { return b.staple }
+
+// withoutBrackets takes the brackets out of a name, and adds what they say to
+// remark. A line that has several, or that isn't understood, still has them there.
+func withoutBrackets(name, remark string) (bare, said string) {
+	bare, said = name, remark
+	for before := ""; bare != before; {
+		before = bare
+		bare = innerBrackets.ReplaceAllStringFunc(bare, func(found string) string {
+			said = AddRemark(said, strings.Trim(found, "()"))
+			return " "
+		})
+	}
+	if bare = strings.Join(strings.Fields(bare), " "); bare == "" {
+		return strings.TrimSpace(strings.NewReplacer("(", "", ")", "").Replace(name)), remark // nothing else is there
+	}
+	return closeUp(spaceBeforeSign.ReplaceAllString(bare, "$1")), said
+}
+
+var (
+	innerBrackets   = regexp.MustCompile(`\([^()]*\)`)
+	spaceBeforeSign = regexp.MustCompile(` ([,;:])`)
+)
 
 // Add puts two lines together if Add for their parts does.
 func (b Purchase) Add(other Purchase) (Purchase, bool) {
+	if b.alone || other.alone {
+		return b, false
+	}
 	sum, ok := Add(b.parts, other.parts)
-	return Purchase{sum, max(b.how, other.how), b.imperial}, ok
+	return Purchase{parts: sum, how: max(b.how, other.how), imperial: b.imperial, staple: b.staple}, ok
 }
 
 // Shown is the line as people see it.

@@ -152,7 +152,8 @@ func TestFind(t *testing.T) {
 		"por": "169246", "porzeczki": "", "mango": "169910", "boćwina": "", "tofu": "172475", "toffi": "", "koper włoski": "169385", "koperek": "172233",
 		"bazylia": "172232", "świeża bazylia": "172232", "bazylia suszona": "171317", "imbir": "169231", "imbir mielony": "170926",
 		"proszek do pieczenia": "172804", "proszku do pieczenia": "172804", "soda oczyszczona": "175040", "kasza manna": "168933", "kasztany": "",
-		"boczek": "168277", "świeży boczek": "167812", "łosoś": "175167", "łososia wędzonego": "173687", "ciecierzyca": "173800",
+		"boczek": "168277", "masło niesolone": "173410", "masła 82%": "173410", "mąka pszenna typ 650 lub 550": "169761", "mąka żytnia typ 720": "168886", "śmietany 18%": "171257", "18% śmietana": "171257", "czekolady gorzkiej": "170273", "czekolada mleczna": "167587",
+		"kakao bez cukru": "169593", "budyń waniliowy bez cukru": "169609", "jogurt grecki 0%": "", "mleko 0,5%": "", "wołowina mielona 5% tłuszczu": "", "czekolada": "", "mąka lub cukier": "", "świeży boczek": "167812", "łosoś": "175167", "łososia wędzonego": "173687", "ciecierzyca": "173800",
 	} {
 		got := ""
 		if f := find(lang.Get("pl"), Key(name), unitG); f != nil {
@@ -231,9 +232,9 @@ func TestPolishWordsThatMatter(t *testing.T) {
 func TestFindEnglish(t *testing.T) {
 	for want, names := range map[string]string{
 		"butter": "butter; unsalted butter; cold unsalted butter; butter, softened; butter, plus more for greasing", "peanut_butter": "peanut butter; creamy peanut butter",
-		"cream_cheese": "cream cheese; cream cheese, softened", "sour_cream": "sour cream", "heavy_cream": "heavy cream; heavy whipping cream", "half_and_half": "half-and-half; half and half",
+		"cream_cheese": "cream cheese; cream cheese, softened", "sour_cream": "sour cream; 18% sour cream", "light_sour_cream": "12% sour cream", "whipping_cream": "30% cream; 30% whipping cream", "dark_chocolate": "dark chocolate; 70% dark chocolate", "heavy_cream": "heavy cream; heavy whipping cream; 36% heavy cream; 36% cream", "rye_flour": "rye flour, type 720; type 720 rye flour", "half_and_half": "half-and-half; half and half",
 		"whole_milk": "milk; whole milk; warm milk", "reduced_fat_milk": "2% milk", "coconut_milk": "coconut milk; full-fat coconut milk; can: coconut milk", "buttermilk": "buttermilk", "milk_chocolate": "milk chocolate; chopped milk chocolate",
-		"wheat_flour": "flour; all-purpose flour; all purpose flour; plain flour; strong white bread flour; 00 flour", "whole_wheat_flour": "whole wheat flour; wholemeal flour", "flour_tortilla": "flour tortillas",
+		"wheat_flour": "flour; all-purpose flour; all purpose flour; plain flour; strong white bread flour; 00 flour; type 550 flour", "whole_wheat_flour": "whole wheat flour; wholemeal flour", "flour_tortilla": "flour tortillas",
 		"corn": "corn; sweet corn; ears of corn; corn on the cob", "canned_corn": "canned corn; can: corn", "corn_starch": "cornstarch; corn starch; cornflour", "corn_flour": "corn flour",
 		"rice": "rice; long-grain white rice", "white_vinegar": "vinegar; rice vinegar", "wine_vinegar": "white wine vinegar", "white_wine": "dry white wine", "rice_noodles": "rice noodles", "rice_flour": "rice flour",
 		"sugar": "sugar; granulated sugar; caster sugar", "powdered_sugar": "powdered sugar; confectioners' sugar; icing sugar", "brown_sugar": "packed light brown sugar",
@@ -250,7 +251,7 @@ func TestFindEnglish(t *testing.T) {
 		"olive_oil": "olive oil; extra-virgin olive oil", "canola_oil": "vegetable oil; oil for frying", "green_olives": "olives", "pumpkin": "pumpkin; piece: pumpkin", "pumpkin_seeds": "pumpkin seeds",
 		"thyme": "thyme; dried thyme", "fresh_thyme": "fresh thyme; thyme, fresh", "lemon_juice": "lemon juice; juice of 1 lemon", "lemon_zest": "zest of 1 lemon", "baking_soda": "baking soda; bicarbonate of soda",
 		"almonds": "almonds", "sliced_almonds": "sliced almonds; almonds, sliced", "peas": "frozen peas", "chickpeas": "chickpeas; chick peas", "cocoa": "unsweetened cocoa powder", "broccoli": "broccoli florets", "romaine_lettuce": "lettuce; romaine lettuce", "lettuce_leaf": "lettuce leaves; romaine leaves", "baguette": "baguette; piece: baguette", "wheat_roll": "ciabatta rolls",
-		"": `butter lettuce; butter beans; butter chicken; almond butter; cocoa butter; butter or margarine; ice cream; whipped cream; cream; double cream; coconut cream; cream of tartar; cream of mushroom soup; whipped cream cheese;
+		"": `10% cream; 0% Greek yogurt; 5% fat ground beef; lean ground beef; butter lettuce; butter beans; butter chicken; almond butter; cocoa butter; butter or margarine; ice cream; whipped cream; cream; double cream; coconut cream; cream of tartar; cream of mushroom soup; whipped cream cheese;
 			chocolate milk; oat milk; skim milk; powdered milk; light coconut milk; rice pudding; cooked rice; rice paper; rice wine; wild rice; cauliflower rice;
 			piece: pepper; roasted red peppers; lemon pepper; pepper jack cheese; pepperoni; salt and pepper; chili; chili beans; corn syrup; corn chips; cornmeal; baby corn; corned beef; creamed corn; corn tortillas;
 			split peas; snow peas; sugar snap peas; black-eyed peas; can: peas; can: milk; can: sliced mushrooms; can: ham; peanut oil; oil spray; olive tapenade; fish stock; stock pot; chicken bouillon powder; self-rising flour; almond flour;

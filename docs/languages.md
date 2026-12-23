@@ -111,6 +111,14 @@ is "reduce" and "reducing".
 | `articles` | They count as 1 before a unit: "a pinch". Before anything else they are part of the name | `"a, an"` |
 | `amount_goes_on_words` | After a unit, they say that the amount goes on: "1 cup plus a tablespoon". Such a line stays as it is typed | `"and, plus, minus, less"` |
 | `each_words` | The amount counts for each of several foods: "½ cup each sugar and flour". Such a line stays as it is typed | `"each"` |
+| `size_words` | In brackets, they say that a weight is that of one: "2 cans (14 oz each)". Then it stays the same for more servings, and any other weight grows. Also what things are sold in: "bottle" | `"each, per, bottle"` |
+| `size_words_before` | The same, but only right before the amount: "packs of 200 g" | `"of, at"` |
+| `total_words` | They can stand before a weight in brackets that is that of all: "in total 300 g". It grows with the servings | `"total, in total"` |
+| `kind_words` | In brackets, they say which kind of a food to buy. A shopping list has no other brackets: "100 g chocolate (dark)" is "100 g chocolate, dark" there. No words for how it is prepared, such as "soft" or "chopped": lines that differ only in them are added together. `#` is a number. If a word changes after an amount, that form stands behind `=`. A word with two such forms is there twice | `"dark, smoked, whole wheat, type #"`, in Polish `"gorzka=gorzkiej"` |
+| `kind_after_name` | `true` if a kind stands right behind the name, as in "czekolada gorzka". `false` puts a comma between: "chocolate, dark" | `false` |
+| `state_words` | Words for the temperature or softness of a food. On a shopping list they leave the name: "50 g cold butter" is "50 g butter". Give every form that a name can have. `=` says what stays of a phrase. Use it for a word that makes another product of many foods, and for products that need such a word | `"cold, melted, soft butter=butter, cold cuts=cold cuts"` |
+| `degree_of_state_words` | Words of degree. Right before such a state they leave the name with it: "very cold butter". Before other words they stay | `"very, well, slightly"` |
+| `not_words` | They deny a state: "butter, not melted". Then the name stays as it is | `"not, never"` |
 
 **Shopping lists**
 
@@ -179,6 +187,10 @@ also = "łyżkę"
   The tests say which ones must be there.
 - `also` lists more spellings that are understood when somebody types them. You can
   leave it out.
+- `adjectives` is for languages that turn a unit into an adjective, as in the Polish
+  "puszka 8-uncjowa" (an 8-ounce can). It lists the beginnings of such words: `"uncjow"`.
+  They are only read in brackets, when the number of servings changes. Leave it out if
+  your language has none.
 - `cup_250` is a cup or glass of 250 ml, as most of Europe uses it, and `cup_us` the
   American cup of 240 ml. Both may have the same word, as in English. Then a cup that
   is typed is the American one. No other two units may share a word.
@@ -214,9 +226,9 @@ Write the pieces in English, with examples in your language. Long ones stand bet
 | `language` | The name of the language, in English | `Polish` |
 | `cookbook` | What kind of cookbook it is | `Polish cookbook` |
 | `wording` | How recipes are worded, with words that the AI gets wrong | `"papryka" and never "paprika"` |
-| `name` | The basic form of an ingredient | `the ingredient in the nominative …: "cukier", "jajko"` |
+| `name` | The basic form of an ingredient, with some that name a kind | `the ingredient in the nominative …: "cukier", "jajko", … "śmietana 18%"` |
 | `name_after_amount` | The form after an amount, with an example for each case | `300 g: "makaronu". 2 piece: "jajka". 5 piece: "jajek"` |
-| `remark` | Examples of details about an ingredient | `"zimne" or "pokrojona w kostkę"` |
+| `remark` | Examples of details about an ingredient, and of translated ones | `"zimne" or "pokrojona w kostkę". … "chopped" is "posiekana"` |
 | `remark_of_another` | An example of a detail that belongs only to the second of two foods | `"mozzarella i pokrojona w kostkę papryka" says nothing about the mozzarella.` |
 | `where` | Examples that say what a missing time is about | `"redukowanie sosu", "pieczenie bułek"` |
 | `steps` | More about the wording of steps. The only one that can be empty: `""` | `""` |

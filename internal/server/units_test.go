@@ -54,19 +54,19 @@ func TestUnits(t *testing.T) {
 			units:     "metric",
 			page:      []string{"<b>300\u00a0g</b> mąki", "(2\u00a0szklanki)", "<b>250\u00a0ml</b> mleka", "(1\u00a0szklanka)", "<b>225\u00a0g</b> masła", "(8\u00a0uncji)", "<b>2</b> jajka", "(400\u00a0g)", "<b>7\u00a0g</b> drożdży", "Piecz w 180°C, forma 24 cm.", "Dodaj 100 g mąki.", "Dopiecz w 205°C."},
 			pageLacks: []string{note},
-			twice:     []string{"<b>600\u00a0g</b> mąki", "(4\u00a0szklanki)", "<b>500\u00a0ml</b> mleka", "(2\u00a0szklanki)", "(16\u00a0uncji)", "(400\u00a0g)"},
-			list:      []string{`"600 g mąki"`, `"250 ml mleka"`, `"225 g masła (8 uncji)"`, `"2 jajka"`, `"1 puszka pomidorów (400 g)"`, `"7 g drożdży"`},
-			listLacks: []string{"szklank"},
-			sent:      []string{"mąka|600 g", "mleko|250 ml", "masło|225 g (8 uncji)", "jajko|2 sztuki", "pomidory|1 puszka (400 g)", "drożdże|7 g"},
+			twice:     []string{"<b>600\u00a0g</b> mąki", "(4\u00a0szklanki)", "<b>500\u00a0ml</b> mleka", "(2\u00a0szklanki)", "(16\u00a0uncji)", "(800\u00a0g)"},
+			list:      []string{`"600 g mąki"`, `"250 ml mleka"`, `"225 g masła"`, `"2 jajka"`, `"1 puszka pomidorów"`, `"7 g drożdży"`},
+			listLacks: []string{"szklank", "(8 uncji)", "(400 g)"},
+			sent:      []string{"mąka|600 g", "mleko|250 ml", "masło|225 g", "jajko|2 sztuki", "pomidory|1 puszka", "drożdże|7 g"},
 		},
 		{
 			units:     "imperial",
 			page:      []string{"<b>10½\u00a0uncji</b> mąki", "(2\u00a0szklanki)", "<b>8½\u00a0uncji płynu</b> mleka", "(1\u00a0szklanka)", "<b>8\u00a0uncji</b> masła", "<b>2</b> jajka", "(400\u00a0g)", "<b>7\u00a0g</b> drożdży", "Piecz w 350°F, forma 24 cm.", "Dodaj 100 g mąki.", "Dopiecz w 400°F.", note},
 			pageLacks: []string{"(8\u00a0uncji)"},
 			twice:     []string{"<b>21\u00a0uncji</b> mąki", "(4\u00a0szklanki)", "<b>17\u00a0uncji płynu</b> mleka", "<b>1\u00a0funt</b> masła"},
-			list:      []string{`"21 uncji mąki"`, `"8½ uncji płynu mleka"`, `"8 uncji masła"`, `"1 puszka pomidorów (400 g)"`, `"7 g drożdży"`},
-			listLacks: []string{"szklank", "(8 uncji)"},
-			sent:      []string{"mąka|21 uncji", "mleko|8½ uncji płynu", "masło|8 uncji", "jajko|2 sztuki", "pomidory|1 puszka (400 g)", "drożdże|7 g"},
+			list:      []string{`"21 uncji mąki"`, `"8½ uncji płynu mleka"`, `"8 uncji masła"`, `"1 puszka pomidorów"`, `"7 g drożdży"`},
+			listLacks: []string{"szklank", "(8 uncji)", "(400 g)"},
+			sent:      []string{"mąka|21 uncji", "mleko|8½ uncji płynu", "masło|8 uncji", "jajko|2 sztuki", "pomidory|1 puszka", "drożdże|7 g"},
 		},
 	} {
 		change(t, h, url.Values{"units": {c.units}}, "units")
@@ -125,15 +125,13 @@ func TestUnits(t *testing.T) {
 	}
 }
 
-// TestSendAfterUnitsChanged: ticks are the numbers of lines, and the lists of the
-// two systems can have different ones. What was ticked is what is sent.
+// TestSendAfterUnitsChanged: what was ticked is sent as it was shown.
 func TestSendAfterUnitsChanged(t *testing.T) {
 	st, ha := openStore(t), &fakeHA{}
 	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = withHA(t, st, ha) })
 	line := func(n float64, name, after, remark string) store.Ingredient {
 		return store.Ingredient{Parts: ingredient.Parts{Amount: &n, Unit: "g", Name: name, NameAfterAmount: after, Remark: remark}}
 	}
-	// In imperial, the bracket goes and both lines add up.
 	id, err := st.CreateRecipe(t.Context(), &store.Recipe{Title: "Ciasto", Language: "pl", Sections: []store.Section{{Ingredients: []store.Ingredient{
 		line(225, "masło", "masła", "8 uncji"), line(225, "masło", "masła", ""), line(300, "mąka", "mąki", ""), line(200, "cukier", "cukru", ""),
 	}}}}, now)
@@ -142,7 +140,7 @@ func TestSendAfterUnitsChanged(t *testing.T) {
 	}
 	at := recipeAddress(id) + "/shopping"
 	for _, c := range []struct{ shown, now, tick, name, quantity string }{
-		{"metric", "imperial", "2", "mąka", "300 g"}, {"imperial", "metric", "2", "cukier", "7 uncji"}, {"metric", "metric", "2", "mąka", "300 g"},
+		{"metric", "imperial", "1", "mąka", "300 g"}, {"imperial", "metric", "2", "cukier", "7 uncji"}, {"metric", "metric", "1", "mąka", "300 g"},
 	} {
 		change(t, h, url.Values{"units": {c.shown}}, "units")
 		form := listForm(t, h, at, c.tick)
@@ -152,7 +150,7 @@ func TestSendAfterUnitsChanged(t *testing.T) {
 		if len(got) != 1 || got[0].Name != c.name || got[0].Quantity != c.quantity {
 			t.Errorf("shown in %s, now %s: sent %+v, want %s %s", c.shown, c.now, got, c.quantity, c.name)
 		}
-		wantText(t, page, `value="2" data-text="`+got[0].Text+`" checked`) // the same list comes back
+		wantText(t, page, `value="`+c.tick+`" data-text="`+got[0].Text+`" checked`) // the same list comes back
 		// With wrong units, it is another list.
 		sent := len(ha.lists)
 		form.Set("units", "cups")

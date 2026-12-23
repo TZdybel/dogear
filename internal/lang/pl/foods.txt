@@ -19,7 +19,7 @@
 - | salatek/salatk*, sledzion*, szparagowek/szparagowk* zielon*?, cytrynowk*, imbirowk*, malinowk*, pieprzowk*, pomaranczowk*
 - | piece: pestki/pestek/pestka granat*, piece: papryk* slodk*/ostr*
 # Dairy and eggs
-butter | maslo/masla extra?
+butter | maslo/masla extra? 82%? solon*? niesolon*?
 margarine | margaryn*
 lard | smalec*, smalc*
 whole_milk | mlek* krowi*?, mlek* 3,2% tlust*?, mlek* pelnotlust*, mlek* tlust*
@@ -59,9 +59,9 @@ sesame_oil | olej* sezamow* prazon*?
 coconut_oil | olej* kokosow* rafinowan*? nierafinowan*?
 mayonnaise | majonez*
 # Flour, starch, baking
-wheat_flour | maka/maki/make pszenn*? tortow*? luksusow*? krupczatk*? wroclawsk*? poznansk*? uniwersaln*? typ*? chlebow*?
-whole_wheat_flour | maka/maki/make pszenn*? pelnoziarnist*, maka/maki/make pszenn*? razow*, maka/maki/make graham*
-rye_flour | maka/maki/make zytni*
+wheat_flour | maka/maki/make pszenn*? tortow*? luksusow*? krupczatk*? wroclawsk*? poznansk*? uniwersaln*? typ*? chlebow*? lub? albo?
+whole_wheat_flour | maka/maki/make pszenn*? pelnoziarnist* typ*?, maka/maki/make pszenn*? razow* typ*?, maka/maki/make graham* typ*?
+rye_flour | maka/maki/make zytni* typ*?
 corn_starch | skrob* kukurydzian*, maka/maki/make kukurydzian* skrob*
 corn_flour | maka/maki/make kukurydzian*
 rice_flour | maka/maki/make ryzow*
@@ -73,7 +73,7 @@ dry_yeast | drozdz* such*, drozdz* instant*
 baking_powder | prosz* pieczenia
 baking_soda | soda/sody oczyszczon*?, soda/sody spozywcz*
 gelatin | zelatyn* spozywcz*? proszk*?
-vanilla_pudding_mix | budyn* waniliow*? smietankow*? proszk*?
+vanilla_pudding_mix | budyn* waniliow*? smietankow*? proszk*? bez? cukru?
 paprika | papryk* slodk* mielon*? wedzon*? proszk*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*, papryk* wedzon* slodk*? ostr*? mielon*? proszk*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*, papryk* mielon* slodk*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*, papryk* ostr* mielon* proszk*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*, papryk* proszk* slodk*? ostr*? !swiez*/pokrojon*/krojon*/posiekan*/siekan*/obran*/duz*/mal*/sredni*
 # Sugar and sweet
 sugar | cukier/cukru bial*? drobn*? krysztal*?
@@ -85,7 +85,7 @@ jam | dzem* truskawkow*? malinow*? morelow*? wisniow*? brzoskwiniow*?, konfitur*
 dark_chocolate | czekolad* gorzk* 70%?, czekolad* gorzk* 80%, czekolad* ciemn*
 milk_chocolate | czekolad* mleczn*
 white_chocolate | czekolad* bial*
-cocoa | kakao naturaln*? gorzk*? ciemn*? proszk*?
+cocoa | kakao naturaln*? gorzk*? ciemn*? proszk*? bez? cukru?
 # Grains, pasta, bread
 rice | ryz/ryzu bial*? dlugoziarnist*? basmati? jasminow*? !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*
 risotto_rice | ryz/ryzu arborio risotto? !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, ryz/ryzu sushi !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*, ryz/ryzu risotto !zimn*/ciepl*/ugotowan*/gotowan*/wczorajsz*

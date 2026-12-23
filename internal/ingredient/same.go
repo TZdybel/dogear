@@ -27,8 +27,7 @@ func Weight(unit string) bool { return sizes[unit].weight }
 var converted = []string{"cup_us", "oz", "lb", "fl_oz"}
 
 // Measured reports whether unit is a weight, a volume, a cup or a spoon. Next
-// to anything else, a measure in the remark is a size, as in "1 puszka
-// pomidorów (400 g)".
+// to anything else, a measure in the remark can be the size of one: see saysSize.
 func Measured(unit string) bool { return Size(unit) > 0 }
 
 // Metric reports whether unit is a metric weight or volume.

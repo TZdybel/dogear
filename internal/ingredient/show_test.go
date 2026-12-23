@@ -279,7 +279,7 @@ func TestToBuy(t *testing.T) {
 	}{
 		{pl, []Parts{flour(300, "g", ""), flour(2, "cup_250", "")}, "600 g mąki", "21 uncji mąki"},
 		{pl, []Parts{flour(240, "g", "2 szklanki amerykańskie"), flour(60, "g", "")}, "300 g mąki", "10½ uncji mąki"},
-		{pl, []Parts{flour(240, "g", "przesiana, 2 szklanki amerykańskie")}, "240 g mąki (przesiana)", "8½ uncji mąki (przesiana)"},
+		{pl, []Parts{flour(240, "g", "przesiana, 2 szklanki amerykańskie")}, "240 g mąki", "8½ uncji mąki"},
 		// Rounded once, and not for each line.
 		{pl, []Parts{flour(20, "g", ""), flour(20, "g", ""), flour(20, "g", "")}, "60 g mąki", "2 uncje mąki"},
 		// Too little for ounces, so the sum is rounded: 11.1 g.
@@ -287,12 +287,23 @@ func TestToBuy(t *testing.T) {
 		{en, []Parts{en.Parse("2 cups flour"), en.Parse("300 g flour")}, "540 g flour", "19 oz flour"},
 		{en, []Parts{en.Parse("300 g ground beef"), en.Parse("Ground beef 200 g")}, "500 g ground beef", "18 oz ground beef"},
 		{en, []Parts{en.Parse("2 tbsp butter"), en.Parse("1 tbsp butter")}, "3 tbsp butter", "3 tbsp butter"},
-		{en, []Parts{en.Parse("1 can tomatoes (14 oz)")}, "1 can tomatoes (14 oz)", "1 can tomatoes (14 oz)"},
+		{en, []Parts{en.Parse("1 can tomatoes (14 oz)")}, "1 can tomatoes", "1 can tomatoes"},
 		{en, []Parts{en.Parse("300 g flour"), {Amount: num(2), Unit: "cup_250", NameAfterAmount: "of flour"}}, "600 g flour", "21 oz flour"}, // as 1.3.0 stored it
 		// Not the same, or not sure.
 		{en, []Parts{en.Parse("300 g flour"), en.Parse("300 g rye flour")}, "300 g flour + 300 g rye flour", "10½ oz flour + 10½ oz rye flour"},
 		{en, []Parts{en.Parse("2 eggs"), en.Parse("2 eggs")}, "2 eggs + 2 eggs", "2 eggs + 2 eggs"},
-		{pl, []Parts{pl.Parse("300 g mąki"), pl.Parse("300 g mąki")}, "300 g mąki + 300 g mąki", "10½ uncji mąki + 10½ uncji mąki"},
+		{pl, []Parts{pl.Parse("300 g mąki"), pl.Parse("300 g mąki żytniej")}, "300 g mąki + 300 g mąki żytniej", "10½ uncji mąki + 10½ uncji mąki żytniej"},
+		{pl, []Parts{pl.Parse("1 kg i pół mięsa"), pl.Parse("1 kg i pół mięsa")}, "1 kg i pół mięsa + 1 kg i pół mięsa", "2¼ funta i pół mięsa + 2¼ funta i pół mięsa"},
+		{pl, []Parts{pl.Parse("2 łyżki masła"), pl.Parse("100 g masła")}, "2 łyżki masła + 100 g masła", "2 łyżki masła + 3½ uncji masła"},
+		{pl, []Parts{pl.Parse("200 ml soku"), pl.Parse("200 g soku")}, "200 ml soku + 200 g soku", "6½ uncji płynu soku + 7 uncji soku"},
+		// No brackets at all, so these are one thing.
+		{pl, []Parts{pl.Parse("200 g masła (miękkie)"), pl.Parse("200 g masła (zimne, czyli prosto z lodówki)")}, "400 g masła", "14 uncji masła"},
+		{pl, []Parts{{Amount: num(200), Unit: "g", Name: "masło", NameAfterAmount: "masła", Remark: "miękkie"}, pl.Parse("200 g masła (zimne)"), {Amount: num(2), Unit: "cup_250", Name: "masło", NameAfterAmount: "masła", Remark: "opcjonalnie"}}, "880 g masła", "31 uncji masła"},
+		{pl, []Parts{pl.Parse("1 puszka pomidorów (400 g)"), pl.Parse("2 puszki pomidorów (krojone)")}, "3 puszki pomidorów", "3 puszki pomidorów"},
+		{pl, []Parts{pl.Parse("1 kg mąki"), pl.Parse("20 dag mąki (typ 450)"), pl.Parse("50 g mąki")}, "1050 g mąki + 20 dag mąki typ 450", "37 uncji mąki + 7 uncji mąki typ 450"},
+		{pl, []Parts{pl.Parse("0,5 l mleka"), pl.Parse("1 szklanka mleka")}, "750 ml mleka", "25 uncji płynu mleka"},
+		// Several brackets, and those of a line that isn't understood, are in the name.
+		{pl, []Parts{pl.Parse("200 g masła (miękkie) (do ciasta)"), pl.Parse("mąka (typ 450) (przesiana), sucha"), pl.Parse("ok. 300 g mąki (przesianej)"), {Name: "(opcjonalnie)"}, {Name: "ser (żółty (twardy))"}}, "200 g masła + mąka, sucha typ 450 + ok. 300 g mąki + opcjonalnie + ser żółty", "7 uncji masła + mąka, sucha typ 450 + ok. 300 g mąki + opcjonalnie + ser żółty"},
 	} {
 		for imperial, want := range map[bool]string{false: c.metric, true: c.imperial} {
 			view := View{Factor: 1, Imperial: imperial}

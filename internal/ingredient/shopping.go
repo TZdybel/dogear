@@ -1,6 +1,7 @@
 package ingredient
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"unicode"
@@ -8,7 +9,8 @@ import (
 
 // Shopping is how a line goes onto a shopping list: what to buy, and how
 // much. A line whose basic form isn't known goes whole, as the name, because
-// the form after an amount ("masła") reads wrong on its own.
+// the form after an amount ("masła") reads wrong on its own. ToBuy has taken out
+// the brackets.
 func (l *Language) Shopping(p Parts) (name, quantity string) {
 	if p.Name == "" {
 		return withSpaces(l.String(p)), ""
@@ -18,11 +20,7 @@ func (l *Language) Shopping(p Parts) (name, quantity string) {
 		// "jajka 3" says less on a list than "jajka 3 sztuki".
 		q.Unit = "piece"
 	}
-	quantity = l.Amount(q)
-	if p.Remark != "" {
-		quantity = strings.TrimSpace(quantity + " (" + p.Remark + ")")
-	}
-	return p.Name, withSpaces(quantity)
+	return p.Name, withSpaces(l.Amount(q))
 }
 
 // Amount is the amount with its unit, such as "2 łyżki" or "do smaku", or ""
@@ -60,20 +58,37 @@ func (l *Language) Staple(p Parts) bool {
 
 // Add puts two lines of one thing together, as a shopping list does with
 // butter for the dough and butter for the filling. It works only where it
-// can't go wrong: the same basic form, the same unit after the number, plain
-// amounts and no remarks. Counted names ("3 jajka") are left apart, because
-// their form changes with the number.
+// can't go wrong: the same name, the same unit after the number or another one of
+// weight or volume, and plain amounts. Counted names ("3 jajka") are left apart,
+// because their form changes with the number.
 func Add(a, b Parts) (Parts, bool) {
-	same := a.Name != "" && strings.EqualFold(a.Name, b.Name) && a.Unit == b.Unit
 	plainAmounts := a.Amount != nil && b.Amount != nil && a.AmountMax == nil && b.AmountMax == nil
-	if !same || !plainAmounts || a.Remark != "" || b.Remark != "" || !slices.Contains(units, a.Unit) {
+	if !sameName(a, b) || !plainAmounts || !slices.Contains(units, a.Unit) {
 		return a, false
+	}
+	if a.Unit != b.Unit {
+		if !Metric(a.Unit) || !Metric(b.Unit) || Weight(a.Unit) != Weight(b.Unit) {
+			return a, false
+		}
+		// "1 kg" and "200 g" are 1200 g.
+		unit := a.Unit
+		if Size(b.Unit) < Size(unit) {
+			unit = b.Unit
+		}
+		a, b = a.times(Size(a.Unit)/Size(unit), unit), b.times(Size(b.Unit)/Size(unit), unit)
 	}
 	sum := *a.Amount + *b.Amount
 	a.Amount = &sum
-	if a.NameAfterAmount == "" {
-		a.NameAfterAmount = b.NameAfterAmount
-	}
+	a.Name, a.NameAfterAmount = cmp.Or(a.Name, b.Name), cmp.Or(a.NameAfterAmount, b.NameAfterAmount)
 	a.Original = ""
 	return a, true
+}
+
+// sameName compares the basic forms. A line that was typed has only the form
+// after the unit, and that one is as good: "masła" is always "masło".
+func sameName(a, b Parts) bool {
+	if a.Name != "" && b.Name != "" {
+		return strings.EqualFold(a.Name, b.Name)
+	}
+	return a.NameAfterAmount != "" && strings.EqualFold(a.NameAfterAmount, b.NameAfterAmount)
 }
