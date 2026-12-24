@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/lang"
@@ -47,6 +48,7 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 		ShoppingList:   fieldView{Name: string(settings.ShoppingList), Value: set.ShoppingList, Hint: t.T("ha_entity_hint"), Placeholder: "todo.shopping_list"},
 		HomeAssistant:  fieldView{Name: string(settings.HomeAssistantURL), Value: set.HomeAssistantURL, Hint: t.T("ha_url_hint"), Placeholder: cmp.Or(usual, "http://192.168.1.10:8123")},
 		ImportsOff:     s.Wake == nil,
+		IPhone:         strings.Contains(r.UserAgent(), "iPhone"),
 		Model:          fieldView{Name: string(settings.GeminiModel), Value: set.GeminiModel, Hint: t.T("model_hint", "Model", ai.DefaultModel), Placeholder: ai.DefaultModel},
 	}
 	for _, l := range s.languages {

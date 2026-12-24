@@ -29,8 +29,12 @@ import (
 	"github.com/TZdybel/dogear/web"
 )
 
-// maxBody limits what a form or share may send.
+// maxBody limits what a form may send.
 const maxBody = 64 << 10
+
+// maxShare is for shares: Safari hands a Shortcut the text of the whole page next to
+// its link, and a letter can take nine bytes in a form.
+const maxShare = 2 << 20
 
 // saveTime is how long storing something may take.
 const saveTime = 30 * time.Second
@@ -196,6 +200,8 @@ func New(opts Options) (http.Handler, error) {
 	handle("POST /pictures", (*server).handleUpload)
 	mux.Handle("GET /pictures/{name}", opts.Pictures)
 	save("POST /share", (*server).handleShare)
+	// The address in a Shortcut is typed by hand, and "/share" is easily forgotten.
+	save("POST /{$}", (*server).handleShare)
 	handle("GET /manifest.webmanifest", (*server).handleManifest)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(http.FileServerFS(static))))
 	handle("GET /", (*server).handleUnknown)
@@ -381,14 +387,15 @@ func (s *server) parseForm(w http.ResponseWriter, r *http.Request) bool {
 	return s.formRead(w, r.ParseForm())
 }
 
-// parseShare also reads multipart/form-data, which a Shortcut on an iPhone may
-// send. All other forms are Dogear's own and don't need it.
+// parseShare also reads multipart/form-data. A Shortcut on a Mac sends its form
+// URL-encoded, but Apple calls it a multipart form too. All other forms are Dogear's
+// own and don't need it.
 func (s *server) parseShare(w http.ResponseWriter, r *http.Request) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	r.Body = http.MaxBytesReader(w, r.Body, maxShare)
 	err := r.ParseForm() // ParseMultipartForm alone would hide its error
 	if err == nil {
 		// Files up to this size stay in memory, so none is ever written to the disk.
-		err = r.ParseMultipartForm(maxBody) //nolint:gosec // the body is limited above
+		err = r.ParseMultipartForm(maxShare) //nolint:gosec // the body is limited above
 	}
 	if errors.Is(err, http.ErrNotMultipart) {
 		err = nil

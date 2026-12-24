@@ -74,11 +74,11 @@
       <button class="button button-small" type="submit">{{t "save"}}</button>
     </form>
   </section>
-  <section class="card-box" id="iphone">
+  {{if .IPhone}}<section class="card-box only-in-browser" id="iphone">
     <h2>{{t "iphone_title"}}</h2>
     <p>{{t "iphone_text"}}</p>
     <a class="button" href="https://github.com/TZdybel/dogear/blob/master/docs/iphone.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "iphone_guide"}}</a>
-  </section>
+  </section>{{end}}
   <section class="card-box">
     <h2>{{t "corgi_title"}}</h2>
     <p>{{t "corgi_text"}}</p>

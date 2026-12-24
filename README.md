@@ -133,7 +133,7 @@ your network to the internet, and your recipes stay when you change to one.
 |---|---|
 | [Installing Dogear](docs/install.md) | What you need, and the ways to run it |
 | [HTTPS](docs/https.md) | Installing Dogear on Android phones |
-| [iPhone](docs/iphone.md) | Sharing links from an iPhone |
+| [iPhone](docs/iphone.md) | Dogear on the Home Screen of an iPhone, and in its share menu |
 | [Using Dogear](docs/manual.md) | Everyday use, shopping lists, failed imports |
 | [Gemini](docs/gemini.md) | The key, limits, costs and what is sent to Google |
 | [Configuration](docs/configuration.md) | All variables and options |

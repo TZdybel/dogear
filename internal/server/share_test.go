@@ -29,8 +29,8 @@ const (
 	saidForeign  = "This request came from another website and was blocked."
 )
 
-// kinds are the two ways to send a form. Nobody knows for sure which one
-// Shortcuts takes, so everything must work with both.
+// kinds are the two ways to send a form. Shortcuts on a Mac takes the first one, and
+// nobody knows about an iPhone, so everything must work with both.
 var kinds = map[string]func(t *testing.T, f url.Values) (kind, body string){
 	"urlencoded": func(_ *testing.T, f url.Values) (string, string) {
 		return "application/x-www-form-urlencoded", f.Encode()
@@ -216,7 +216,7 @@ func TestShareFiles(t *testing.T) {
 			}
 			return w.WriteField("answer", "text")
 		})
-		if len(body) > maxBody {
+		if len(body) > maxShare {
 			t.Fatalf("%s: %d bytes don't fit", name, len(body))
 		}
 		said(t, post(h, "/share", kind, strings.NewReader(body), nil), http.StatusUnprocessableEntity, saidNoLink)
@@ -226,7 +226,7 @@ func TestShareFiles(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = io.WriteString(f, strings.Repeat("a", maxBody+1))
+		_, err = io.WriteString(f, strings.Repeat("a", maxShare+1))
 		return err
 	})
 	said(t, post(h, "/share", kind, strings.NewReader(body), nil), http.StatusRequestEntityTooLarge, saidTooLarge)
@@ -236,7 +236,7 @@ func TestShareFiles(t *testing.T) {
 func TestShareTooLarge(t *testing.T) {
 	st := openStore(t)
 	h := newTestServerWake(t, st, func() {})
-	f := fromShortcut("https://e.com/a " + strings.Repeat("a", maxBody))
+	f := fromShortcut("https://e.com/a " + strings.Repeat("a", maxShare))
 	eachKind(t, func(t *testing.T, post poster) {
 		said(t, post(h, "/share", f, nil), http.StatusRequestEntityTooLarge, saidTooLarge)
 	})
@@ -246,6 +246,31 @@ func TestShareTooLarge(t *testing.T) {
 		said(t, post(h, "/share", kind, struct{ io.Reader }{strings.NewReader(body)}, nil), http.StatusRequestEntityTooLarge, saidTooLarge)
 	}
 	wantLinks(t, st)
+}
+
+// TestShareFromSafari is what a Shortcut on a Mac really sent from Safari: the link,
+// the text of the whole page and the link again, to an address without "/share".
+func TestShareFromSafari(t *testing.T) {
+	st := openStore(t)
+	h := newTestServerWake(t, st, func() {})
+	const link = "https://example.com/"
+	page := strings.Repeat("Zażółć gęślą jaźń. https://ads.example/ 该域名仅用于\r\n", 3000)
+	form := url.Values{"text": {link + "\r\n" + page + "Learn more\r\n" + link}, "answer": {"text"}}
+	if n := len(form.Encode()); n < 4*maxBody {
+		t.Fatalf("the page has only %d bytes", n)
+	}
+	headers := map[string]string{"User-Agent": "BackgroundShortcutRunner/5114.0.6.204 CFNetwork/3896.200.61 Darwin/27.2.0", "Accept": "*/*", "Accept-Language": "pl-PL,pl;q=0.9"}
+	eachKind(t, func(t *testing.T, post poster) {
+		want := saidAdded
+		if list, _ := st.ListImports(context.Background(), 10); len(list) > 0 {
+			want = saidKnown
+		}
+		said(t, post(h, "/", form, headers), http.StatusOK, want)
+		said(t, post(h, "/share", form, headers), http.StatusOK, saidKnown)
+		// The plain address is no way in for other websites either.
+		said(t, post(h, "/", fromShortcut("https://evil.example/"), map[string]string{"Origin": "https://evil.example"}), http.StatusForbidden, saidForeign)
+	})
+	wantLinks(t, st, link)
 }
 
 func TestShareBrokenForm(t *testing.T) {
@@ -388,17 +413,33 @@ func TestShareTypedNames(t *testing.T) {
 	})
 }
 
+// TestSettingsLinkToShortcutGuide: only an iPhone needs the guide. The app from its Home
+// Screen looks the same to the server, so the styles hide it there.
 func TestSettingsLinkToShortcutGuide(t *testing.T) {
 	const guide = `href="https://github.com/TZdybel/dogear/blob/master/docs/iphone.md"`
+	agents := map[string]string{
+		"iPhone":  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1",
+		"Android": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Mobile Safari/537.36",
+		"Mac":     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15",
+	}
 	for lang, text := range map[string]string{"en": "How to set it up", "pl": "Jak go przygotować"} {
 		start := settings.Options{Start: map[settings.Key]string{settings.Language: lang}}
 		st := openStore(t)
-		wantText(t, body(t, newTestServerOptions(t, st, func(o *Options) { o.Settings = openSettings(t, st, start) }), "/settings", nil), guide, text)
-
-		r := httptest.NewRequest("GET", "/settings", nil)
-		r.Host = "192.168.1.10:8080"
-		rec := httptest.NewRecorder()
-		newBrowserOnlyServer(t, start).ServeHTTP(rec, r)
-		wantText(t, rec.Body.String(), guide, text)
+		for host, h := range map[string]http.Handler{
+			domain:              newTestServerOptions(t, st, func(o *Options) { o.Settings = openSettings(t, st, start) }),
+			"192.168.1.10:8080": newBrowserOnlyServer(t, start),
+		} {
+			for name, agent := range agents {
+				r := httptest.NewRequest("GET", "/settings", nil)
+				r.Host = host
+				r.Header.Set("User-Agent", agent)
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, r)
+				page, want := rec.Body.String(), name == "iPhone"
+				if rec.Code != http.StatusOK || strings.Contains(page, guide) != want || strings.Contains(page, text) != want || strings.Contains(page, "only-in-browser") != want {
+					t.Errorf("%s, %s, %s: %d, the guide should be there: %v", lang, host, name, rec.Code, want)
+				}
+			}
+		}
 	}
 }

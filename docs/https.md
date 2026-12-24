@@ -4,7 +4,7 @@ Dogear starts without any settings in **browser-only mode**: plain HTTP, opened
 at the computer's address, such as `http://192.168.1.10:8080`. That is enough to
 try it and to use the cookbook. To install it on an Android phone and to share
 links from there, you need HTTPS. An iPhone should need it for neither: see
-[Sharing from an iPhone](iphone.md).
+[Dogear on an iPhone](iphone.md).
 
 - [What works without HTTPS](#what-works-without-https)
 - [Choose a way](#choose-a-way)

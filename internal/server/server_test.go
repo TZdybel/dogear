@@ -399,7 +399,7 @@ func TestUnexpectedHostRejected(t *testing.T) {
 
 func TestBodyLimit(t *testing.T) {
 	h := newTestServer(t)
-	big := url.Values{"text": {strings.Repeat("a", maxBody+1)}}
+	big := url.Values{"text": {strings.Repeat("a", maxShare+1)}}
 	if rec := do(h, "POST", "/share", big, nil); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("got %d, want 413", rec.Code)
 	}

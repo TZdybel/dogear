@@ -22,8 +22,8 @@ On each phone, open Dogear's address in Chrome, then ⋮ → *Add to home screen
 **Install**. If Android asks about access to devices on the local
 network, allow it. Dogear then appears in the share menu of other apps.
 
-**On an iPhone,** links are shared through a Shortcut that you set up once.
-[Sharing from an iPhone](iphone.md) shows how, and how to put Dogear on the Home Screen.
+**On an iPhone,** add Dogear to the Home Screen in Safari. To have it in the share menu too,
+set up a Shortcut once. [Dogear on an iPhone](iphone.md) has all steps for both.
 
 You have to be in your home network, unless you use
 [Tailscale](https.md#tailscale).
@@ -130,7 +130,7 @@ counts at once and **for everyone at home**.
 - **Corgi**: *Tori*, the newer drawing, or *Dango*, the first one, looks over the
   pages. Each phone keeps its own choice.
 - **A copy of everything**: *Download ZIP* gives one file with all recipes, links
-  and pictures. *Load a ZIP* adds what is missing from such a file. It also takes
+  and pictures. *Load a file* adds what is missing from such a file. It also takes
   [recipes from another app](#bring-recipes-from-another-app).
 - **Recipes for another app**: *Download recipes* gives a file that other apps can load.
   See [Take recipes to another app](#take-recipes-to-another-app).
@@ -165,7 +165,7 @@ and without a review. They are not translated.
    tried in the apps. If one is different, please
    [open an issue](https://github.com/TZdybel/dogear/issues).
 
-3. **In Dogear**, tap *Load a ZIP* on the *Settings* page and choose the file as it is,
+3. **In Dogear**, tap *Load a file* on the *Settings* page and choose the file as it is,
    without unpacking it. The button also takes the `.json` of RecipeSage. Dogear finds out
    which app it is from. With many pictures this takes a few minutes. It goes on if you
    close the page after the file was sent.
@@ -304,7 +304,7 @@ What Tandoor leaves out:
 
 This was tried in December 2026 with Mealie 3.33, Tandoor 2.7 and Nextcloud Cookbook 0.11.
 
-Dogear can load such a file again with *Load a ZIP*, for example if someone sends you a
+Dogear can load such a file again with *Load a file*, for example if someone sends you a
 recipe.
 
 ## Shopping lists

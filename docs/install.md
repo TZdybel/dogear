@@ -31,8 +31,8 @@ Optional:
 | Imports | A [Gemini key](gemini.md#get-a-key) from Google, free of charge |
 | Installing Dogear on Android phones, and sharing links from them | [HTTPS](https.md), and an Android phone with Chrome and Google Play services |
 
-**iPhones** open Dogear in the browser and share links to it through a Shortcut, which
-should work without HTTPS too. [Sharing from an iPhone](iphone.md) shows how to set it up.
+**iPhones** can have Dogear on the Home Screen, and share links to it through a Shortcut.
+Both should work without HTTPS too. [Dogear on an iPhone](iphone.md) has all steps.
 
 ## Choose a way
 
@@ -129,8 +129,8 @@ recipes and keys. Here it runs as you do.
 
 1. Open *Settings* (the gear) and choose the language and the units.
 2. [Make a Gemini key](gemini.md) for imports.
-3. For Android phones, [set up HTTPS](https.md) and install Dogear on them. For iPhones,
-   [set up the Shortcut](iphone.md).
+3. For Android phones, [set up HTTPS](https.md) and install Dogear on them. On iPhones,
+   [add Dogear to the Home Screen and the share menu](iphone.md).
 4. Decide how you [back up your data](data.md), and try it once.
 
 **When something doesn't work,** look at the log first: `docker compose logs`, or

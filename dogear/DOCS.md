@@ -33,7 +33,7 @@ recipes, and the units. Two things are still missing, and both are optional:
 - **Android phones** can install Dogear and share links to it only with HTTPS.
 
 An **iPhone** shares links through a Shortcut, which should work without HTTPS too. See
-[Sharing from an iPhone](https://github.com/TZdybel/dogear/blob/master/docs/iphone.md).
+[Dogear on an iPhone](https://github.com/TZdybel/dogear/blob/master/docs/iphone.md).
 
 ## Imports: a Gemini API key
 

@@ -371,6 +371,8 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .sources label { display: flex; align-items: center; gap: .9rem; min-height: 3.6rem; padding: 0 1.1rem; margin-top: .6rem; border-radius: var(--radius); background: var(--card); font-weight: 650; cursor: pointer; box-shadow: 0 .15rem .7rem var(--shadow); }
 .sources label:has(:focus-visible) { outline: 3px solid var(--corgi); outline-offset: 2px; }
 .sources .i { color: var(--accent); }
+/* The app from the Home Screen: whoever has it needs no guide to it. */
+@media (display-mode: standalone) { .only-in-browser { display: none; } }
 @media (hover: hover) and (pointer: fine) { .sources .source-camera { display: none; } }
 .actions {
   position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1.4fr; gap: .7rem;

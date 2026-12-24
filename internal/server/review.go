@@ -268,8 +268,9 @@ func isRecipeText(typed string) bool {
 // shared. The link is usually inside "text"; "url" is empty on Android.
 //
 // A Shortcut on an iPhone sends the same, and answer=text to get one sentence
-// instead of a page. People have copies of it that can't be updated, so this
-// address and the fields "text" and "answer" must stay as they are.
+// instead of a page. People have copies of it that can't be updated, so both
+// addresses, "/share" and "/", and the fields "text" and "answer" must stay as they
+// are.
 func (s *server) handleShare(w http.ResponseWriter, r *http.Request) {
 	if !s.parseShare(w, r) {
 		return

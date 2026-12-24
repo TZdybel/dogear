@@ -370,6 +370,7 @@ type settingsPage struct {
 	Snapshot   string // when the last daily copy was made, or ""
 	YTDLP      string // its version, or ""
 	HasRecipes bool   // outside the trash
+	IPhone     bool   // the page was opened on one
 
 	Saved          string // the part of the page whose form was just saved
 	Languages      []option
