@@ -9,9 +9,16 @@ Instagram or Chrome on an Android phone, pick Dogear, and get a recipe draft to
 check and save. If the recipe is only in the video, Dogear has the video watched. The
 draft is in English or Polish, as you choose, whatever the language of the post.
 
+<p align="center">
+  <img src="docs/images/import.gif" width="280" alt="A short cooking video is uploaded. Dogear watches it and shows a draft with each amount marked. The amounts are confirmed, a photo is added and the recipe is saved.">
+</p>
+
+A real import of a short video made for this page, with the wait cut short. The
+pumpkin, onion and stock are only written on the screen, and the oil is only spoken.
+
 <p>
   <img src="docs/images/cookbook.jpg" width="32%" alt="The cookbook: round plates with photos, categories and ratings">
-  <img src="docs/images/recipe.jpg" width="32%" alt="A recipe page with its photo, rating, ingredients and steps">
+  <img src="docs/images/recipe.jpg" width="32%" alt="A recipe page with its times, servings, shopping list button and ingredients">
   <img src="docs/images/draft.jpg" width="32%" alt="An imported draft with marks on amounts that need a check">
 </p>
 
@@ -149,6 +156,10 @@ Most things are set in the app. The rest is in [Configuration](docs/configuratio
 - **Code, documentation or another language:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
 Dogear is a hobby project of one person, so an answer can take a while.
+
+**Made with AI:** most of the code and documentation was written with Claude, an AI
+assistant. One person decides what is built and tries it at home, and automatic tests
+and security scans run on every change.
 
 ## Disclaimer
 

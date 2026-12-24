@@ -321,6 +321,8 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .rating-row strong { font: 800 1.4rem/1.2 var(--title); }
 .rating-do { padding: .5rem 1.1rem; border-radius: 2rem; background: #fff; color: #2f4d00; font-weight: 750; }
 .scores { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; }
+/* Holds the hidden field, which else makes the page wider than a phone. */
+.scores label { position: relative; }
 .scores button, .scores label > span { display: grid; place-items: center; min-height: 3.1rem; padding: 0; border: 0; border-radius: 1rem; background: var(--card); font: 750 1.2rem var(--title); box-shadow: 0 .15rem .6rem var(--shadow); cursor: pointer; }
 .scores [aria-pressed], .scores :checked + span { background: var(--green); color: #fff; }
 .scores :focus-visible + span { outline: 3px solid var(--corgi); outline-offset: 2px; }
