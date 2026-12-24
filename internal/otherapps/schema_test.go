@@ -337,6 +337,17 @@ func TestByDogear(t *testing.T) {
 			t.Errorf("%s: %s", name, r.Title)
 		}
 	}
+	// Dogear writes no titles of steps, but another program can add some.
+	for steps, want := range map[string]string{
+		`{"@type":"HowToSection","name":"Dough:","itemListElement":[{"@type":"HowToStep","text":"1. Mix:"},"2. Rest"]},"Eat"`: "<Dough:>1. Mix: | 2. Rest | Eat",
+		`{"@type":"HowToStep","name":"Dough","text":"Mix"}`:                                                                   "<Dough>Mix",
+		`{"@type":"HowToSection","name":"Cake"},{"@type":"HowToSection","name":"Dough","itemListElement":["Mix"]}`:            "<Cake: Dough>Mix",
+		`"Mix",{"@type":"HowToSection","name":"Rest it","itemListElement":[]}`:                                                "Mix | <Rest it>",
+	} {
+		if r, _ := oneSchema(t, `"recipeInstructions":[`+steps+`],"dogear":{"made_by":"x"}`); spoken(r.Steps) != want {
+			t.Errorf("%s: %s, want %s", steps, spoken(r.Steps), want)
+		}
+	}
 	// Someone changed the servings, and put it into a program that writes plain texts.
 	if r, _ := oneSchema(t, own+`"recipeYield":4,"recipeInstructions":"1. Mix.\n2. Bake.","recipeIngredient":"7  Up\r\n 2 eggs\n  ## Dough\n1.000 g  Mehl\n","dogear":{"made_by":"x","no_servings":true,"no_amount":["7 Up","1.000 g Mehl"]}`); r.Servings != 4 || spoken(r.Steps) != "1. Mix.\n2. Bake." || written(r.Sections) != ": 7 Up* | 2 eggs; Dough: 1.000 g Mehl*" {
 		t.Errorf("changed: %+v", r)

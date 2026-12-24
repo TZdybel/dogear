@@ -308,14 +308,17 @@ func (m *schemaReading) steps() error {
 		m.recipe.Steps = stepsBy(schemaHeading, lines)
 		return nil
 	}
-	title := ""
+	var titles []string // as in stepsBy, none may get lost
 	for _, l := range lines {
 		if l.bold {
-			title = l.text
+			titles = append(titles, l.text)
 			continue
 		}
-		m.recipe.Steps = append(m.recipe.Steps, Step{title, l.text})
-		title = ""
+		m.recipe.Steps = append(m.recipe.Steps, Step{strings.Join(titles, ": "), l.text})
+		titles = nil
+	}
+	if titles != nil {
+		m.recipe.Steps = append(m.recipe.Steps, Step{Title: strings.Join(titles, ": ")})
 	}
 	return nil
 }

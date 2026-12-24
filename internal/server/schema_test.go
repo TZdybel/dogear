@@ -260,7 +260,7 @@ func TestExportedLines(t *testing.T) {
 }
 
 func TestSchemaNames(t *testing.T) {
-	long, emoji := strings.Repeat("Żurek i ", 25), strings.Repeat("🍕", 200)
+	long, emoji, bread := strings.Repeat("Żurek i ", 25), strings.Repeat("🍕", 200), strings.Repeat("パン", 100)
 	for name, c := range map[string][][3]string{ // title, name, folder ("=" is the one before)
 		"equal":        {{"Pancakes", "=", "="}, {"Pancakes", "Pancakes (2)", "="}, {"Pancakes", "Pancakes (3)", "="}},
 		"a real (2)":   {{"Pancakes", "=", "="}, {"Pancakes (2)", "=", "="}, {"Pancakes", "Pancakes (3)", "="}},
@@ -272,7 +272,9 @@ func TestSchemaNames(t *testing.T) {
 		"Windows":      {{"CON", "=", "_CON"}, {"con", "con (2)", "="}, {"Aux.b", "=", "_Aux.b"}, {"lpt1", "=", "_lpt1"}, {"Conchiglie", "=", "="}},
 		"only signs":   {{"🍕", "=", "="}, {"🍕", "🍕 (2)", "="}, {"🍔", "=", "="}, {"?", "=", "_"}, {"*", "* (3)", "_ (3)"}},
 		"long": {{long, strings.TrimSpace(string([]rune(long)[:100])), "="}, {long + "x", strings.TrimSpace(string([]rune(long)[:96])) + " (2)", "="},
-			{emoji, strings.Repeat("🍕", 100), strings.Repeat("🍕", 50)}, {emoji, strings.Repeat("🍕", 96) + " (2)", strings.Repeat("🍕", 49) + " (2)"}},
+			{emoji, strings.Repeat("🍕", 100), strings.Repeat("🍕", 50)}, {emoji, strings.Repeat("🍕", 96) + " (2)", strings.Repeat("🍕", 49) + " (2)"},
+			// Each letter has 3 bytes, so the limit is inside of one.
+			{bread, strings.Repeat("パン", 50), strings.Repeat("パン", 33)}, {bread, strings.Repeat("パン", 48) + " (2)", strings.Repeat("パン", 32) + "パ (2)"}},
 	} {
 		n := newSchemaNames()
 		folders := map[string]bool{}
@@ -352,6 +354,48 @@ func TestExportFailures(t *testing.T) {
 			t.Errorf("%s: log %s", path, &log)
 		}
 		log.Reset()
+	}
+}
+
+// passing is a store where something happens before the first recipe is read.
+type passing struct {
+	*store.Store
+	before func()
+}
+
+func (p *passing) GetRecipe(ctx context.Context, id int64) (*store.Recipe, error) {
+	if p.before != nil {
+		p.before()
+		p.before = nil
+	}
+	return p.Store.GetRecipe(ctx, id)
+}
+
+// TestExportWhileRecipesGo: a recipe that is thrown away during the export is left
+// out, and the file is whole.
+func TestExportWhileRecipesGo(t *testing.T) {
+	ctx := context.Background()
+	for name, forGood := range map[string]bool{"to the trash": false, "for good": true} {
+		st := openStore(t)
+		ids := add(t, st, &store.Recipe{Title: "a"}, &store.Recipe{Title: "b"}, &store.Recipe{Title: "c"})
+		set := openSettings(t, st, settings.Options{})
+		h := newTestServerOptions(t, st, func(o *Options) {
+			o.Settings, o.Store = set, &passing{Store: st, before: func() {
+				if err := st.TrashRecipe(ctx, ids[1], now); err != nil {
+					t.Error(err)
+				}
+				if !forGood {
+					return
+				}
+				if n, err := st.PurgeTrash(ctx, now.Add(time.Hour)); n != 1 || err != nil {
+					t.Errorf("%d recipes deleted, %v", n, err)
+				}
+			}}
+		})
+		files := slices.Sorted(maps.Keys(unpack(t, exported(t, h, "/export/recipes"))))
+		if want := []string{"a/recipe.json", "c/recipe.json"}; !slices.Equal(files, want) {
+			t.Errorf("%s: %v, want %v", name, files, want)
+		}
 	}
 }
 

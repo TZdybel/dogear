@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"image"
@@ -11,9 +12,11 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"reflect"
 	"regexp"
 	"slices"
@@ -467,6 +470,75 @@ func TestLoadedPictures(t *testing.T) {
 	pictures.saved = 0
 	if got := counts(t, h, data); got != "0 4 0 0" || pictures.saved != 0 {
 		t.Errorf("again: %s, %d pictures", got, pictures.saved)
+	}
+}
+
+// TestDamagedPicture: a picture that ends in the middle costs neither its recipe nor
+// the next one.
+func TestDamagedPicture(t *testing.T) {
+	st := openStore(t)
+	var log bytes.Buffer
+	h := newTestServerOptions(t, st, func(o *Options) { o.Logger = slog.New(slog.NewTextHandler(&log, nil)) })
+	whole := base64.StdEncoding.EncodeToString([]byte(photo(t)))
+	recipe := func(title, picture string) string {
+		return paprikaFile(t, map[string]any{"name": title, "ingredients": "salt", "directions": "Mix.", "photo_data": picture})
+	}
+	q := load(t, h, packInOrder(t, "a.paprikarecipe", recipe("damaged", whole[:40]+"*"+whole[40:]), "b.paprikarecipe", recipe("whole", whole)))
+	if q.Get("loaded") != "2" || q.Get("unread") != "0" || q.Get("broken") != "1" || !strings.Contains(log.String(), "a picture from another app is damaged") {
+		t.Errorf("%v, log %s", q, &log)
+	}
+	for _, r := range allRecipes(t, st) {
+		if (r.Cover != "") != (r.Title == "whole") {
+			t.Errorf("%s: %q", r.Title, r.Cover)
+		}
+	}
+}
+
+// smallDisk takes only a few bytes as one file, as the real one takes 1 GB.
+type smallDisk struct{ Videos }
+
+func (s smallDisk) Temp(r io.Reader, _ int64) (*os.File, int64, error) { return s.Videos.Temp(r, 10) }
+
+// TestFilesThatDoNotArrive: one that is too large or breaks off adds nothing, and the
+// next one can be loaded.
+func TestFilesThatDoNotArrive(t *testing.T) {
+	st := openStore(t)
+	set := openSettings(t, st, settings.Options{})
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = set })
+	kind, data := form(t, "copy", export(t, "a", ""))
+
+	small := newTestServerOptions(t, st, func(o *Options) { o.Settings, o.Videos = set, smallDisk{o.Videos} })
+	for name, c := range map[string]struct {
+		h      http.Handler
+		length int64
+	}{"the size says so": {h, maxCopy + formRoom + 1}, "no size": {small, -1}} {
+		for _, accept := range []string{"text/plain", ""} {
+			req := httptest.NewRequest("POST", "/settings/copy", bytes.NewReader(data))
+			req.Host, req.ContentLength = domain, c.length
+			req.Header.Set("Content-Type", kind)
+			req.Header.Set("Accept", accept)
+			rec := httptest.NewRecorder()
+			c.h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), "too large. Dogear takes files of up to 1 GB") || strings.Contains(rec.Body.String(), "<main") != (accept == "") {
+				t.Errorf("%s: %d %.200s", name, rec.Code, rec.Body)
+			}
+		}
+	}
+
+	s := httptest.NewServer(h)
+	conn, err := net.Dial("tcp", s.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = fmt.Fprintf(conn, "POST /settings/copy HTTP/1.1\r\nHost: %s\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n%s", domain, kind, len(data), data[:len(data)/2])
+	_ = conn.Close()
+	s.Close() // waits until the request has ended
+
+	if n := len(allRecipes(t, st)); n != 0 {
+		t.Errorf("%d recipes were added", n)
+	}
+	if got := counts(t, h, export(t, "a", "")); got != "1 0 0 0" {
+		t.Errorf("afterwards: %s", got)
 	}
 }
 
