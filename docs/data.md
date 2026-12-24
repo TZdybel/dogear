@@ -67,7 +67,9 @@ below. The older Windows PowerShell doesn't know `&&`.
 
 - **Export:** *Settings* → *Download ZIP* gives everything in a form that other
   programs can read: `dogear.json` and the pictures. It holds no keys or
-  settings.
+  settings. This is the copy, and the way to another Dogear. *Download recipes* on the
+  same page is only [for other apps](manual.md#take-recipes-to-another-app): it lacks the
+  trash, drafts and links under *To review*, ratings and more.
 - **Load a copy:** *Settings* → *Load a ZIP* reads such a file back in, also into
   a new or another Dogear. It only adds what is missing: nothing is changed,
   deleted or added twice, not even what is in the trash. Links that were in the

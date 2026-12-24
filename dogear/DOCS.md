@@ -127,9 +127,9 @@ Dogear also copies its database once a day into `snapshots` and keeps seven. The
 guide to [your data](https://github.com/TZdybel/dogear/blob/master/docs/data.md) tells how to go back to one
 of them, and how to open a backup on another computer.
 
-**Uninstalling the app deletes its data.** Make a backup first. An export from
-*Settings* can be loaded again as well, but it holds only recipes, links and
-pictures, not the configuration or the settings.
+**Uninstalling the app deletes its data.** Make a backup first. The file of
+*Settings* → *Download ZIP* can be loaded again as well, but it holds only recipes,
+links and pictures, not the configuration or the settings.
 
 Make a backup before every update. An older version cannot open data that a
 newer one has changed.

@@ -65,7 +65,7 @@ func TestPaprika(t *testing.T) {
 	want := `{File:Soup.paprikarecipe Title:Soup Description:Good.
 Very. Source:https://e.com/soup Created:2022-01-04 14:32:18 +0000 UTC Servings:4 Prep:10 Cook:75 Stars:4 Labels:[Suppen Soup] Sections:[{Name:for the soup Lines:[{Text:2 EL Mehl AsWritten:false} {Text:0,25l Milch AsWritten:false}] Step:0}] Steps:[{Title: Text:Mix.} {Title: Text:Cook.}] Notes:Use milk.
 
-Freeze. Calories:Calories: 718; Total Fat: 40 g Facts:[{Kind:yield Text:Servings: 4} {Kind:prep_time Text:10 mins} {Kind:cook_time Text:1 hr 15 mins} {Kind:total_time Text:2 hours} {Kind:source Text:Chefkoch.de} {Kind:nutrition Text:Calories: 718; Total Fat: 40 g} {Kind:difficulty Text:Easy}] Picture:<nil>}`
+Freeze. Calories:Calories: 718; Total Fat: 40 g Facts:[{Kind:yield Text:Servings: 4} {Kind:prep_time Text:10 mins} {Kind:cook_time Text:1 hr 15 mins} {Kind:total_time Text:2 hours} {Kind:source Text:Chefkoch.de} {Kind:nutrition Text:Calories: 718; Total Fat: 40 g} {Kind:difficulty Text:Easy}] Picture:<nil> Language: FromDogear:false}`
 	if got := fmt.Sprintf("%+v", r); got != want || len(lost) != 0 {
 		t.Errorf("got\n%s\nwant\n%s\nlost %v", got, want, lost)
 	}

@@ -175,7 +175,7 @@ func (m *paprikaReading) photoNumber(o object, name string) int {
 // paprikaFile is the unpacked JSON of a recipe. It goes through it once and stops
 // at each picture, so that no picture has to be in memory.
 type paprikaFile struct {
-	in     *bufio.Reader
+	jsonTexts
 	close  func() error
 	text   []byte // the JSON so far without the pictures
 	depth  int
@@ -184,7 +184,6 @@ type paprikaFile struct {
 		key      string // of the value that is read
 	}
 	keyNext bool // the next text is a key
-	escaped bool // the next byte of the text belongs to a backslash
 }
 
 var errDamagedPhoto = errors.New("a damaged picture")
@@ -205,7 +204,7 @@ func openPaprika(f entry, packed, unpacked *int64) (*paprikaFile, error) {
 		_ = in.Close()
 		return nil, fmt.Errorf("not gzip: %w", err)
 	}
-	return &paprikaFile{in: bufio.NewReaderSize(limit(z, unpacked), 64<<10), close: in.Close}, nil
+	return &paprikaFile{jsonTexts: jsonTexts{in: bufio.NewReaderSize(limit(z, unpacked), 64<<10)}, close: in.Close}, nil
 }
 
 func (p *paprikaFile) Close() error { return p.close() }
@@ -244,7 +243,7 @@ func openPhoto(f entry, n int) (io.ReadCloser, error) {
 	return struct {
 		io.Reader
 		io.Closer
-	}{base64.NewDecoder(base64.RawStdEncoding, &photoText{file: p}), p}, nil
+	}{base64.NewDecoder(base64.RawStdEncoding, &photoText{file: &p.jsonTexts}), p}, nil
 }
 
 // goTo reads up to the text of picture n.
@@ -338,10 +337,17 @@ func (p *paprikaFile) copyText() error {
 	return nil
 }
 
+// jsonTexts reads the texts in a JSON that can be too large for the memory. Each one
+// has begun already.
+type jsonTexts struct {
+	in      *bufio.Reader
+	escaped bool // the next byte of the text belongs to a backslash
+}
+
 // skip reads to the end of a text and says how long it was.
-func (p *paprikaFile) skip() (size int, err error) {
+func (j *jsonTexts) skip() (size int, err error) {
 	for {
-		part, last, err := p.part()
+		part, last, err := j.part()
 		size += len(part)
 		if last || err != nil {
 			return size, err
@@ -351,8 +357,8 @@ func (p *paprikaFile) skip() (size int, err error) {
 
 // part returns the next part of a text as it is in the JSON, valid until more is
 // read. last is set if the text ends there.
-func (p *paprikaFile) part() (part []byte, last bool, err error) {
-	part, err = p.in.ReadSlice('"')
+func (j *jsonTexts) part() (part []byte, last bool, err error) {
+	part, err = j.in.ReadSlice('"')
 	if err != nil && !errors.Is(err, bufio.ErrBufferFull) {
 		if errors.Is(err, io.EOF) {
 			err = io.ErrUnexpectedEOF
@@ -361,8 +367,8 @@ func (p *paprikaFile) part() (part []byte, last bool, err error) {
 	}
 	at := 0 // what is before is plain or belongs to a backslash
 	for at < len(part) {
-		if p.escaped {
-			p.escaped = false
+		if j.escaped {
+			j.escaped = false
 			at++
 			continue
 		}
@@ -371,7 +377,7 @@ func (p *paprikaFile) part() (part []byte, last bool, err error) {
 			break
 		}
 		at += next + 1
-		p.escaped = true
+		j.escaped = true
 	}
 	if at < len(part) && part[len(part)-1] == '"' {
 		return part[:len(part)-1], true, nil
@@ -382,7 +388,7 @@ func (p *paprikaFile) part() (part []byte, last bool, err error) {
 // photoText is the base64 of a picture without line breaks, the signs at its end and
 // the backslashes that a Mac writes before each slash.
 type photoText struct {
-	file   *paprikaFile
+	file   *jsonTexts
 	part   []byte
 	last   bool
 	escape []byte // what belongs to a backslash so far

@@ -105,15 +105,20 @@ func heading(text string, bold bool) (name string, ok bool) {
 	return name, ok && name != "" && !startsWithNumber(name)
 }
 
+// headingRule finds the name in a line that is a heading, as the function heading.
+type headingRule func(text string, bold bool) (name string, ok bool)
+
 // sectionsOf makes ingredients of lines.
-func sectionsOf(lines []textLine) []Section {
+func sectionsOf(lines []textLine) []Section { return sectionsBy(heading, lines) }
+
+func sectionsBy(heading headingRule, lines []textLine) []Section {
 	all := make([]textLine, 0, len(lines))
 	for _, l := range lines {
 		if l.text = oneLine(clean(l.text)); l.text != "" {
 			all = append(all, l)
 		}
 	}
-	isList := allNumbered(all)
+	isList := allNumbered(heading, all)
 	sections := []Section{{}}
 	for _, l := range all {
 		n, rest := numbered(l.text)
@@ -139,7 +144,7 @@ func sectionsOf(lines []textLine) []Section {
 // allNumbered reports whether the ingredients count 1, 2, 3, again from 1 below a
 // heading if they like. Only then is it sure that "2. 100 g flour" is not 2 of
 // something.
-func allNumbered(lines []textLine) bool {
+func allNumbered(heading headingRule, lines []textLine) bool {
 	count, last, first := 0, 0, true
 	for _, l := range lines {
 		n, rest := numbered(l.text)
@@ -160,7 +165,9 @@ func allNumbered(lines []textLine) bool {
 
 // stepsOf makes steps of lines. Their numbers go, because the page gives them new
 // ones. People forget some or use one twice, but "350. Bake" is no number of a step.
-func stepsOf(lines []textLine) (steps []Step) {
+func stepsOf(lines []textLine) []Step { return stepsBy(heading, lines) }
+
+func stepsBy(heading headingRule, lines []textLine) (steps []Step) {
 	last := 0
 	var titles []string
 	for _, l := range lines {

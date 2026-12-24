@@ -369,6 +369,7 @@ type settingsPage struct {
 	Error      string
 	Snapshot   string // when the last daily copy was made, or ""
 	YTDLP      string // its version, or ""
+	HasRecipes bool   // outside the trash
 
 	Saved          string // the part of the page whose form was just saved
 	Languages      []option

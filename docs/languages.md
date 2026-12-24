@@ -60,6 +60,10 @@ is written `\"`.
 6. `categories_not_offered` is for a language that has one word for two categories. It
    lists those that the form leaves out. In Polish it is `"lunch"`, because "obiad" is
    both lunch and dinner. Otherwise it is `"-"`.
+7. The names of the categories (`category_breakfast` and the others) must also be in the list
+   `categoryNames` in `internal/server/otherapps.go`. Otherwise recipes that were
+   downloaded for other apps lose their categories when Dogear loads them. A test tells
+   which ones are missing.
 
 That is all. Dogear finds the file by itself, and *Settings* offers the language.
 [Run the tests](#run-the-tests), then [look at it](#try-it).

@@ -94,8 +94,7 @@ type (
 // handleExport sends everything in one ZIP. It is put together while it is
 // being sent, one recipe and one picture at a time.
 func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-		http.Error(w, s.tr().T("error_forbidden"), http.StatusForbidden)
+	if s.refuseCrossSite(w, r) {
 		return
 	}
 	if !s.exporting.TryLock() {
@@ -119,6 +118,16 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 		panic(http.ErrAbortHandler) // the browser must not take half a file for a whole one
 	}
 	s.Logger.Info("exported", "recipes", len(ids), "pictures", pictures)
+}
+
+// refuseCrossSite answers requests that come from another website. A browser would not
+// show it the file, but it could keep Dogear busy.
+func (s *server) refuseCrossSite(w http.ResponseWriter, r *http.Request) bool {
+	if r.Header.Get("Sec-Fetch-Site") != "cross-site" {
+		return false
+	}
+	http.Error(w, s.tr().T("error_forbidden"), http.StatusForbidden)
+	return true
 }
 
 func (s *server) export(ctx context.Context, w io.Writer, ids []int64, now time.Time) (pictures int, err error) {

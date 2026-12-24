@@ -103,6 +103,12 @@
       {{template "upload-state" (t "copy_saving")}}
     </form>
   </section>
+  {{if .HasRecipes}}<section class="card-box" id="other-apps">
+    <h2>{{t "export_recipes_title"}}</h2>
+    <p>{{t "export_recipes_text"}}</p>
+    <p>{{t "export_recipes_no_backup"}}</p>
+    <a class="button" href="/export/recipes" download>{{template "icon" "download"}}{{t "export_recipes_button"}}</a>
+  </section>{{end}}
   <section class="card-box">
     <h2>{{t "snapshots_title"}}</h2>
     <p>{{if .Snapshot}}{{t "snapshots_last" "Time" .Snapshot}}{{else}}{{t "snapshots_none"}}{{end}}</p>

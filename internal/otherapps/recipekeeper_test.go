@@ -96,7 +96,7 @@ func TestRecipeKeeper(t *testing.T) {
 			<meta content="0" itemprop="recipeNutProtein"><meta content="106.5" itemprop="recipeNutCholesterol"><meta content="5 mg" itemprop="recipeNutSodium"><img src="images/a_0.jpg" itemprop=photo0 /><img src="images/a_1.jpg" itemprop=photo1 /><hr />`)
 	r.Picture = nil
 	want := `{File:recipes.html, recipe 1: Tom & Jerry's Soup Title:Tom & Jerry's Soup Description: Source:https://e.com/a?b=1&c=2 Created:0001-01-01 00:00:00 +0000 UTC Servings:4 Prep:65 Cook:10 Stars:4 Labels:[Lunch Main Dish Fish Best] Sections:[{Name:Sauce Lines:[{Text:½ cup milk AsWritten:false} {Text:salt AsWritten:false}] Step:0}] Steps:[{Title: Text:Mix all.} {Title: Text:Cook.}] Notes:Use milk.
-Freeze <b>. Calories:330.6 kcal Facts:[{Kind:yield Text:4 servings} {Kind:nutrition Text:serving size 1 bowl, protein 0 g, fat 21.5 g, cholesterol 106.5 mg, sodium 5 mg}] Picture:<nil>}`
+Freeze <b>. Calories:330.6 kcal Facts:[{Kind:yield Text:4 servings} {Kind:nutrition Text:serving size 1 bowl, protein 0 g, fat 21.5 g, cholesterol 106.5 mg, sodium 5 mg}] Picture:<nil> Language: FromDogear:false}`
 	if got := fmt.Sprintf("%+v", r); got != want || len(lost) != 0 {
 		t.Errorf("got\n%s\nwant\n%s\nlost %v", got, want, lost)
 	}

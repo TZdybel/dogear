@@ -573,6 +573,14 @@ func (l *Language) Format(p Parts) Line {
 // String is the whole line as text.
 func (l *Language) String(p Parts) string { return l.Format(p).text() }
 
+// Typed is String with a plain hyphen in a range, as people type it. Other programs
+// read "2-3", but not always "2–3".
+func (l *Language) Typed(p Parts) string {
+	line := l.Format(p)
+	line.Amount = strings.ReplaceAll(line.Amount, "–", "-")
+	return line.text()
+}
+
 func (line Line) text() string {
 	if line.Remark != "" {
 		line.Remark = "(" + line.Remark + ")"

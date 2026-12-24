@@ -189,6 +189,8 @@ func New(opts Options) (http.Handler, error) {
 	handle("GET /settings", (*server).handleSettings)
 	handle("POST /settings", (*server).handleSaveSettings)
 	handle("GET /export", (*server).handleExport)
+	handle("GET /export/recipes", (*server).handleExportRecipes)
+	handle("GET /recipes/{id}/export", (*server).handleExportRecipe)
 	handle("POST /settings/copy", (*server).handleCopy)
 	handle("POST /settings/corgi", (*server).handleCorgi)
 	handle("POST /pictures", (*server).handleUpload)

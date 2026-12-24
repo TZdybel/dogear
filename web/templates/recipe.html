@@ -40,6 +40,7 @@
     {{if .SourceURL}}
     <p class="source muted"><a href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{.SourceHost}}</a></p>
     {{end}}
+    <p class="source muted"><a href="/recipes/{{.ID}}/export" download>{{template "icon" "download"}}{{t "export_recipe"}}</a></p>
     <form method="post" action="/recipes/{{.ID}}/trash">
       <button class="text-button danger" type="submit">{{template "icon" "trash"}}{{t "move_to_trash"}}</button>
     </form>

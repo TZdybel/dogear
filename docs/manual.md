@@ -9,6 +9,7 @@ it is in [Installing Dogear](install.md), and what phones need is in
 - [Units and cups](#units-and-cups)
 - [Settings](#settings)
 - [Bring recipes from another app](#bring-recipes-from-another-app)
+- [Take recipes to another app](#take-recipes-to-another-app)
 - [Shopping lists](#shopping-lists)
 - [When an import fails](#when-an-import-fails)
 
@@ -131,6 +132,8 @@ counts at once and **for everyone at home**.
 - **A copy of everything**: *Download ZIP* gives one file with all recipes, links
   and pictures. *Load a ZIP* adds what is missing from such a file. It also takes
   [recipes from another app](#bring-recipes-from-another-app).
+- **Recipes for another app**: *Download recipes* gives a file that other apps can load.
+  See [Take recipes to another app](#take-recipes-to-another-app).
 
 Keys, the domain, HTTPS and the time zone are not on this page. They are set where Dogear is
 started: see [Configuration](configuration.md) or, in Home
@@ -139,9 +142,11 @@ Assistant, the app's *Configuration* tab.
 ## Bring recipes from another app
 
 Dogear reads the exports of [Mealie](https://mealie.io),
-[Paprika](https://www.paprikaapp.com), [Recipe Keeper](https://recipekeeperonline.com) and
-[Tandoor](https://tandoor.dev). The recipes go straight to the cookbook, without the AI and
-without a review. They are not translated.
+[Paprika](https://www.paprikaapp.com), [Recipe Keeper](https://recipekeeperonline.com),
+[Tandoor](https://tandoor.dev),
+[Nextcloud Cookbook](https://apps.nextcloud.com/apps/cookbook) and
+[RecipeSage](https://recipesage.com). The recipes go straight to the cookbook, without the AI
+and without a review. They are not translated.
 
 1. **In Dogear**, open *Settings* and tap *Download ZIP*. Loading can't be undone, and
    this file has everything as it was before.
@@ -153,14 +158,17 @@ without a review. They are not translated.
    | Paprika | On a phone: *Settings* → *Export Recipes*. On a computer: *File* → *Export*. Choose *Paprika Recipe Format*, not HTML, and in Paprika 4 *All Cookbooks*. The file ends in `.paprikarecipes`. On Android it is in *Downloads*. |
    | Recipe Keeper | *Settings* → *Import/Export*. Under *Export recipes to*, choose *Recipe Keeper .zip file*. |
    | Tandoor | *Settings* → *Export*. Choose the type *Tandoor*, tick *All Recipes* and tap *Export*, then *Download* within 10 minutes. |
+   | Nextcloud Cookbook | In *Files*, download the folder with the recipes. It is called *Recipes*, in your language, unless you chose another one. It arrives as a ZIP. |
+   | RecipeSage | *Settings* → *Export* → *Export to JSON-LD (.json)*. |
 
-   The ways in Paprika and Recipe Keeper are from descriptions and were not tried in the
-   apps. If one is different, please
+   The ways in Paprika, Recipe Keeper and RecipeSage are from descriptions and were not
+   tried in the apps. If one is different, please
    [open an issue](https://github.com/TZdybel/dogear/issues).
 
 3. **In Dogear**, tap *Load a ZIP* on the *Settings* page and choose the file as it is,
-   without unpacking it. Dogear finds out which app it is from. With many pictures this
-   takes a few minutes. It goes on if you close the page after the file was sent.
+   without unpacking it. The button also takes the `.json` of RecipeSage. Dogear finds out
+   which app it is from. With many pictures this takes a few minutes. It goes on if you
+   close the page after the file was sent.
 
 A file can have up to 1 GB and 2,000 recipes. If yours has more, export the recipes in
 several parts, such as 500 at a time.
@@ -232,11 +240,72 @@ plans, shopping lists, files and recipes inside a step, and recipes that only po
 file such as a PDF. These recipes are at the top of the cookbook too. In Dogear's log, an
 unreadable recipe has its number in Tandoor: `12.zip` is the one with 12 in its address.
 
+### From Nextcloud Cookbook
+
+`## Sauce` among the ingredients starts a section, and among the steps it becomes the title of
+the next one. Lines are read as described for [Paprika](#from-paprika). Most ratings in these
+files are not yours: they are the average of the website that a recipe came from. They go into
+the original text, together with the tools and the total time.
+
+### From RecipeSage
+
+`[Sauce]` starts a section. RecipeSage has no cooking time, so only the total time is there, in
+the original text. The person or website that a recipe is from is there too.
+
+**Pictures** come along if you host RecipeSage yourself. An export of recipesage.com has only
+links to them, and Dogear doesn't follow these.
+
+Dogear was not tested with a real export of RecipeSage. If yours doesn't load, please
+[open an issue](https://github.com/TZdybel/dogear/issues).
+
 ### From other apps
+
+Dogear also reads other `.json` files with recipes in the format of
+[schema.org](https://schema.org/Recipe), and ZIP files with a `recipe.json` for each recipe.
 
 As far as we know, ReciMe, Samsung Food and BigOven can't export all recipes into one file
 (looked up in December 2026). For these and other apps, [share](#everyday-use) the link of a
 recipe with Dogear, or copy its text and paste it.
+
+## Take recipes to another app
+
+*Settings* → *Download recipes* gives a ZIP file with all recipes and their pictures. For a
+single recipe, tap *Download for another app* at the bottom of its page. The file has the
+layout of Nextcloud Cookbook and the open format of [schema.org](https://schema.org/Recipe).
+
+**It is not a backup and not the way to another Dogear.** The trash, drafts and links
+under *To review*, ratings, the original text and the marks of amounts that nobody checked
+are missing. For both, use *Download ZIP*: see [Your data](data.md).
+
+| App | How to load the file |
+|---|---|
+| Mealie | Open your profile, then *Data Migrations*, and choose *Nextcloud Cookbook*. |
+| Tandoor | **+** → *Import* → *App* → *Nextcloud Cookbook*. |
+| Nextcloud Cookbook | Unpack the file and copy the folders in it into the folder with your recipes. |
+
+What to know:
+
+- Your notes are in the file, as the description. Think of that before you send a recipe to
+  someone.
+- Amounts are metric, whatever the units in the settings are. A guess looks like any other
+  amount.
+- A recipe without servings says 1, because Tandoor needs a number.
+- If several recipes have the same title, they get a number: "Pancakes" and "Pancakes (2)".
+  Otherwise Mealie would drop one of them without a word.
+- The names of sections are lines that begin with `##`. All three apps show them as headings.
+
+What Tandoor leaves out:
+
+- the picture, if the title has a character that can't be in the name of a folder, such as
+  `/`, `:`, `?` or `"`
+- the link and the times, if a recipe has neither a picture nor the author's calories
+- notes of more than 500 characters
+- everything, if there are more than about 1,000 recipes with pictures in the file
+
+This was tried in December 2026 with Mealie 3.33, Tandoor 2.7 and Nextcloud Cookbook 0.11.
+
+Dogear can load such a file again with *Load a ZIP*, for example if someone sends you a
+recipe.
 
 ## Shopping lists
 

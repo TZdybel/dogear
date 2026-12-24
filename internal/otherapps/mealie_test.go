@@ -421,7 +421,7 @@ func TestOtherFields(t *testing.T) {
 Very. Source:Grandma's book Created:0001-01-01 00:00:00 +0000 UTC Servings:0 Prep:0 Cook:0 Stars:0 Labels:[Breakfast quick] Sections:[{Name: Lines:[{Text:1 butter AsWritten:false}] Step:0}] Steps:[{Title: Text:Cook.}] Notes:Tip
 Use milk.
 
-Freeze. Calories:350 kcal Facts:[{Kind:substitutes Text:butter: margarine, or oil; nothing} {Kind:tools Text:Pan, Bowl} {Kind:nutrition Text:protein 10, fat 12 g} {Kind:comments Text:Great!}] Picture:<nil>}`
+Freeze. Calories:350 kcal Facts:[{Kind:substitutes Text:butter: margarine, or oil; nothing} {Kind:tools Text:Pan, Bowl} {Kind:nutrition Text:protein 10, fat 12 g} {Kind:comments Text:Great!}] Picture:<nil> Language: FromDogear:false}`
 	if got := fmt.Sprintf("%+v", r); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

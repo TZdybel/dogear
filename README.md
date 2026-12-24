@@ -26,15 +26,16 @@ pumpkin, onion and stock are only written on the screen, and the oil is only spo
 
 - **Imports** from TikTok, Instagram, web pages, pasted text and uploaded videos. What
   the AI guessed or only heard is marked until someone has checked it.
-- **Recipes from Mealie, Paprika, Recipe Keeper and Tandoor** can be
-  [loaded](docs/manual.md#bring-recipes-from-another-app) in one go.
+- **Recipes from Mealie, Paprika, Recipe Keeper, Tandoor, Nextcloud Cookbook and
+  RecipeSage** can be [loaded](docs/manual.md#bring-recipes-from-another-app) in one go.
 - **A cookbook for everyone at home:** search, categories, ratings from 0 to 10, notes,
   pictures and a trash.
 - **Servings** scale the amounts, and one setting switches between metric and imperial.
 - **Calories, protein, fat and carbohydrates** are estimated for each recipe.
 - **Shopping lists** go to any app through the share menu, or to Home Assistant.
-- **Your data stays yours:** one folder, a daily copy, and an export that other programs
-  can read.
+- **Your data stays yours:** one folder, a daily copy, and recipes can
+  [leave](docs/manual.md#take-recipes-to-another-app) for Mealie, Tandoor and Nextcloud
+  Cookbook.
 
 It is one container for `amd64` and `arm64`: an ordinary PC, a small server or a
 Raspberry Pi. It also runs as a Home Assistant app.

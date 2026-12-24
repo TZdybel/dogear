@@ -47,7 +47,7 @@ func TestTandoor(t *testing.T) {
 	want := `{File:1.zip Title:Soup Description:**Good** Source:https://e.com/x Created:0001-01-01 00:00:00 +0000 UTC Servings:4 Prep:20 Cook:35 Stars:0 Labels:[Main Zupy] Sections:[{Name: Lines:[{Text:500 g flour (sifted) AsWritten:false}] Step:0}] Steps:[{Title:Dough (10 min) Text:Mix.
 
 1. knead
-2. rest} {Title:5 min Text:} {Title:Rest Text:}] Notes: Calories:500 kcal Facts:[{Kind:nutrition Text:protein 12.5 g, fat 3.33 g, carbohydrate 70 g, source: me}] Picture:<nil>}`
+2. rest} {Title:5 min Text:} {Title:Rest Text:}] Notes: Calories:500 kcal Facts:[{Kind:nutrition Text:protein 12.5 g, fat 3.33 g, carbohydrate 70 g, source: me}] Picture:<nil> Language: FromDogear:false}`
 	if got := fmt.Sprintf("%+v", r); got != want || len(lost) != 0 {
 		t.Errorf("got\n%s\nwant\n%s\nlost %v", got, want, lost)
 	}

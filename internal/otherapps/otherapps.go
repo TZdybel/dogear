@@ -68,11 +68,13 @@ var (
 )
 
 // Names has the names of the apps, by the code in Export.
-var Names = map[string]string{mealie: "Mealie", paprika: "Paprika", recipeKeeper: "Recipe Keeper", tandoor: "Tandoor"}
+var Names = map[string]string{
+	mealie: "Mealie", paprika: "Paprika", recipeKeeper: "Recipe Keeper", tandoor: "Tandoor", nextcloud: "Nextcloud Cookbook", recipeSage: "RecipeSage",
+}
 
 // Export is what a file holds.
 type Export struct {
-	App     string // a key of Names
+	App     string // a key of Names, or Schema
 	Recipes []Recipe
 	Failed  []Failure
 	// Lost says in how many recipes a field had something that can't be read.
@@ -188,6 +190,12 @@ type Recipe struct {
 	Facts       []Fact
 	// Picture opens the picture. It is nil if there is none.
 	Picture func() (io.ReadCloser, error)
+	// Language is a code such as "en-US" if the file has one. The lines can still tell
+	// another one.
+	Language string
+	// FromDogear says that Dogear wrote the recipe for other apps. Its link and
+	// language are right as they are, and the amounts depend on the language.
+	FromDogear bool
 }
 
 // size counts everything that a file can have any number of, and the bytes of all
@@ -269,6 +277,9 @@ const (
 func Read(ctx context.Context, file io.ReaderAt, size int64) (*Export, error) {
 	z, err := zip.NewReader(file, size)
 	if err != nil {
+		if isJSON(file, size) {
+			return firstOf(ctx, nil, func(ctx context.Context, _ []entry) (*Export, error) { return readSchemaJSON(ctx, file, size) })
+		}
 		if !isGzip(file) {
 			return nil, fmt.Errorf("%w: %w", ErrUnknown, err)
 		}
@@ -289,7 +300,7 @@ func Read(ctx context.Context, file io.ReaderAt, size int64) (*Export, error) {
 		return nil, fmt.Errorf("%w: %d files", ErrTooMuch, len(z.File))
 	}
 	// Mealie is first: its export can have files of the others as attachments.
-	return firstOf(ctx, files, readMealie, readPaprika, readRecipeKeeper, readTandoor)
+	return firstOf(ctx, files, readMealie, readPaprika, readRecipeKeeper, readTandoor, readSchemaZIP)
 }
 
 func isGzip(file io.ReaderAt) bool {

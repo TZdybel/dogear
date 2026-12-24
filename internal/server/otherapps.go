@@ -65,8 +65,12 @@ func (s *server) loadRecipes(ctx context.Context, e *otherapps.Export) (done loa
 			continue
 		}
 		_, link := share.FindURL(r.Source)
+		link = address(share.Clean(link))
+		if r.FromDogear && webAddress(r.Source) {
+			link = r.Source // as someone typed it
+		}
 		found = append(found, r)
-		recipes = append(recipes, store.Recipe{Title: cleanLine(r.Title, 200), SourceURL: address(share.Clean(link))})
+		recipes = append(recipes, store.Recipe{Title: cleanLine(r.Title, 200), SourceURL: link})
 	}
 	// First without the pictures, to store only those that are needed.
 	known, err := s.Store.KnownRecipes(ctx, recipes)
@@ -145,7 +149,7 @@ func (s *server) loadPicture(open func() (io.ReadCloser, error)) (string, error)
 // tidy takes out of all texts what can't be seen, and lines and steps that are
 // empty then.
 func tidy(r *otherapps.Recipe) {
-	line := func(s string) string { return strings.Join(strings.Fields(plainText(s)), " ") }
+	line := plainLine
 	r.Title, r.Description, r.Source, r.Notes, r.Calories = line(r.Title), plainText(r.Description), line(r.Source), plainText(r.Notes), line(r.Calories)
 	for i, label := range r.Labels {
 		r.Labels[i] = line(label)
@@ -198,6 +202,8 @@ func (s *server) sectionName(sec *otherapps.Section, numbers []int) string {
 	return s.tr().T("step") + " " + strconv.Itoa(n)
 }
 
+func plainLine(s string) string { return strings.Join(strings.Fields(plainText(s)), " ") }
+
 // plainText leaves out control characters and invisible ones, but keeps line
 // breaks.
 func plainText(s string) string {
@@ -239,7 +245,11 @@ func (s *server) fill(out *store.Recipe, r *otherapps.Recipe) error {
 			lines = append(lines, line.Text)
 		}
 	}
-	out.Language = s.recipeLanguage(lines, "")
+	language := s.languageCode(r.Language)
+	asWritten := r.FromDogear && language == "" // "1,500 g" could be read wrong
+	if out.Language = language; !r.FromDogear || asWritten {
+		out.Language = s.recipeLanguage(lines, language)
+	}
 	var numbers []int
 	for _, step := range r.Steps {
 		numbers = append(numbers, len(out.Steps)+1)
@@ -250,10 +260,9 @@ func (s *server) fill(out *store.Recipe, r *otherapps.Recipe) error {
 	for _, sec := range r.Sections {
 		section := store.Section{Name: cleanLine(s.sectionName(&sec, numbers), ingredient.MaxLine)}
 		for _, line := range sec.Lines {
-			text := cleanLine(line.Text, ingredient.MaxLine)
-			p := s.lines(out.Language).Parse(text)
-			if line.AsWritten && p.Amount != nil {
-				p = ingredient.Parts{Name: text, Original: text}
+			p := readLine(s.lines(out.Language), line.Text)
+			if (line.AsWritten || asWritten) && p.Amount != nil {
+				p = ingredient.Parts{Name: p.Original, Original: p.Original}
 			}
 			section.Ingredients = append(section.Ingredients, store.Ingredient{Parts: p})
 		}
@@ -263,6 +272,24 @@ func (s *server) fill(out *store.Recipe, r *otherapps.Recipe) error {
 		return fmt.Errorf("too long for the form: %d bytes", n)
 	}
 	return nil
+}
+
+// readLine reads an ingredient from a file. The export for other apps does the same
+// to find out what would come back.
+func readLine(l *ingredient.Language, text string) ingredient.Parts {
+	return l.Parse(cleanLine(text, ingredient.MaxLine))
+}
+
+// languageCode finds the recipe language for a code such as "en-US", or "".
+func (s *server) languageCode(tag string) string {
+	tag = strings.ToLower(tag)
+	short, _, _ := strings.Cut(tag, "-")
+	for _, code := range []string{tag, short} {
+		if s.ingredients[code] != nil {
+			return code
+		}
+	}
+	return ""
 }
 
 // splitStep divides a text that is too long for one step, where a line or at least

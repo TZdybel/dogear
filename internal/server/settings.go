@@ -72,8 +72,10 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 	if q := r.URL.Query(); q.Has("loaded") {
 		n := func(name string) int { n, _ := strconv.Atoi(q.Get(name)); return n }
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_copy", "Recipes", n("loaded"), "Links", n("links"))}
-		if app := otherapps.Names[q.Get("app")]; app != "" {
-			p.Flash.Text = t.T("flash_loaded", "App", app, "Recipes", n("loaded"))
+		if app := q.Get("app"); otherapps.Names[app] != "" {
+			p.Flash.Text = t.T("flash_loaded", "App", otherapps.Names[app], "Recipes", n("loaded"))
+		} else if app == otherapps.Schema {
+			p.Flash.Text = t.T("flash_loaded_recipes", "Recipes", n("loaded"))
 		}
 		if known := n("known"); known > 0 {
 			p.Flash.Text += " " + t.T("flash_copy_known", "Count", known)
@@ -87,6 +89,11 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 			p.Flash.Text += " " + t.T("flash_copy_pictures", "Count", broken)
 		}
 	}
+	cards, err := s.Store.ListCards(r.Context())
+	if err != nil {
+		s.Logger.Error("looking for recipes to export", "err", err)
+	}
+	p.HasRecipes = len(cards) > 0
 	if s.Snapshots != nil {
 		if last := s.Snapshots.Last(); !last.IsZero() {
 			p.Snapshot = s.when(last)
