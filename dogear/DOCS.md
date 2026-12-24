@@ -30,7 +30,10 @@ Then open *Settings* in Dogear (the gear) and choose the language, also for new
 recipes, and the units. Two things are still missing, and both are optional:
 
 - **Imports** need a Gemini API key.
-- **Phones** can install Dogear and share links to it only with HTTPS.
+- **Android phones** can install Dogear and share links to it only with HTTPS.
+
+An **iPhone** shares links through a Shortcut, which should work without HTTPS too. See
+[Sharing from an iPhone](https://github.com/TZdybel/dogear/blob/master/docs/iphone.md).
 
 ## Imports: a Gemini API key
 
@@ -47,7 +50,7 @@ use all of it to improve its products. Don't upload anything private.
 The steps, the limits and what the paid tier would cost are in
 [the guide to Gemini](https://github.com/TZdybel/dogear/blob/master/docs/gemini.md).
 
-## Phones: HTTPS
+## Android phones: HTTPS
 
 Choose one way. The steps for each are in
 [the guide to HTTPS](https://github.com/TZdybel/dogear/blob/master/docs/https.md).

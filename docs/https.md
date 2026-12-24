@@ -2,8 +2,9 @@
 
 Dogear starts without any settings in **browser-only mode**: plain HTTP, opened
 at the computer's address, such as `http://192.168.1.10:8080`. That is enough to
-try it and to use the cookbook. To install it on a phone and to share links to
-it, you need HTTPS.
+try it and to use the cookbook. To install it on an Android phone and to share
+links from there, you need HTTPS. An iPhone should need it for neither: see
+[Sharing from an iPhone](iphone.md).
 
 - [What works without HTTPS](#what-works-without-https)
 - [Choose a way](#choose-a-way)
@@ -24,8 +25,9 @@ it, you need HTTPS.
 | Import: paste a link or a text, upload a video | Yes | Yes |
 | Shopping list: tick lines, copy them, send them to Home Assistant | Yes | Yes |
 | Shopping list: share it with another app | No | Yes |
-| Install Dogear on a phone | No | Yes |
-| Share links to Dogear from TikTok, Instagram or Chrome | No | Yes |
+| Install Dogear on an Android phone | No | Yes |
+| Share links to Dogear from apps on an Android phone | No | Yes |
+| Share links to Dogear from an iPhone, through a [Shortcut](iphone.md) | Should work | Yes |
 | Keep the screen on while cooking | No | Yes |
 | Others in your network can't read along | No | Yes |
 
@@ -357,7 +359,8 @@ Everything you saved stays, as long as the data folder is the same.
 3. Run `docker compose up -d`. In Home Assistant, save the configuration and
    restart the app.
 4. Open the new address. From now on, Dogear answers only there.
-5. [Install it on the phones](manual.md#install-it-on-a-phone).
+5. [Install it on the phones](manual.md#install-it-on-a-phone). On iPhones, change the
+   address in the [Shortcut](iphone.md).
 
 Light or dark and the choice of corgi belong to the address, so choose them again.
 

@@ -374,7 +374,27 @@ func (s *server) render(w http.ResponseWriter, status int, name string, data any
 
 func (s *server) parseForm(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-	if err := r.ParseForm(); err != nil {
+	return s.formRead(w, r.ParseForm())
+}
+
+// parseShare also reads multipart/form-data, which a Shortcut on an iPhone may
+// send. All other forms are Dogear's own and don't need it.
+func (s *server) parseShare(w http.ResponseWriter, r *http.Request) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	err := r.ParseForm() // ParseMultipartForm alone would hide its error
+	if err == nil {
+		// Files up to this size stay in memory, so none is ever written to the disk.
+		err = r.ParseMultipartForm(maxBody) //nolint:gosec // the body is limited above
+	}
+	if errors.Is(err, http.ErrNotMultipart) {
+		err = nil
+	}
+	return s.formRead(w, err)
+}
+
+// formRead answers the request if its form could not be read.
+func (s *server) formRead(w http.ResponseWriter, err error) bool {
+	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
 			http.Error(w, s.tr().T("error_too_large"), http.StatusRequestEntityTooLarge)

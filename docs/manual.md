@@ -13,12 +13,15 @@ it is in [Installing Dogear](install.md), and what phones need is in
 
 ## Install it on a phone
 
-This needs [HTTPS](https.md). In browser-only mode, open Dogear in the browser
-instead.
+**On an Android phone** this needs [HTTPS](https.md). In browser-only mode, open Dogear
+in the browser instead.
 
-On each Android phone, open Dogear's address in Chrome, then ⋮ → *Add to home
-screen* → **Install**. If Android asks about access to devices on the local
+On each phone, open Dogear's address in Chrome, then ⋮ → *Add to home screen* →
+**Install**. If Android asks about access to devices on the local
 network, allow it. Dogear then appears in the share menu of other apps.
+
+**On an iPhone,** links are shared through a Shortcut that you set up once.
+[Sharing from an iPhone](iphone.md) shows how, and how to put Dogear on the Home Screen.
 
 You have to be in your home network, unless you use
 [Tailscale](https.md#tailscale).

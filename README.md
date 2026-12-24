@@ -40,8 +40,8 @@ Raspberry Pi. It also runs as a Home Assistant app.
 **Know before you start:**
 
 - **No login and no user accounts.** It is for a home network only.
-- **Sharing needs an Android phone** and HTTPS. On an iPhone, Dogear opens in the
-  browser, where you can paste links. The share button doesn't work there yet.
+- **Sharing from Android** needs Dogear installed on the phone, and that needs HTTPS.
+  An **iPhone** shares through a [Shortcut](docs/iphone.md) that you set up once.
 - **Imports need a free key for Google's Gemini**, and what you import goes to Google.
   Without a key, everything else works.
 - **TikTok and Instagram change often.** Imports from there can stop working until the
@@ -114,10 +114,10 @@ put it between the quotes and run `docker compose up -d` again. Without a key, l
 are only saved. Texts and videos of what you import
 [go to Google](docs/gemini.md#what-is-sent-to-google).
 
-This is **browser-only mode**. To install Dogear on phones and to share links to it, it
-needs [HTTPS](docs/https.md): with a free name from DuckDNS, a domain at Cloudflare, your
-own certificate, a reverse proxy or Tailscale. None of these ways opens your network to
-the internet, and your recipes stay when you change to one.
+This is **browser-only mode**. To install Dogear on Android phones and to share links
+from them, it needs [HTTPS](docs/https.md): with a free name from DuckDNS, a domain at
+Cloudflare, your own certificate, a reverse proxy or Tailscale. None of these ways opens
+your network to the internet, and your recipes stay when you change to one.
 
 **More ways to install it**, what each needs and its downsides are in
 [Installing Dogear](docs/install.md): Docker, a Home Assistant app, or from source.
@@ -129,7 +129,8 @@ the internet, and your recipes stay when you change to one.
 | | |
 |---|---|
 | [Installing Dogear](docs/install.md) | What you need, and the ways to run it |
-| [HTTPS](docs/https.md) | Installing Dogear on phones |
+| [HTTPS](docs/https.md) | Installing Dogear on Android phones |
+| [iPhone](docs/iphone.md) | Sharing links from an iPhone |
 | [Using Dogear](docs/manual.md) | Everyday use, shopping lists, failed imports |
 | [Gemini](docs/gemini.md) | The key, limits, costs and what is sent to Google |
 | [Configuration](docs/configuration.md) | All variables and options |

@@ -46,7 +46,8 @@
 - Uploaded pictures are shrunk and saved without location data.
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
-  so Chrome on Android lists it in the share menu once installed.
+  so Chrome on Android lists it in the share menu once installed. An iPhone sends links
+  to the same address through a [Shortcut](iphone.md) and gets one sentence as the answer.
 - For HTTPS, Dogear can get a certificate itself from Let's Encrypt, through
   DuckDNS or Cloudflare: it briefly writes a TXT record there, so your server never
   has to be reachable from the internet.

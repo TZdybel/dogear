@@ -2,6 +2,8 @@ package server
 
 import (
 	"errors"
+	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -246,7 +248,9 @@ func (s *server) handlePaste(w http.ResponseWriter, r *http.Request) {
 	case n.Text != "" && s.Wake == nil:
 		p.Error = s.tr().T("imports_off")
 	default:
-		s.addImport(w, r, "paste", n)
+		if id, existed, ok := s.addImport(w, r, "paste", n); ok {
+			toAdded(w, r, id, existed)
+		}
 		return
 	}
 	s.render(w, http.StatusUnprocessableEntity, "add", p)
@@ -262,36 +266,100 @@ func isRecipeText(typed string) bool {
 
 // handleShare is the Web Share Target: Android posts what another app
 // shared. The link is usually inside "text"; "url" is empty on Android.
+//
+// A Shortcut on an iPhone sends the same, and answer=text to get one sentence
+// instead of a page. People have copies of it that can't be updated, so this
+// address and the fields "text" and "answer" must stay as they are.
 func (s *server) handleShare(w http.ResponseWriter, r *http.Request) {
-	if !s.parseForm(w, r) {
+	if !s.parseShare(w, r) {
 		return
 	}
-	f := r.PostForm
-	link, ok := share.ExtractURL(f.Get("url"), f.Get("text"), f.Get("title"))
+	shared := sharedField(r.PostForm, "text")
+	sentence := strings.EqualFold(strings.TrimSpace(sharedField(r.PostForm, "answer")), "text")
+	link, ok := share.ExtractURL(sharedField(r.PostForm, "url"), shared, sharedField(r.PostForm, "title"))
 	n := store.NewImport{SourceURL: link}
 	if !ok {
 		// Text marked in another app can be a recipe too.
-		text := cleanText(f.Get("text"), maxText)
+		text := cleanText(shared, maxText)
 		if utf8.RuneCountInString(text) < minText || s.Wake == nil {
 			s.Logger.Info("no link found", "source", "share")
+			if sentence {
+				s.say(w, http.StatusUnprocessableEntity, "flash_no_link")
+				return
+			}
 			http.Redirect(w, r, "/review?error=no-link", http.StatusSeeOther)
 			return
 		}
 		n.Text = text
 	}
-	s.addImport(w, r, "share", n)
+	id, existed, ok := s.addImport(w, r, "share", n)
+	switch {
+	case !ok:
+	case !sentence:
+		toAdded(w, r, id, existed)
+	case existed:
+		s.say(w, http.StatusOK, s.whereKnown(r, id))
+	default:
+		s.say(w, http.StatusOK, "share_added")
+	}
 }
 
-func (s *server) addImport(w http.ResponseWriter, r *http.Request, source string, n store.NewImport) {
+// sharedField reads a field of a share. People type the names into a Shortcut
+// themselves, and the keyboard of a phone begins them with a capital or adds a
+// space. The exact name, which Android sends, wins even if it is empty.
+func sharedField(f url.Values, name string) string {
+	if f.Has(name) {
+		return f.Get(name)
+	}
+	for _, typed := range slices.Sorted(maps.Keys(f)) {
+		if strings.EqualFold(strings.TrimSpace(typed), name) {
+			return f.Get(typed)
+		}
+	}
+	return ""
+}
+
+// whereKnown is the sentence for a link that was here before. A link with a
+// recipe is not on the "To review" page, so it says where the recipe is.
+func (s *server) whereKnown(r *http.Request, id int64) string {
+	i, err := s.Store.GetImport(r.Context(), id)
+	switch {
+	case err != nil: // the link is saved all the same
+		s.Logger.Error("looking up a known link", "err", err)
+		return "flash_existing"
+	case i.RecipeID != 0:
+		return "share_in_cookbook"
+	case i.TrashedID != 0:
+		return "share_in_trash"
+	}
+	return "share_known"
+}
+
+// say answers with one sentence instead of a page. It never holds anything
+// that the sender wrote.
+func (s *server) say(w http.ResponseWriter, status int, key string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, s.tr().T(key))
+}
+
+// addImport saves a link or a text and wakes the worker. If that fails, it
+// answers the request, and ok is false.
+func (s *server) addImport(w http.ResponseWriter, r *http.Request, source string, n store.NewImport) (id int64, existed, ok bool) {
 	n.PageURL = share.Clean(n.SourceURL)
 	n.Wait = s.Wake == nil
 	id, existed, err := s.Store.AddImport(r.Context(), n, s.Now())
 	if err != nil {
 		s.fail(w, "saving link", err)
-		return
+		return 0, false, false
 	}
 	s.Logger.Info("import saved", "source", source, "id", id, "existed", existed, "pasted_text", n.Text != "")
 	s.wake()
+	return id, existed, true
+}
+
+// toAdded shows a link that was just saved in the list.
+func toAdded(w http.ResponseWriter, r *http.Request, id int64, existed bool) {
 	if existed {
 		toReview(w, r, id, "existing")
 		return
