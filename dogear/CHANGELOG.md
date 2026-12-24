@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.5.0
+
+**No action needed for this update.** The database keeps its format.
+
+New:
+
+- **Recipes from other apps:** *Settings* → *Load a file* takes exports from Mealie,
+  Paprika, Recipe Keeper, Tandoor, Nextcloud Cookbook and RecipeSage. All recipes go
+  straight to the cookbook, with pictures, sections, ratings and notes, as far as the
+  other app exports them. Recipes that you have already are left out. Loading can't be
+  undone, so use *Download ZIP* first. The manual says
+  [where the export is in each app](https://github.com/TZdybel/dogear/blob/master/docs/manual.md#bring-recipes-from-another-app).
+- **Recipes for other apps:** *Settings* → *Download recipes* gives one file for Mealie,
+  Tandoor and Nextcloud Cookbook. For a single recipe there is a link at the bottom of
+  its page. This file is not a backup: *Download ZIP* still is.
+- **iPhone:** a guide shows how to put
+  [Dogear on an iPhone](https://github.com/TZdybel/dogear/blob/master/docs/iphone.md): on the Home Screen, and in the share menu through a
+  Shortcut that you build once. The Shortcut was tried on a Mac and not yet on an iPhone.
+  Please tell in [Discussions](https://github.com/TZdybel/dogear/discussions) how it goes.
+
+Changed:
+
+- *Load a ZIP* is now called *Load a file*, because not every export is a ZIP.
+- If the connection breaks while a file is loaded, the page no longer says that nothing
+  was added. Long messages stay on the screen for longer.
+
+Fixed:
+
+- The bar with *Save* below a draft stays on the screen on phones.
+
 ## 1.4.1
 
 **No action needed for this update.** The database keeps its format.
