@@ -2,6 +2,7 @@ package server
 
 import (
 	"archive/zip"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/otherapps"
 	"github.com/TZdybel/dogear/internal/picture"
 	"github.com/TZdybel/dogear/internal/store"
 	"github.com/TZdybel/dogear/internal/video"
@@ -32,7 +34,8 @@ var (
 	errCopyNewer = errors.New("copy made by a newer version")
 )
 
-// handleCopy loads a ZIP made by handleExport. It adds what is not here yet.
+// handleCopy loads a ZIP made by handleExport, or an export of another app. It
+// adds what is not here yet.
 func (s *server) handleCopy(w http.ResponseWriter, r *http.Request) {
 	fail := func(message string, status int) {
 		p := s.settingsPage(r)
@@ -50,12 +53,12 @@ func (s *server) handleCopy(w http.ResponseWriter, r *http.Request) {
 		file, size, err = s.Videos.Temp(part, maxCopy)
 		return err
 	})
-	var done copied
+	var done loaded
 	if err == nil {
 		defer func() { _ = file.Close() }()
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(uploadTime))
 		// The file is here. A phone that goes to sleep now doesn't stop it.
-		done, err = s.loadCopy(context.WithoutCancel(r.Context()), file, size)
+		done, err = s.load(context.WithoutCancel(r.Context()), file, size)
 	}
 	var tooBig *http.MaxBytesError
 	switch {
@@ -64,39 +67,65 @@ func (s *server) handleCopy(w http.ResponseWriter, r *http.Request) {
 		fail("error_copy_large", http.StatusRequestEntityTooLarge)
 		return
 	case errors.Is(err, video.ErrNoSpace):
-		fail("reason_no_space", http.StatusInsufficientStorage)
+		fail("error_copy_space", http.StatusInsufficientStorage)
 		return
 	case errors.Is(err, errCopyNewer):
 		fail("error_copy_newer", http.StatusUnprocessableEntity)
 		return
-	case errors.Is(err, errCopyFile):
-		s.Logger.Warn("loading a copy", "err", err)
+	case errors.Is(err, otherapps.ErrMealieBackup):
+		fail("error_copy_mealie", http.StatusUnprocessableEntity)
+		return
+	case errors.Is(err, otherapps.ErrTooMuch), errors.Is(err, context.DeadlineExceeded):
+		s.Logger.Warn("loading a file", "err", err)
+		fail("error_copy_much", http.StatusUnprocessableEntity)
+		return
+	case errors.Is(err, errCopyFile), errors.Is(err, otherapps.ErrUnknown):
+		s.Logger.Warn("loading a file", "err", err)
 		fail("error_copy_file", http.StatusUnprocessableEntity)
 		return
 	case errors.Is(err, io.EOF):
 		fail("error_copy_none", http.StatusBadRequest)
 		return
-	case r.Context().Err() != nil: // cancelled, or the phone went away
-		s.Logger.Info("a copy did not arrive whole")
+	case file == nil && r.Context().Err() != nil: // cancelled, or the phone went away
+		s.Logger.Info("a file did not arrive whole")
 		return
 	default:
-		s.Logger.Error("loading a copy", "err", err)
+		s.Logger.Error("loading a file", "err", err)
 		fail("error_copy_failed", http.StatusInternalServerError)
 		return
 	}
 	s.wake() // for foods that are new here
-	s.Logger.Info("copy loaded", "recipes", done.recipes, "links", done.links, "known", done.known, "broken_pictures", done.broken)
+	s.Logger.Info("file loaded", "app", cmp.Or(done.app, "dogear"), "recipes", done.recipes, "links", done.links, "known", done.known, "unread", done.unread, "broken_pictures", done.broken)
 	q := url.Values{}
-	for name, n := range map[string]int{"loaded": done.recipes, "links": done.links, "known": done.known, "broken": done.broken} {
+	for name, n := range map[string]int{"loaded": done.recipes, "links": done.links, "known": done.known, "unread": done.unread, "broken": done.broken} {
 		q.Set(name, strconv.Itoa(n))
+	}
+	if done.app != "" {
+		q.Set("app", done.app)
 	}
 	http.Redirect(w, r, "/settings?"+q.Encode(), http.StatusSeeOther)
 }
 
-// copied counts what came out of a copy.
-type copied struct{ recipes, links, known, broken int }
+// loaded counts what came out of a file. app is "" for a copy made by Dogear.
+type loaded struct {
+	app                                   string
+	recipes, links, known, unread, broken int
+}
 
-func (s *server) loadCopy(ctx context.Context, file io.ReaderAt, size int64) (done copied, err error) {
+func (s *server) load(ctx context.Context, file io.ReaderAt, size int64) (loaded, error) {
+	timed, cancel := context.WithTimeout(ctx, loadTime)
+	defer cancel()
+	export, err := otherapps.Read(timed, file, size)
+	if errors.Is(err, otherapps.ErrDogear) {
+		return s.loadCopy(ctx, file, size)
+	}
+	if err != nil {
+		return loaded{}, err
+	}
+	return s.loadRecipes(timed, export)
+}
+
+func (s *server) loadCopy(ctx context.Context, file io.ReaderAt, size int64) (done loaded, err error) {
 	z, err := zip.NewReader(file, size)
 	if err != nil {
 		return done, fmt.Errorf("%w: %w", errCopyFile, err)

@@ -1288,17 +1288,52 @@ func (q *Queries) PurgeTrash(ctx context.Context, deletedAt sql.NullInt64) (int6
 	return result.RowsAffected()
 }
 
+const recipeLinks = `-- name: RecipeLinks :many
+SELECT CAST(COALESCE(source_url, '') AS TEXT) AS source_url, page_url FROM imports WHERE recipe_id IS NOT NULL
+`
+
+type RecipeLinksRow struct {
+	SourceUrl string
+	PageUrl   string
+}
+
+// Under which links recipes were imported, also those in the trash. A post can
+// have a short address and a long one.
+func (q *Queries) RecipeLinks(ctx context.Context) ([]RecipeLinksRow, error) {
+	rows, err := q.db.QueryContext(ctx, recipeLinks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecipeLinksRow
+	for rows.Next() {
+		var i RecipeLinksRow
+		if err := rows.Scan(&i.SourceUrl, &i.PageUrl); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recipeOrigins = `-- name: RecipeOrigins :many
-SELECT created_at, source_url, CAST(deleted_at IS NULL AS INTEGER) AS live FROM recipes
+SELECT created_at, source_url, title_search, CAST(deleted_at IS NULL AS INTEGER) AS live FROM recipes
 `
 
 type RecipeOriginsRow struct {
-	CreatedAt int64
-	SourceUrl string
-	Live      int64
+	CreatedAt   int64
+	SourceUrl   string
+	TitleSearch string
+	Live        int64
 }
 
-// What tells whether a recipe from a copy is here already.
+// What tells whether a recipe from a copy or from another app is here already.
 func (q *Queries) RecipeOrigins(ctx context.Context) ([]RecipeOriginsRow, error) {
 	rows, err := q.db.QueryContext(ctx, recipeOrigins)
 	if err != nil {
@@ -1308,7 +1343,12 @@ func (q *Queries) RecipeOrigins(ctx context.Context) ([]RecipeOriginsRow, error)
 	var items []RecipeOriginsRow
 	for rows.Next() {
 		var i RecipeOriginsRow
-		if err := rows.Scan(&i.CreatedAt, &i.SourceUrl, &i.Live); err != nil {
+		if err := rows.Scan(
+			&i.CreatedAt,
+			&i.SourceUrl,
+			&i.TitleSearch,
+			&i.Live,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

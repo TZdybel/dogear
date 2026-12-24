@@ -73,6 +73,9 @@ below. The older Windows PowerShell doesn't know `&&`.
   deleted or added twice, not even what is in the trash. Links that were in the
   queue wait for a tap. A backup of the data folder is still the better way back,
   because it has the certificate and what is set in the app too.
+- **Recipes from another app:** the same button takes them. See
+  [Bring recipes from another app](manual.md#bring-recipes-from-another-app). There is no
+  undo in Dogear. The way back is a backup from before, or a daily copy.
 
 ## Restore a Home Assistant backup on a computer with Docker
 

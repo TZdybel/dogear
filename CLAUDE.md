@@ -53,6 +53,14 @@ DOGEAR_LISTEN=127.0.0.1:8080 DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
 
 Failures are an `importer.Problem` with a reason code. Every code needs a translation `reason_<code>`; a test checks this.
 
+### Recipes from other apps
+
+*Load a ZIP* on the Settings page (`internal/server/copy.go`) takes Dogear's own copies and the exports of other apps. They don't go through the AI or a review.
+
+- `internal/otherapps` finds out from the content which app a file is from: first a copy of Dogear, then a full backup of Mealie, which is refused by its names alone, then each app that has a reader. A reader turns the file into `otherapps.Recipe`, the form that all apps share. It knows nothing of the server, the database or languages. The rules for a reader, such as its limits, are in the comment of the package. A line can say that the app has no amount for it: then none is read out of a name such as "00 flour". A wrong amount or a lost step makes a recipe unreadable; any other field that can't be read is left out and counted for the log.
+- `internal/server/otherapps.go` does the rest for all apps: it cleans the texts, reads the lines like typed ones, finds the categories, writes the original text and stores the pictures. A recipe that is too long for the form is refused, because nobody could change it.
+- `internal/store/loaded.go` adds them, all or none. A recipe is known by its link, also under the addresses of its import, or without a link by its title. It is never compared with others in the same file. **Each one gets a `created_at` of its own**, because copies of Dogear tell recipes apart by it. What the date of the other app leaves open comes from a hash of title and link, so that two Dogears give the same recipe the same moment.
+
 ### AI answers are not trusted
 
 The prompts and the checks in `internal/draft` belong together. `internal/ai/rules.txt`, `rules_video.txt` and `rules_foods.txt` are the same for all languages and have places that the `rules.toml` of the recipe's language fills. A test compares the Polish result with version 1.3.0, letter by letter, apart from a list of changes made on purpose since (`rules_test.go`): whoever changes more tests real imports first and adds it there. Our code, not the model, looks amounts up in the source text and converts units, also °F to °C in steps (`internal/temperature`). If the source gives an amount twice, as in "2 cups (250 g)", `ingredient.Same` decides whether both can be the same amount; if not, the second one stays in the remark. What can't be confirmed is marked (`amount_source`: `stated`, `video`, `guessed`, `confirmed`, or empty if typed by a person). Amounts from the text always win over those from the video. Servings and times can't be marked in the form, so they are kept only if the text names them.

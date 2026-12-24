@@ -96,8 +96,9 @@
   <section class="card-box">
     <h2>{{t "copy_title"}}</h2>
     <p>{{t "copy_text"}}</p>
-    <form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-next="/settings" data-limit="{{.Limit}}" data-large="{{t "error_copy_large"}}" data-failed="{{t "error_copy_failed"}}">
-      <label class="button">{{template "icon" "upload"}}<span>{{t "copy_choose"}}</span><input type="file" name="copy" accept=".zip,application/zip,application/x-zip-compressed" required></label>
+    <p>{{t "copy_undo"}}</p>
+    <form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-next="/settings" data-limit="{{.Limit}}" data-large="{{t "error_copy_large"}}" data-failed="{{t "error_copy_failed"}}" data-lost="{{t "copy_lost"}}">
+      <label class="button">{{template "icon" "upload"}}<span>{{t "copy_choose"}}</span><input type="file" name="copy" required></label>
       <button class="button" type="submit">{{t "copy_send"}}</button>
       {{template "upload-state" (t "copy_saving")}}
     </form>

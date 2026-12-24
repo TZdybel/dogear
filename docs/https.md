@@ -251,9 +251,9 @@ The proxy must do three things:
 
 - **Pass on the original host name** in the `Host` header. Otherwise pages never
   open: Dogear sends the browser to its name, which leads back to the proxy.
-- **Let large files through.** A video can have 200 MB, and a copy that is loaded
+- **Let large files through.** A video can have 200 MB, and a file that is loaded
   under *Settings* 1 GB.
-- **Wait for the answer.** Loading a large copy takes minutes, because Dogear saves
+- **Wait for the answer.** Loading a large file takes minutes, because Dogear saves
   every picture anew.
 
 ### nginx
@@ -277,7 +277,7 @@ server {
 }
 ```
 
-If you never load a copy, `210m` is enough, and you can leave out
+If you never load a file there, `210m` is enough, and you can leave out
 `proxy_read_timeout`.
 
 ### Caddy

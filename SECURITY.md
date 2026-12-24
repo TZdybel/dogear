@@ -36,10 +36,14 @@ Only the latest version gets fixes.
   fit a fixed format, are checked, and are shown as plain text. Uploaded videos
   are never opened by Dogear itself, only stored and passed on. Uploaded pictures
   are always decoded and saved again.
+- **Files from other recipe apps** are untrusted too. Dogear limits how much it unpacks,
+  never uses the names in them as paths and shows their texts as plain text. Their pictures
+  are decoded and saved again, and nothing that they link to is downloaded.
 - **Your own recipes** stay at home, except for names of ingredients: those whose
   calories or weight Dogear doesn't know go to the AI, with their unit, and those that
   are counted, such as eggs, to learn how they change with the number when a recipe
-  is scaled. Without a key for the AI, nothing is sent.
+  is scaled. That includes recipes loaded from another app. Without a key for the AI,
+  nothing is sent.
 - **Home Assistant**, if you set up a shopping list, is reached through a
   connection of its own. It reaches only the address on the *Settings* page and
   follows no redirects. Dogear runs only the one script or adds to the one to-do

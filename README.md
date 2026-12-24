@@ -26,6 +26,8 @@ pumpkin, onion and stock are only written on the screen, and the oil is only spo
 
 - **Imports** from TikTok, Instagram, web pages, pasted text and uploaded videos. What
   the AI guessed or only heard is marked until someone has checked it.
+- **Recipes from Mealie** can be [loaded](docs/manual.md#bring-recipes-from-another-app) in
+  one go.
 - **A cookbook for everyone at home:** search, categories, ratings from 0 to 10, notes,
   pictures and a trash.
 - **Servings** scale the amounts, and one setting switches between metric and imperial.

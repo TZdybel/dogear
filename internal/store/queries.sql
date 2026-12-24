@@ -273,8 +273,13 @@ UNION
 SELECT cover FROM imports WHERE cover <> '';
 
 -- name: RecipeOrigins :many
--- What tells whether a recipe from a copy is here already.
-SELECT created_at, source_url, CAST(deleted_at IS NULL AS INTEGER) AS live FROM recipes;
+-- What tells whether a recipe from a copy or from another app is here already.
+SELECT created_at, source_url, title_search, CAST(deleted_at IS NULL AS INTEGER) AS live FROM recipes;
+
+-- name: RecipeLinks :many
+-- Under which links recipes were imported, also those in the trash. A post can
+-- have a short address and a long one.
+SELECT CAST(COALESCE(source_url, '') AS TEXT) AS source_url, page_url FROM imports WHERE recipe_id IS NOT NULL;
 
 -- name: ImportDates :many
 SELECT created_at FROM imports;

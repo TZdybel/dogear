@@ -457,6 +457,7 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .card-box { margin-bottom: 1rem; padding: 1.1rem 1.2rem 1.2rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); }
 .card-box h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
 .card-box p { margin: 0; }
+.card-box p + p { margin-top: .5rem; }
 .card-box .button { margin-top: 1rem; }
 .card-box form + form { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); }
 .card-box h3 { margin: 0 0 .8rem; font-size: 1.05rem; }

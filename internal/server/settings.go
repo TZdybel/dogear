@@ -9,6 +9,7 @@ import (
 
 	"github.com/TZdybel/dogear/internal/ai"
 	"github.com/TZdybel/dogear/internal/lang"
+	"github.com/TZdybel/dogear/internal/otherapps"
 	"github.com/TZdybel/dogear/internal/settings"
 )
 
@@ -71,8 +72,15 @@ func (s *server) settingsPage(r *http.Request) settingsPage {
 	if q := r.URL.Query(); q.Has("loaded") {
 		n := func(name string) int { n, _ := strconv.Atoi(q.Get(name)); return n }
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_copy", "Recipes", n("loaded"), "Links", n("links"))}
+		if app := otherapps.Names[q.Get("app")]; app != "" {
+			p.Flash.Text = t.T("flash_loaded", "App", app, "Recipes", n("loaded"))
+		}
 		if known := n("known"); known > 0 {
 			p.Flash.Text += " " + t.T("flash_copy_known", "Count", known)
+		}
+		if unread := n("unread"); unread > 0 {
+			p.Flash.Kind = "warn"
+			p.Flash.Text += " " + t.T("flash_loaded_unread", "Count", unread)
 		}
 		if broken := n("broken"); broken > 0 {
 			p.Flash.Kind = "warn"

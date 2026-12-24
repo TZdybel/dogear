@@ -8,6 +8,7 @@ it is in [Installing Dogear](install.md), and what phones need is in
 - [Everyday use](#everyday-use)
 - [Units and cups](#units-and-cups)
 - [Settings](#settings)
+- [Bring recipes from another app](#bring-recipes-from-another-app)
 - [Shopping lists](#shopping-lists)
 - [When an import fails](#when-an-import-fails)
 
@@ -128,11 +129,57 @@ counts at once and **for everyone at home**.
 - **Corgi**: *Tori*, the newer drawing, or *Dango*, the first one, looks over the
   pages. Each phone keeps its own choice.
 - **A copy of everything**: *Download ZIP* gives one file with all recipes, links
-  and pictures. *Load a ZIP* adds what is missing from such a file.
+  and pictures. *Load a ZIP* adds what is missing from such a file. It also takes
+  [recipes from another app](#bring-recipes-from-another-app).
 
 Keys, the domain, HTTPS and the time zone are not on this page. They are set where Dogear is
 started: see [Configuration](configuration.md) or, in Home
 Assistant, the app's *Configuration* tab.
+
+## Bring recipes from another app
+
+Dogear reads the export of [Mealie](https://mealie.io). The recipes go straight to the
+cookbook, without the AI and without a review. They are not translated.
+
+1. **In Dogear**, open *Settings* and tap *Download ZIP*. Loading can't be undone, and
+   this file has everything as it was before.
+2. **In Mealie**, open your profile, then *Manage Data* → *Recipes*, and choose *Export
+   All*. Download the file under *Data Exports*. Mealie keeps it for one day. For a single
+   recipe, *Download* in its menu is enough. A full backup of Mealie is something else, and
+   Dogear can't read it.
+3. **In Dogear**, tap *Load a ZIP* on the *Settings* page and choose the file as it is,
+   without unpacking it. With many pictures this takes a few minutes. It goes on if you
+   close the page after the file was sent.
+
+A file can have up to 1 GB and 2,000 recipes. If yours has more, export the recipes in
+several parts, such as 500 at a time.
+
+**What comes along:** the name, picture, ingredients with their sections, steps, times,
+servings, source link, notes, the date and the author's calories. 5 stars become a 10.
+Categories and tags are taken over if Dogear has such a category, as for "Breakfast",
+"Main course" or "Zupy". Ingredients are read like typed ones, and a line that Dogear
+doesn't understand stays as it was. Of a time such as "10-15 minutes", the higher number
+counts. The cookbook sorts the recipes by the date that they had in the other app, so they
+are not all at the top.
+
+**What is in the original text:** at the bottom of the recipe, *Original text* shows the
+description, ingredients and steps as they were in the other app, and what has no place of
+its own in Dogear: the yield, all categories and tags, tools, nutrition, substitutes and
+comments.
+
+**What stays behind:** attachments, the timeline, timers and favourites. Meal plans,
+shopping lists and cookbooks are not in Mealie's export.
+
+**Loading twice is safe.** A recipe that is here already is left out, also if it was changed
+or is in the trash. A recipe is known by its source link. If it has none, its name decides:
+"Pancakes" isn't added if there is another recipe with this name. Give one of them another
+name before you export, and both are there.
+
+**Links under *To review*** are closed if a loaded recipe has the same source, together with
+their drafts.
+
+If the message says that some recipes could not be read, Dogear's log has the names of their
+files. The other recipes are there.
 
 ## Shopping lists
 

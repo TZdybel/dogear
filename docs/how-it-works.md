@@ -25,6 +25,9 @@
   if an imported recipe has a US cup of a food that the tables lack, Dogear takes the
   AI's weight and marks it as a guess.
 - A draft is not in the cookbook until someone saves it.
+- [Recipes from another app](manual.md#bring-recipes-from-another-app) don't go through the
+  AI. Dogear reads the file that the other app exported, and the recipes are in the cookbook
+  at once. How they were in the other app stays in the original text.
 - Ingredients are typed as one line and stored as amount, unit and name, next
   to the original wording.
 - The recipe page estimates calories, protein, fat and carbohydrates. Dogear does

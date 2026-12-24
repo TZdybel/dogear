@@ -18,7 +18,7 @@ function toast(text) {
   box.textContent = text;
   box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { box.hidden = true; }, 6000);
+  toastTimer = setTimeout(() => { box.hidden = true; }, Math.max(6000, 80 * text.length)); // time to read it
 }
 
 // Tell the person when a request failed. The list of links refreshes
@@ -481,7 +481,7 @@ function setUpUpload() {
   const input = $("input[type=file]", form), state = $(".upload-state", form);
   const bar = $("progress", state), words = $("span", state), stop = $("button", state);
   form.classList.add("auto");
-  let request, lock;
+  let request, lock, arrived;
 
   function end(message) {
     request = null;
@@ -494,6 +494,8 @@ function setUpUpload() {
     if (message) toast(message);
   }
   const stay = (e) => e.preventDefault(); // the browser asks before leaving
+  // Loading a file goes on without the browser once the whole file is there.
+  const lost = () => (arrived && form.dataset.lost) || form.dataset.failed;
 
   input.addEventListener("change", async () => {
     const file = input.files[0];
@@ -511,6 +513,7 @@ function setUpUpload() {
       stop.hidden = percent === 100; // it has arrived
       words.textContent = percent < 100 ? words.dataset.sending + " " + percent + "%" : words.dataset.sent;
     });
+    request.upload.addEventListener("load", () => { arrived = true; });
     request.addEventListener("load", (e) => {
       const { status, responseText, responseURL } = e.target;
       const there = new URL(responseURL || location.href);
@@ -519,10 +522,13 @@ function setUpUpload() {
         location.assign(there);
         return;
       }
+      // From a proxy that didn't wait. Its page is not for people.
+      if (form.dataset.lost && (status === 502 || status === 504)) { end(lost()); return; }
       end(responseText && responseText.length < 300 && status < 600 && status !== 500 ? responseText.trim() : form.dataset.failed);
     });
-    request.addEventListener("error", () => end(form.dataset.failed));
+    request.addEventListener("error", () => end(lost()));
     request.addEventListener("abort", () => end());
+    arrived = false;
     bar.value = 0;
     stop.hidden = false;
     words.textContent = words.dataset.sending;
@@ -584,7 +590,7 @@ function setUpShopping() {
 function tidyAddress() {
   const url = new URL(location.href);
   const before = url.search;
-  for (const name of ["saved", "restored", "trashed", "added", "existing", "started", "removed", "error", "loaded", "links", "known", "broken", "changed"]) url.searchParams.delete(name);
+  for (const name of ["saved", "restored", "trashed", "added", "existing", "started", "removed", "error", "loaded", "links", "known", "broken", "changed", "app", "unread"]) url.searchParams.delete(name);
   if (url.search !== before) history.replaceState(history.state, "", url);
 }
 

@@ -365,7 +365,7 @@ type trashView struct {
 
 type settingsPage struct {
 	page
-	uploadView // for a copy
+	uploadView // for a copy or a file of another app
 	Error      string
 	Snapshot   string // when the last daily copy was made, or ""
 	YTDLP      string // its version, or ""
