@@ -128,16 +128,18 @@ func value(s string) float64 {
 	return n
 }
 
-var people = regexp.MustCompile(`^(?i)(?:(\d+)\s*(?:servings?|portions?|persons?|people|porcj[aei]|osob[ay]|osób|portionen|personen)|serves\s+(\d+))\.?$`)
+const persons = `(?:serving\(s\)|servings?|portions?|persons?|people|porcj[aei]|osob[ay]|osób|portionen|personen)`
 
-// servings reads "4 servings" or "serves 4", but not "12 pancakes" and no ranges.
-// It is 0 if the text says nothing about people or portions.
+var people = regexp.MustCompile(`^(?i)(?:(\d+)\s*` + persons + `|serves\s+(\d+)|(?:serves|` + persons + `)\s*:\s*(\d+)(?:\s*` + persons + `)?)\.?$`)
+
+// servings reads "4 servings", "serves 4" or "Servings: 4", but not "12 pancakes" and
+// no ranges. It is 0 if the text says nothing about people or portions.
 func servings(text string) int {
 	m := people.FindStringSubmatch(strings.TrimSpace(text))
 	if m == nil {
 		return 0
 	}
-	return fewServings(value(m[1] + m[2]))
+	return fewServings(value(m[1] + m[2] + m[3]))
 }
 
 // fewServings is n if that is a number of servings that Dogear can have, or 0.

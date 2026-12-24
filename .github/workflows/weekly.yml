@@ -46,6 +46,9 @@ jobs:
           - { package: ingredient, test: FuzzScaleRemark }
           - { package: ingredient, test: FuzzShow }
           - { package: otherapps, test: FuzzMealie }
+          - { package: otherapps, test: FuzzPaprika }
+          - { package: otherapps, test: FuzzRecipeKeeper }
+          - { package: otherapps, test: FuzzTandoor }
           - { package: picture, test: FuzzOrientation }
           - { package: temperature, test: FuzzRewrite }
           - { package: webpage, test: FuzzRead }

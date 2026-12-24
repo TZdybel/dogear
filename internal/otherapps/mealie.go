@@ -1,20 +1,13 @@
 package otherapps
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"path"
-	"regexp"
 	"strconv"
 	"strings"
-	"time"
-	"unicode/utf8"
 )
 
 const mealie = "mealie"
@@ -56,7 +49,7 @@ func mealieBackup(files []entry) bool {
 // the download of one, with <slug>.json at the top level.
 func readMealie(ctx context.Context, files []entry) (*Export, error) {
 	var recipes []entry
-	pictures := map[string]*zip.File{} // by the folder of the recipe
+	pictures := map[string]entry{} // by the folder of the recipe
 	many, single := 0, 0
 	for _, f := range files {
 		dir, name := f.folder()
@@ -69,8 +62,9 @@ func readMealie(ctx context.Context, files []entry) (*Export, error) {
 			recipes = append(recipes, f)
 			single++
 		case strings.HasPrefix(name, "original."): // the others are small cuts of it
-			if at := strings.TrimSuffix(dir, "images/"); pictures[at] == nil && (dir == "" || at != dir) {
-				pictures[at] = f.file
+			at := strings.TrimSuffix(dir, "images/")
+			if _, seen := pictures[at]; !seen && (dir == "" || at != dir) {
+				pictures[at] = f
 			}
 		}
 	}
@@ -81,7 +75,7 @@ func readMealie(ctx context.Context, files []entry) (*Export, error) {
 		delete(pictures, "") // whose is it?
 	}
 
-	e := &Export{App: mealie, Lost: map[string]int{}}
+	e := newExport(mealie)
 	var unpacked int64
 	known := false
 	for _, f := range recipes {
@@ -98,7 +92,7 @@ func readMealie(ctx context.Context, files []entry) (*Export, error) {
 		var o object
 		switch {
 		case tooLarge:
-			err = errors.New("too large")
+			err = errTooLarge
 		case err == nil:
 			o, err = decode(data)
 		}
@@ -110,66 +104,26 @@ func readMealie(ctx context.Context, files []entry) (*Export, error) {
 		if _, ok := o["recipe_ingredient"]; ok && hasSlug {
 			known = true
 		}
-		m := reading{object: o, recipe: &Recipe{File: f.name}, lost: map[string]bool{}}
+		m := mealieReading{newReading(o, f.name)}
 		if err == nil {
 			err = m.read()
 		}
-		if err != nil {
-			e.Failed = append(e.Failed, Failure{f.name, err})
-			continue
+		if p, ok := pictures[dir]; ok {
+			m.recipe.Picture = p.open
 		}
-		if p := pictures[dir]; p != nil {
-			m.recipe.Picture = func() (io.ReadCloser, error) { return p.Open() }
-		}
-		kept, err := e.add(m.recipe)
-		if err != nil {
+		if err := e.keep(&m.reading, err); err != nil {
 			return nil, err
 		}
-		if !kept {
-			continue
-		}
-		for field := range m.lost {
-			e.Lost[field]++
-		}
 	}
-	switch {
-	case !known:
-		return nil, ErrUnknown
-	case len(e.Recipes) == 0:
-		return nil, fmt.Errorf("%w: none of %d recipes can be read, %.100q: %w", ErrUnknown, len(e.Failed), e.Failed[0].File, e.Failed[0].Err)
-	}
-	return e, nil
+	return e.done(known)
 }
 
-// object is a JSON object. Fields are looked up by hand, because some may be of
-// any type without harm, and others may not.
-type object = map[string]any
+type mealieReading struct{ reading }
 
-func decode(data []byte) (object, error) {
-	var o object
-	d := json.NewDecoder(bytes.NewReader(data))
-	d.UseNumber()
-	if !utf8.Valid(data) || d.Decode(&o) != nil || o == nil {
-		return nil, errors.New("not a JSON object")
-	}
-	if _, err := d.Token(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("more than one JSON object")
-	}
-	return o, nil
-}
-
-// reading is one recipe of Mealie while it is read.
-type reading struct {
-	object
-	recipe *Recipe
-	lost   map[string]bool
-}
-
-func (m *reading) read() error {
+func (m *mealieReading) read() error {
 	r := m.recipe
-	name, ok := m.object["name"].(string)
-	if r.Title = strings.TrimSpace(name); !ok || r.Title == "" {
-		return errors.New("no name")
+	if err := m.title(); err != nil {
+		return err
 	}
 	if err := m.ingredients(); err != nil {
 		return err
@@ -179,7 +133,7 @@ func (m *reading) read() error {
 	}
 	r.Description = m.text(m.object, "description", "")
 	r.Source = m.text(m.object, "org_url", Source)
-	r.Created = m.created()
+	r.Created = m.date("created_at", "date_added")
 	m.servings()
 	r.Prep = m.time("prep_time", PrepTime, true)
 	if m.empty("perform_time") && m.empty("perform_time_seconds") && !m.empty("cook_time") {
@@ -189,7 +143,7 @@ func (m *reading) read() error {
 	}
 	m.time("total_time", TotalTime, false)
 	r.Labels = append(m.names("recipe_category", Labels), m.names("tags", Labels)...)
-	m.rating()
+	m.rating("rating")
 	m.fact(Tools, strings.Join(m.names("tools", Tools), ", "))
 	m.nutrition()
 	for _, v := range m.list(m.object, "comments", Comments) {
@@ -201,7 +155,7 @@ func (m *reading) read() error {
 
 // ---- What makes the recipe ----
 
-func (m *reading) ingredients() error {
+func (m *mealieReading) ingredients() error {
 	list, err := m.strictList("recipe_ingredient")
 	if err != nil {
 		return err
@@ -228,7 +182,7 @@ func (m *reading) ingredients() error {
 }
 
 // ingredient returns the line, and the title if a section begins with it.
-func (m *reading) ingredient(v any) (title string, line Line, err error) {
+func (m *mealieReading) ingredient(v any) (title string, line Line, err error) {
 	if text, ok := v.(string); ok {
 		return "", Line{Text: oneLine(text)}, nil
 	}
@@ -277,10 +231,7 @@ func (m *reading) ingredient(v any) (title string, line Line, err error) {
 	}
 	m.substitutes(o, food, note)
 
-	rest := food
-	switch {
-	case food == "":
-		rest = note
+	if food == "" {
 		off, isBool := o["disable_amount"].(bool)
 		if !isBool && !blank(o["disable_amount"]) {
 			m.lost["disable_amount"] = true
@@ -290,56 +241,11 @@ func (m *reading) ingredient(v any) (title string, line Line, err error) {
 		if n == 1 && unit == "" && (off || startsWithNumber(note)) {
 			quantity = ""
 		}
-	case strings.ContainsAny(note, "()"):
-		rest += ", " + note
-	case note != "":
-		rest += " (" + note + ")" // so that it is not part of the food's name
 	}
-	switch {
-	case rest == "" && unit == "":
-		return title, Line{}, nil // a number of nothing
-	case quantity != "" && unit == "" && startsWithNumber(rest):
-		quantity += " x" // "2 x 400 g tins", and not 2400 g
-	}
-	line.Text = oneLine(quantity + " " + unit + " " + rest)
-	// "2 pounds" of "8 oz steaks" are not 2 pounds and 8 ounces.
-	line.AsWritten = food != "" && quantity == "" || poundsOfOunces.MatchString(unit+" "+rest)
-	return title, line, nil
+	return title, lineOf(quantity, unit, food, note), nil
 }
 
-// poundsOfOunces matches a unit and what follows it if both can be read as one
-// weight, in English and Polish. No other units are put together like that.
-var poundsOfOunces = regexp.MustCompile(`^(?i)(?:pounds?|lbs?|funt(?:y|a|ów)?)\.?,?\s+(?:` + numeral + `|\pL+)[\s-]*(?:oz|ozs|ounces?|uncj[aeię])(?:$|\PL)`)
-
-// nameOf returns the name of a unit, a food or a linked recipe, or "" if there is
-// none. Older versions wrote only the name.
-func nameOf(v any, plain bool) (string, error) {
-	if blank(v) {
-		return "", nil
-	}
-	if o, ok := v.(object); ok {
-		v = o["name"]
-	} else if !plain {
-		return "", errors.New("not an object")
-	}
-	name, _ := v.(string)
-	if name = oneLine(name); name == "" {
-		return "", errors.New("no name")
-	}
-	return name, nil
-}
-
-// plural is the plural of a unit or a food, or its name if it has none.
-func (m *reading) plural(v any, name string) string {
-	o, _ := v.(object)
-	plural := m.text(o, "plural_name", "")
-	if plural == "" {
-		return name
-	}
-	return oneLine(plural)
-}
-
-func (m *reading) steps() error {
+func (m *mealieReading) steps() error {
 	list, err := m.strictList("recipe_instructions")
 	if err != nil {
 		return err
@@ -369,92 +275,9 @@ func (m *reading) steps() error {
 	return nil
 }
 
-func (m *reading) strictList(field string) ([]any, error) {
-	v, ok := m.object[field]
-	list, isList := v.([]any)
-	if !ok || v != nil && !isList {
-		return nil, fmt.Errorf("%s is missing or not a list", field)
-	}
-	return list, nil
-}
-
 // ---- What may be missing ----
 
-func (m *reading) fact(kind Kind, text string) {
-	if text != "" {
-		m.recipe.Facts = append(m.recipe.Facts, Fact{kind, text})
-	}
-}
-
-// lose notes a value that was there but can't be used. If its field has a kind,
-// people find it in the original text.
-func (m *reading) lose(field string, kind Kind, v any) {
-	m.lost[field] = true
-	text, _ := words(v)
-	if b, ok := v.(bool); ok {
-		text = strconv.FormatBool(b)
-	}
-	if kind != "" {
-		m.fact(kind, text)
-	}
-}
-
-func (m *reading) empty(field string) bool { return blank(m.object[field]) }
-
-// text reads a field of o that should be a text. The name can begin with where o
-// is, as in "step.title". It is "" for anything else.
-func (m *reading) text(o object, name string, kind Kind) string {
-	v := o[name[strings.LastIndex(name, ".")+1:]]
-	text, ok := words(v)
-	if !ok {
-		m.lose(name, kind, v)
-	}
-	return text
-}
-
-func (m *reading) list(o object, field string, kind Kind) []any {
-	list, ok := o[field].([]any)
-	if !ok && !blank(o[field]) {
-		m.lose(field, kind, o[field])
-	}
-	return list
-}
-
-// names reads a list of things that have a name.
-func (m *reading) names(field string, kind Kind) (out []string) {
-	for _, v := range m.list(m.object, field, kind) {
-		v = part(v, "name")
-		if name, ok := words(v); !ok {
-			m.lose(field, kind, v)
-		} else if name != "" {
-			out = append(out, name)
-		}
-	}
-	return out
-}
-
-func (m *reading) created() time.Time {
-	for _, field := range []string{"created_at", "date_added"} {
-		if m.empty(field) {
-			continue
-		}
-		text, _ := words(m.object[field])
-		for _, day := range []string{"2006-01-02T15:04:05", "2006-01-02 15:04:05"} {
-			for _, zone := range []string{"", "Z07:00", "Z0700", "Z07"} {
-				if at, err := time.Parse(day+zone, text); err == nil {
-					return at
-				}
-			}
-		}
-		if at, err := time.Parse(time.DateOnly, text); err == nil {
-			return at
-		}
-		m.lost[field] = true
-	}
-	return time.Time{}
-}
-
-func (m *reading) servings() {
+func (m *mealieReading) servings() {
 	r, v := m.recipe, m.object["recipe_servings"]
 	n, ok := number(v)
 	if r.Servings = fewServings(n); r.Servings == 0 && !blank(v) && (!ok || n != 0) {
@@ -483,7 +306,7 @@ func (m *reading) servings() {
 // time reads a time that Mealie has as a text and in newer versions also in
 // seconds. The text always goes into the original text, because it can be a range.
 // The result is in minutes, or 0. wanted is false if only the text matters.
-func (m *reading) time(field string, kind Kind, wanted bool) int {
+func (m *mealieReading) time(field string, kind Kind, wanted bool) int {
 	text := m.text(m.object, field, kind)
 	if strings.EqualFold(text, "none") { // what old versions wrote for no time
 		text = ""
@@ -504,29 +327,10 @@ func (m *reading) time(field string, kind Kind, wanted bool) int {
 	if !known {
 		n, known = minutes(text)
 	}
-	if known && n == 0 {
-		return 0
-	}
-	if n = max(1, math.Round(n)); !known || n > 9999 {
-		m.lost[field] = true
-		return 0
-	}
-	return int(n)
+	return m.timeOf(field, n, known)
 }
 
-func (m *reading) rating() {
-	v := m.object["rating"]
-	n, ok := number(v)
-	switch {
-	case blank(v) || ok && n == 0:
-	case ok && n <= 5:
-		m.recipe.Stars = n
-	default:
-		m.lose("rating", Rating, v)
-	}
-}
-
-func (m *reading) nutrition() {
+func (m *mealieReading) nutrition() {
 	v := m.object["nutrition"]
 	o, ok := v.(object)
 	if !ok && !blank(v) {
@@ -546,7 +350,7 @@ func (m *reading) nutrition() {
 	m.fact(Nutrition, strings.Join(all, ", "))
 }
 
-func (m *reading) notes() {
+func (m *mealieReading) notes() {
 	var all []string
 	for _, v := range m.list(m.object, "notes", Notes) {
 		o, _ := v.(object)
@@ -561,7 +365,7 @@ func (m *reading) notes() {
 }
 
 // substitutes writes what can stand in for an ingredient: "butter: margarine".
-func (m *reading) substitutes(o object, food, note string) {
+func (m *mealieReading) substitutes(o object, food, note string) {
 	var all []string
 	for _, v := range m.list(o, "substitutions", Substitutes) {
 		s, ok := v.(object)
@@ -592,53 +396,3 @@ func (m *reading) substitutes(o object, food, note string) {
 	}
 	m.fact(Substitutes, text)
 }
-
-// ---- Values ----
-
-// part is the field of an item that is an object. Older versions wrote only the
-// text of it. An object without the field stays one, which is no text.
-func part(v any, field string) any {
-	if o, ok := v.(object); ok {
-		if inner, ok := o[field]; ok {
-			return inner
-		}
-	}
-	return v
-}
-
-// blank reports whether there is nothing in a field.
-func blank(v any) bool {
-	text, ok := v.(string)
-	return v == nil || ok && strings.TrimSpace(text) == ""
-}
-
-// words is the text in a value. A number is as good as a text. ok is false for
-// anything else but null.
-func words(v any) (text string, ok bool) {
-	switch v := v.(type) {
-	case nil:
-		return "", true
-	case string:
-		return strings.TrimSpace(v), true
-	case json.Number:
-		if n, err := v.Float64(); err == nil && math.Abs(n) < 1e15 {
-			return strconv.FormatFloat(n, 'f', -1, 64), true // "4" and not "4.0"
-		}
-		return v.String(), true
-	}
-	return "", false
-}
-
-var plainNumber = regexp.MustCompile(`^\d+(?:\.\d+)?$`)
-
-// number reads a number that isn't negative, also one that is written as a text.
-func number(v any) (n float64, ok bool) {
-	text, _ := words(v)
-	if !plainNumber.MatchString(text) {
-		return 0, false
-	}
-	n, err := strconv.ParseFloat(text, 64)
-	return n, err == nil
-}
-
-func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

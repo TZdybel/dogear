@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -152,15 +153,27 @@ func tidy(r *otherapps.Recipe) {
 	for i := range r.Facts {
 		r.Facts[i].Text = plainText(r.Facts[i].Text)
 	}
+	var steps []otherapps.Step
+	numbers := make([]int, len(r.Steps)) // what is left of the steps, from 1
+	for i, step := range r.Steps {
+		if step = (otherapps.Step{Title: line(step.Title), Text: plainText(step.Text)}); step != (otherapps.Step{}) {
+			steps = append(steps, step)
+			numbers[i] = len(steps)
+		}
+	}
+	r.Steps = steps
 	var sections []otherapps.Section
 	for _, sec := range r.Sections {
 		out := otherapps.Section{Name: line(sec.Name)}
+		if out.Name == "" && sec.Step > 0 && sec.Step <= len(numbers) {
+			out.Step = numbers[sec.Step-1]
+		}
 		for _, l := range sec.Lines {
 			if l.Text = line(l.Text); l.Text != "" {
 				out.Lines = append(out.Lines, l)
 			}
 		}
-		if last := len(sections) - 1; out.Name == "" && last >= 0 {
+		if last := len(sections) - 1; out.Name == "" && out.Step == 0 && last >= 0 {
 			// The form shows no section without a name below another one.
 			sections[last].Lines = append(sections[last].Lines, out.Lines...)
 			continue
@@ -170,13 +183,19 @@ func tidy(r *otherapps.Recipe) {
 		}
 	}
 	r.Sections = sections
-	var steps []otherapps.Step
-	for _, step := range r.Steps {
-		if step = (otherapps.Step{Title: line(step.Title), Text: plainText(step.Text)}); step != (otherapps.Step{}) {
-			steps = append(steps, step)
-		}
+}
+
+// sectionName is the name of a section as people see it. numbers has the number that
+// each step got on the page if long ones were divided, or is nil if none was.
+func (s *server) sectionName(sec *otherapps.Section, numbers []int) string {
+	n := sec.Step
+	if n == 0 {
+		return sec.Name
 	}
-	r.Steps = steps
+	if numbers != nil {
+		n = numbers[n-1]
+	}
+	return s.tr().T("step") + " " + strconv.Itoa(n)
 }
 
 // plainText leaves out control characters and invisible ones, but keeps line
@@ -221,8 +240,15 @@ func (s *server) fill(out *store.Recipe, r *otherapps.Recipe) error {
 		}
 	}
 	out.Language = s.recipeLanguage(lines, "")
+	var numbers []int
+	for _, step := range r.Steps {
+		numbers = append(numbers, len(out.Steps)+1)
+		for _, text := range splitStep(trimText(step.Title + "\n" + step.Text)) {
+			out.Steps = append(out.Steps, store.Step{Text: text})
+		}
+	}
 	for _, sec := range r.Sections {
-		section := store.Section{Name: cleanLine(sec.Name, ingredient.MaxLine)}
+		section := store.Section{Name: cleanLine(s.sectionName(&sec, numbers), ingredient.MaxLine)}
 		for _, line := range sec.Lines {
 			text := cleanLine(line.Text, ingredient.MaxLine)
 			p := s.lines(out.Language).Parse(text)
@@ -232,11 +258,6 @@ func (s *server) fill(out *store.Recipe, r *otherapps.Recipe) error {
 			section.Ingredients = append(section.Ingredients, store.Ingredient{Parts: p})
 		}
 		out.Sections = append(out.Sections, section)
-	}
-	for _, step := range r.Steps {
-		for _, text := range splitStep(trimText(step.Title + "\n" + step.Text)) {
-			out.Steps = append(out.Steps, store.Step{Text: text})
-		}
 	}
 	if n := s.formSize(out); n > maxForm {
 		return fmt.Errorf("too long for the form: %d bytes", n)
@@ -344,6 +365,7 @@ var factLabels = []struct {
 	{otherapps.Source, "original_source"},
 	{otherapps.Labels, "original_labels"},
 	{otherapps.Rating, "filter_rating"},
+	{otherapps.Difficulty, "original_difficulty"},
 	{otherapps.Tools, "original_tools"},
 	{otherapps.Nutrition, "original_nutrition"},
 	{otherapps.Substitutes, "original_substitutes"},
@@ -364,8 +386,8 @@ func (s *server) originalOf(r *otherapps.Recipe, out *store.Recipe) string {
 		var list strings.Builder // a recipe can have many lines
 		list.WriteString(t.T("ingredients") + ":")
 		for _, sec := range r.Sections {
-			if sec.Name != "" {
-				list.WriteString("\n" + sec.Name + ":")
+			if name := s.sectionName(&sec, nil); name != "" {
+				list.WriteString("\n" + name + ":")
 			}
 			for _, line := range sec.Lines {
 				list.WriteString("\n- " + line.Text)

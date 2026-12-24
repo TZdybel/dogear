@@ -138,37 +138,45 @@ Assistant, the app's *Configuration* tab.
 
 ## Bring recipes from another app
 
-Dogear reads the export of [Mealie](https://mealie.io). The recipes go straight to the
-cookbook, without the AI and without a review. They are not translated.
+Dogear reads the exports of [Mealie](https://mealie.io),
+[Paprika](https://www.paprikaapp.com), [Recipe Keeper](https://recipekeeperonline.com) and
+[Tandoor](https://tandoor.dev). The recipes go straight to the cookbook, without the AI and
+without a review. They are not translated.
 
 1. **In Dogear**, open *Settings* and tap *Download ZIP*. Loading can't be undone, and
    this file has everything as it was before.
-2. **In Mealie**, open your profile, then *Manage Data* → *Recipes*, and choose *Export
-   All*. Download the file under *Data Exports*. Mealie keeps it for one day. For a single
-   recipe, *Download* in its menu is enough. A full backup of Mealie is something else, and
-   Dogear can't read it.
+2. **In the other app**, export your recipes:
+
+   | App | Where the export is |
+   |---|---|
+   | Mealie | Open your profile, then *Manage Data* → *Recipes*, and choose *Export All*. Download the file under *Data Exports*. Mealie keeps it for one day. For a single recipe, *Download* in its menu is enough. |
+   | Paprika | On a phone: *Settings* → *Export Recipes*. On a computer: *File* → *Export*. Choose *Paprika Recipe Format*, not HTML, and in Paprika 4 *All Cookbooks*. The file ends in `.paprikarecipes`. On Android it is in *Downloads*. |
+   | Recipe Keeper | *Settings* → *Import/Export*. Under *Export recipes to*, choose *Recipe Keeper .zip file*. |
+   | Tandoor | *Settings* → *Export*. Choose the type *Tandoor*, tick *All Recipes* and tap *Export*, then *Download* within 10 minutes. |
+
+   The ways in Paprika and Recipe Keeper are from descriptions and were not tried in the
+   apps. If one is different, please
+   [open an issue](https://github.com/TZdybel/dogear/issues).
+
 3. **In Dogear**, tap *Load a ZIP* on the *Settings* page and choose the file as it is,
-   without unpacking it. With many pictures this takes a few minutes. It goes on if you
-   close the page after the file was sent.
+   without unpacking it. Dogear finds out which app it is from. With many pictures this
+   takes a few minutes. It goes on if you close the page after the file was sent.
 
 A file can have up to 1 GB and 2,000 recipes. If yours has more, export the recipes in
 several parts, such as 500 at a time.
 
 **What comes along:** the name, picture, ingredients with their sections, steps, times,
-servings, source link, notes, the date and the author's calories. 5 stars become a 10.
-Categories and tags are taken over if Dogear has such a category, as for "Breakfast",
-"Main course" or "Zupy". Ingredients are read like typed ones, and a line that Dogear
-doesn't understand stays as it was. Of a time such as "10-15 minutes", the higher number
-counts. The cookbook sorts the recipes by the date that they had in the other app, so they
-are not all at the top.
+servings, source link, notes and the author's calories, as far as the other app has them in
+its export. 5 stars become a 10. Categories and tags are taken over if Dogear has such a
+category, as for "Breakfast", "Main course" or "Zupy". Ingredients are read like typed
+ones, and a line that Dogear doesn't understand stays as it was. Of a time such as "10-15
+minutes", the higher number counts. A time or servings that Dogear can't read, such as
+"overnight" or "4-6", stay empty. If the export has the date of a recipe, the cookbook
+sorts it by that date.
 
 **What is in the original text:** at the bottom of the recipe, *Original text* shows the
 description, ingredients and steps as they were in the other app, and what has no place of
-its own in Dogear: the yield, all categories and tags, tools, nutrition, substitutes and
-comments.
-
-**What stays behind:** attachments, the timeline, timers and favourites. Meal plans,
-shopping lists and cookbooks are not in Mealie's export.
+its own in Dogear, such as the yield, all categories and tags, and nutrition.
 
 **Loading twice is safe.** A recipe that is here already is left out, also if it was changed
 or is in the trash. A recipe is known by its source link. If it has none, its name decides:
@@ -178,8 +186,57 @@ name before you export, and both are there.
 **Links under *To review*** are closed if a loaded recipe has the same source, together with
 their drafts.
 
-If the message says that some recipes could not be read, Dogear's log has the names of their
-files. The other recipes are there.
+If the message says that some recipes could not be read, Dogear's log has their names. The
+other recipes are there.
+
+### From Mealie
+
+Tools, substitutes and comments are in the original text.
+
+**What stays behind:** attachments, the timeline, timers and favourites. Meal plans,
+shopping lists and cookbooks are not in Mealie's export. A full backup of Mealie is
+something else than the export, and Dogear can't read it.
+
+### From Paprika
+
+Each line is an ingredient or a step. A line that ends in a colon, such as "For the sauce:",
+starts a section, and so do `# Sauce` and `**Sauce**`. Among the steps it becomes the title
+of the next one. Numbers before the steps are taken off, because Dogear has its own. Some
+amounts stay as written and don't change with the servings, because they could be read
+wrong: "1.000 g", which is a kilogram or a gram, and "2 bis 3 EL". The difficulty and the nutrition are in the original text.
+
+**What stays behind:** all pictures but one, favourites, and from Paprika 4 the cookbooks and
+the *Nutrition Facts* table. Meal plans, groceries and the pantry too. If the export has only
+Paprika's small preview of a picture, the picture is small here as well.
+
+Dogear was tested with exports of Paprika 3. If one from Paprika 4 doesn't load, please
+[open an issue](https://github.com/TZdybel/dogear/issues).
+
+### From Recipe Keeper
+
+Courses, categories and collections are compared with Dogear's categories. A line that ends
+in a colon or is bold starts a section. Steps and amounts are read as described for
+[Paprika](#from-paprika).
+
+**What stays behind:** all pictures but the first, and favourites. The file has no dates, so
+these recipes are at the top of the cookbook.
+
+### From Tandoor
+
+If several steps have ingredients, each named one becomes a section, and so do headings
+between ingredients. The waiting time becomes the cooking time. Amounts inside the text of a
+step are written out and don't change with the servings.
+
+**What stays behind,** because it isn't in the export: ratings, comments, dates, books, meal
+plans, shopping lists, files and recipes inside a step, and recipes that only point to a
+file such as a PDF. These recipes are at the top of the cookbook too. In Dogear's log, an
+unreadable recipe has its number in Tandoor: `12.zip` is the one with 12 in its address.
+
+### From other apps
+
+As far as we know, ReciMe, Samsung Food and BigOven can't export all recipes into one file
+(looked up in December 2026). For these and other apps, [share](#everyday-use) the link of a
+recipe with Dogear, or copy its text and paste it.
 
 ## Shopping lists
 

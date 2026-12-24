@@ -337,7 +337,7 @@ func TestAsWritten(t *testing.T) {
 func TestSectionsAndSteps(t *testing.T) {
 	r, _ := one(t, `"recipe_ingredient":["2 eggs",{"note":"salt","title":" "},{"note":"flour","title":"Dough"},{"note":"milk"},{"note":"","title":"Sauce"},{"note":"cream"}],
 		"recipe_instructions":["Mix.",{"text":"Knead.\n\nRest.","title":"Dough","summary":""},{"text":"Wait.","title":"","summary":"Rest"},{"text":"Bake.","title":"Oven","summary":"Hot"},{"text":"","title":"Serve"}]`)
-	if got := fmt.Sprint(r.Sections); got != `[{ [{2 eggs false} {salt false}]} {Dough [{flour false} {milk false}]} {Sauce [{cream false}]}]` {
+	if got := fmt.Sprint(r.Sections); got != `[{ [{2 eggs false} {salt false}] 0} {Dough [{flour false} {milk false}] 0} {Sauce [{cream false}] 0}]` {
 		t.Error(got)
 	}
 	if got := fmt.Sprintf("%q", r.Steps); got != `[{"" "Mix."} {"Dough" "Knead.\n\nRest."} {"Rest" "Wait."} {"Oven: Hot" "Bake."} {"Serve" ""}]` {
@@ -418,7 +418,7 @@ func TestOtherFields(t *testing.T) {
 		"assets":[{"name":"SECRET"}],"extras":{"a":"SECRET"}`)
 	r.File = ""
 	want := `{File: Title:Soup a Description:Good.
-Very. Source:Grandma's book Created:0001-01-01 00:00:00 +0000 UTC Servings:0 Prep:0 Cook:0 Stars:0 Labels:[Breakfast quick] Sections:[{Name: Lines:[{Text:1 butter AsWritten:false}]}] Steps:[{Title: Text:Cook.}] Notes:Tip
+Very. Source:Grandma's book Created:0001-01-01 00:00:00 +0000 UTC Servings:0 Prep:0 Cook:0 Stars:0 Labels:[Breakfast quick] Sections:[{Name: Lines:[{Text:1 butter AsWritten:false}] Step:0}] Steps:[{Title: Text:Cook.}] Notes:Tip
 Use milk.
 
 Freeze. Calories:350 kcal Facts:[{Kind:substitutes Text:butter: margarine, or oil; nothing} {Kind:tools Text:Pan, Bowl} {Kind:nutrition Text:protein 10, fat 12 g} {Kind:comments Text:Great!}] Picture:<nil>}`

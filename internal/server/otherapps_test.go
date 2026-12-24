@@ -273,7 +273,7 @@ func TestLoadMealieInPolish(t *testing.T) {
 	})
 	got := load(t, h, export(t, "a", `"name":"Zupa","description":"Dobra.","org_url":"Książka babci, https://e.com/zupa","recipe_servings":2.5,"rating":7,"recipe_yield":"garnek","prep_time":"5 min","perform_time":"1 godz.",
 		"total_time":"65 min","tags":["Zupy"],"tools":["Garnek"],"nutrition":{"fat_content":"1"},"comments":["Pycha"],"recipe_ingredient":[{"note":"sól","substitutions":["sos"]}]`))
-	wantText(t, body(t, h, "/settings?"+got.Encode(), nil), "Przepisy z Mealie wczytane.", "przepisy: 1.", "flash-ok")
+	wantText(t, body(t, h, "/settings?"+got.Encode(), nil), "Przepisy z aplikacji Mealie wczytane.", "przepisy: 1.", "flash-ok")
 	r := allRecipes(t, st)[0]
 	if r.SourceURL != "https://e.com/zupa" || r.Servings != nil || r.Rating != nil || strings.Join(r.Categories, " ") != "soup" || r.Language != "pl" {
 		t.Errorf("%+v", r)
@@ -653,7 +653,7 @@ func TestTidy(t *testing.T) {
 	r := &otherapps.Recipe{Title: " a\x00\u202e\tb ", Labels: []string{"\u200b"}, Sections: []otherapps.Section{{Name: "\u200b"}, {Name: "x", Lines: []otherapps.Line{{Text: "\u200b"}, {Text: "1 a"}}}, {Name: "\ufeff", Lines: []otherapps.Line{{Text: "2 b", AsWritten: true}}}, {Name: "y"}},
 		Steps: []otherapps.Step{{Title: "\u200b", Text: "\r"}, {Text: "a\rb\r\nc\xff"}}}
 	tidy(r)
-	if got := fmt.Sprintf("%q %q %v %q", r.Title, r.Labels, r.Sections, r.Steps); got != `"a b" [""] [{x [{1 a false} {2 b true}]} {y []}] [{"" "a\nb\nc"}]` {
+	if got := fmt.Sprintf("%q %q %v %q", r.Title, r.Labels, r.Sections, r.Steps); got != `"a b" [""] [{x [{1 a false} {2 b true}] 0} {y [] 0}] [{"" "a\nb\nc"}]` {
 		t.Error(got)
 	}
 }
