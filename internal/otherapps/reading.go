@@ -175,7 +175,8 @@ func (m *reading) names(field string, kind Kind) (out []string) {
 }
 
 // date reads the first of the fields that has a date. Without a time zone it is
-// taken as UTC.
+// taken as UTC. The result is always in UTC: Go would use the computer's own zone if
+// that fits.
 func (m *reading) date(fields ...string) time.Time {
 	for _, field := range fields {
 		if m.empty(field) {
@@ -185,7 +186,7 @@ func (m *reading) date(fields ...string) time.Time {
 		for _, day := range []string{"2006-01-02T15:04:05", "2006-01-02 15:04:05"} {
 			for _, zone := range []string{"", "Z07:00", "Z0700", "Z07"} {
 				if at, err := time.Parse(day+zone, text); err == nil {
-					return at
+					return at.UTC()
 				}
 			}
 		}

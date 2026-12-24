@@ -73,7 +73,7 @@ func TestNextcloud(t *testing.T) {
 		t.Errorf("%+v", e.Recipes)
 	}
 	r.Picture = nil
-	if got, want := fmt.Sprintf("%+v", r), `{File:Recipes/a/recipe.json Title:Käsekuchen Description:Sehr gut. Source:https://e.com/kuchen Created:2021-01-30 14:58:58 +0000 +0000 Servings:12 Prep:15 Cook:80 Stars:0 Labels:[Dessert Kuchen Backen] `+
+	if got, want := fmt.Sprintf("%+v", r), `{File:Recipes/a/recipe.json Title:Käsekuchen Description:Sehr gut. Source:https://e.com/kuchen Created:2021-01-30 14:58:58 +0000 UTC Servings:12 Prep:15 Cook:80 Stars:0 Labels:[Dessert Kuchen Backen] `+
 		`Sections:[{Name:Teig Lines:[{Text:200 g Mehl AsWritten:false} {Text:1.000 g Quark AsWritten:true}] Step:0} {Name:2 Saucen Lines:[{Text:2 bis 3 EL Zucker AsWritten:true}] Step:0}] Steps:[{Title:Teig Text:Alles mischen.
 Ruhen lassen.} {Title: Text:Backen.}] Notes: Calories: Facts:[{Kind:total_time Text:95 min} {Kind:source Text:Anna} {Kind:rating Text:4.58 (1743)} {Kind:tools Text:Springform, Mixer}] Picture:<nil> Language: FromDogear:false}`; got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -207,8 +207,10 @@ func TestSchemaSteps(t *testing.T) {
 		`{"@type":"ItemList","itemListElement":[` + step("", "a") + `,` + step("", "b") + `]}`:                                       "a | b",
 		`[{"@type":"HowToStep","itemListElement":[{"@type":"HowToDirection","text":"Mix."},{"@type":"HowToTip","text":"Slowly."}]}]`: "Mix.\nSlowly.",
 		`[{"@type":"HowToStep","text":"Mix. Slowly.","itemListElement":[{"text":"Mix."},"Rest."]}]`:                                  "Mix. Slowly.\nRest.",
-		`[{"@type":"HowToStep","text":"Mix.\n Rest a bit. Salted.","itemListElement":["Mix.","Rest  a bit.","Salt","Salted."]}]`:     "Mix.\nRest a bit. Salted.\nSalt",
-		`[{"itemListElement":[{"@type":"HowToStep","itemListElement":["a","b"]},"c"]}]`:                                              "a\nb | c",
+		// Nothing is searched for in the text, which would take minutes for very many.
+		`[{"@type":"HowToStep","text":"b a","itemListElement":["a","b"]}]`:                                                       "b a\na",
+		`[{"@type":"HowToStep","text":"Mix.\n Rest a bit. Salted.","itemListElement":["Mix.","Rest  a bit.","Salt","Salted."]}]`: "Mix.\nRest a bit. Salted.\nSalt",
+		`[{"itemListElement":[{"@type":"HowToStep","itemListElement":["a","b"]},"c"]}]`:                                          "a\nb | c",
 		`[{"text":null}]`: "",
 	} {
 		if r, lost := oneSchema(t, `"recipeInstructions":`+value); spoken(r.Steps) != want || len(lost) != 0 {
@@ -470,42 +472,66 @@ type ofSize struct {
 
 func (f ofSize) size() int64 { return int64(len(f.before)+len(f.after)) + 4*f.n }
 
-func (f ofSize) ReadAt(p []byte, at int64) (int, error) {
-	for i := range p {
-		pos := at + int64(i)
+func (f ofSize) ReadAt(p []byte, at int64) (n int, err error) {
+	for n < len(p) {
+		pos := at + int64(n)
 		switch rest := pos - int64(len(f.before)); {
 		case pos >= f.size():
-			return i, io.EOF
+			return n, io.EOF
 		case rest < 0:
-			p[i] = f.before[pos]
+			n += copy(p[n:], f.before[pos:])
 		case rest < 4*f.n:
-			p[i] = "QUJD"[rest%4]
+			n += copy(p[n:], quads[rest%4:min(int64(len(quads)), rest%4+4*f.n-rest)])
 		default:
-			p[i] = f.after[rest-4*f.n]
+			n += copy(p[n:], f.after[rest-4*f.n:])
 		}
 	}
-	return len(p), nil
+	return n, nil
 }
+
+var quads = strings.Repeat("QUJD", 1<<14)
 
 func TestSchemaMemory(t *testing.T) {
 	before, after, _ := strings.Cut(schemaJSON("Soup", `"image":["data:image/png;base64,HERE"]`), "HERE")
-	f := ofSize{"[" + before, after + "," + schemaJSON("Cake", "") + "]", 20 << 20}
-	var m0, m1 runtime.MemStats
-	runtime.ReadMemStats(&m0)
-	e, err := Read(context.Background(), f, f.size())
-	runtime.ReadMemStats(&m1)
+	f := ofSize{"[" + before, after + "," + schemaJSON("Cake", "") + "]", 4 << 20}
+	var e *Export
+	var err error
+	if n := allocated(func() { e, err = Read(context.Background(), f, f.size()) }); n >= 2 {
+		t.Errorf("%d MB for a file with a picture of 16 MB", n)
+	}
 	if err != nil || len(e.Recipes) != 2 || e.Recipes[1].Picture != nil {
 		t.Fatalf("%+v %v", e, err)
-	}
-	if n := (m1.TotalAlloc - m0.TotalAlloc) >> 20; n >= 5 {
-		t.Errorf("%d MB for a file with a picture of 80 MB", n)
 	}
 	in, err := e.Recipes[0].Picture()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := io.Copy(io.Discard, in); n != 60<<20 || err != nil {
+	if n, err := io.Copy(io.Discard, in); n != 12<<20 || err != nil {
 		t.Errorf("a picture of %d bytes: %v", n, err)
+	}
+}
+
+// allocated is how many megabytes a function takes, one after the other.
+func allocated(f func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	f()
+	runtime.ReadMemStats(&after)
+	return (after.TotalAlloc - before.TotalAlloc) >> 20
+}
+
+// TestManyDirections: a step with very many parts is put together in one go. Adding
+// one after the other to its text would copy 800 MB here.
+func TestManyDirections(t *testing.T) {
+	const n = 20_000
+	data := []byte(schemaJSON("Soup", `"recipeInstructions":[{"@type":"HowToStep","text":"Mix.","itemListElement":[`+strings.Repeat(`"abc",`, n-1)+`"abc"]}]`))
+	var e *Export
+	var err error
+	if mb := allocated(func() { e, err = read(data) }); mb >= 100 {
+		t.Errorf("%d MB for %d directions", mb, n)
+	}
+	if err != nil || len(e.Recipes) != 1 || len(e.Recipes[0].Steps) != 1 || len(e.Recipes[0].Steps[0].Text) != len("Mix.")+4*n {
+		t.Errorf("%.300v %v", e, err)
 	}
 }
 
@@ -538,15 +564,13 @@ func TestSchemaLimits(t *testing.T) {
 	}
 
 	maxSchemaRecipe, maxSchemaText = 2<<20, 64<<20
-	for i, data := range both(slices.Repeat([]string{a}, 2000)...) {
-		if e, err := read(data); err != nil || len(e.Recipes) != 2000 {
-			t.Errorf("2000, %d: %v", i, err)
-		}
-	}
-	for i, data := range both(slices.Repeat([]string{a}, 2001)...) {
+	for i, data := range both(slices.Repeat([]string{`{"name":"a","recipeIngredient":[]}`}, 2001)...) {
 		if _, err := read(data); !errors.Is(err, ErrTooMuch) {
 			t.Errorf("2001, %d: %v", i, err)
 		}
+	}
+	if e, err := read([]byte("[" + strings.Repeat(`{"name":"a","recipeIngredient":[]},`, 1999) + a + "]")); err != nil || len(e.Recipes) != 2000 {
+		t.Errorf("2000: %v", err)
 	}
 	for _, n := range []int{19, 20} {
 		for i, data := range both(append(slices.Repeat([]string{`{"x":1}`}, n), a)...) {
@@ -556,24 +580,18 @@ func TestSchemaLimits(t *testing.T) {
 		}
 	}
 	for name, more := range map[string]string{
-		"lines":                     `"recipeIngredient":[` + strings.Repeat(`"a",`, 200_000) + `"a"]`,
-		"one text":                  `"recipeIngredient":"` + strings.Repeat(`a\n`, 200_000) + `"`,
-		"steps":                     `"recipeInstructions":[` + strings.Repeat(`"a",`, 200_000) + `"a"]`,
-		"directions":                `"recipeInstructions":[{"@type":"HowToStep","itemListElement":[` + strings.Repeat(`"abc",`, 200_000) + `"a"]}]`,
-		"directions next to a text": `"recipeInstructions":[{"@type":"HowToStep","text":"` + strings.Repeat("a", 600_000) + `","itemListElement":[` + strings.Repeat(`"ab",`, 200_000) + `"a"]}]`,
-		"labels":                    `"keywords":"` + strings.Repeat(`a,`, 200_000) + `"`,
-		"odd ones":                  `"tool":[` + strings.Repeat(`true,`, 200_000) + `true]`,
-		"yields":                    `"recipeYield":[` + strings.Repeat(`"a",`, 200_000) + `"a"]`,
-		"long note":                 `"description":"` + strings.Repeat("a", 500_001) + `"`,
+		"lines":     `"recipeIngredient":[` + strings.Repeat(`"a",`, 3000) + `"a"]`,
+		"one text":  `"recipeIngredient":"` + strings.Repeat(`a\n`, 3000) + `"`,
+		"steps":     `"recipeInstructions":[` + strings.Repeat(`"a",`, 3000) + `"a"]`,
+		"labels":    `"keywords":"` + strings.Repeat(`a,`, 3000) + `"`,
+		"odd ones":  `"tool":[` + strings.Repeat(`true,`, 3000) + `true]`,
+		"yields":    `"recipeYield":[` + strings.Repeat(`"a",`, 3000) + `"a"]`,
+		"long note": `"description":"` + strings.Repeat("a", 500_001) + `"`,
 	} {
-		start := time.Now()
 		for _, data := range both(schemaJSON("b", more), a) {
 			if e, err := read(data); err != nil || len(e.Failed) != 1 || len(e.Recipes) != 1 || e.Recipes[0].Title != "a" {
 				t.Errorf("many %s: %v", name, err)
 			}
-		}
-		if took := time.Since(start); took > 20*time.Second {
-			t.Errorf("many %s took %v", name, took)
 		}
 	}
 

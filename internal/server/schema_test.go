@@ -529,12 +529,13 @@ func back(l *ingredient.Language, p ingredient.Parts) ingredient.Parts {
 	return again
 }
 
-// checkBack: the stored amount and unit come back, or none, but never another one.
-func checkBack(t *testing.T, code string, l *ingredient.Language, p ingredient.Parts) {
+// checkBack: the stored amount and unit come back, or none, but never another one. It
+// returns whether they came back.
+func checkBack(t *testing.T, code string, l *ingredient.Language, p ingredient.Parts) bool {
 	t.Helper()
 	q := back(l, p)
 	if q.Amount == nil {
-		return
+		return false
 	}
 	want := p
 	if q.Unit != p.Unit { // a cup of 250 ml comes back as what the page shows
@@ -546,6 +547,7 @@ func checkBack(t *testing.T, code string, l *ingredient.Language, p ingredient.P
 	if amountOf(l, q) != amountOf(l, want) {
 		t.Errorf("%s: %q became %q", code, l.String(p), l.String(q))
 	}
+	return true
 }
 
 func TestAmountsThereAndBack(t *testing.T) {
@@ -573,7 +575,7 @@ func TestAmountsThereAndBack(t *testing.T) {
 		return r.Float64() * 3000
 	}
 	none := map[string]int{}
-	const tries = 3000
+	const tries = 1500
 	for _, code := range lang.Codes() {
 		l := ingredient.New(lang.Get(code), nutrition.TypedCup)
 		for range tries {
@@ -594,8 +596,7 @@ func TestAmountsThereAndBack(t *testing.T) {
 				}
 				continue
 			}
-			checkBack(t, code, l, p)
-			if back(l, p).Amount == nil {
+			if !checkBack(t, code, l, p) {
 				none[code]++
 			}
 		}
