@@ -188,16 +188,19 @@ func (w *world) add(n store.NewImport) int64 {
 	return id
 }
 
-// exec changes the database behind the store's back.
+// exec changes the database behind the store's back, also while the worker writes: it
+// waits for it as the store does. It can run in any goroutine, so it doesn't end the
+// test if it fails.
 func (w *world) exec(query string, args ...any) {
 	w.t.Helper()
-	db, err := sql.Open("sqlite", w.path)
+	db, err := sql.Open("sqlite", w.path+"?_pragma=busy_timeout(5000)")
 	if err != nil {
-		w.t.Fatal(err)
+		w.t.Error(err)
+		return
 	}
 	defer func() { _ = db.Close() }()
 	if _, err := db.ExecContext(context.Background(), query, args...); err != nil {
-		w.t.Fatal(err)
+		w.t.Error(err)
 	}
 }
 
