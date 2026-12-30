@@ -34,6 +34,7 @@
   --green: #527c00;
   --accent: light-dark(#477000, #b7e04c);
   --corgi: #ff8a3c;
+  --focus: light-dark(#cc5800, #ff8a3c); /* --corgi is too pale for a thin ring on a light page */
   --video: light-dark(#2f6fb0, #7db8f0);
   --on-corgi: #2a0f00;
   --danger: light-dark(#a2341d, #f5a893);
@@ -67,7 +68,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 legend { padding: 0; }
 [hidden] { display: none !important; }
 ::placeholder { color: var(--muted); opacity: 1; }
-:focus-visible { outline: 3px solid var(--corgi); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
@@ -101,7 +102,7 @@ legend { padding: 0; }
 }
 .button-plain { background: var(--card); color: var(--ink); }
 .button-small { min-height: 2.6rem; padding: .35rem 1.1rem; font-size: 1rem; }
-.button:has(input:focus-visible) { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.button:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .button:disabled { opacity: .6; }
 
 .round {
@@ -170,7 +171,7 @@ legend { padding: 0; }
 }
 .tabs a > .i { display: none; }
 .tabs a[aria-current] { color: var(--ink); font-weight: 750; }
-.tabs .tabs-add { width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--green); color: #fff; font-size: 1.15rem; }
+.tabs a.tabs-add { width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--green); color: #fff; font-size: 1.15rem; }
 .tabs .tabs-add .i { display: block; }
 .badge { min-width: 1.35rem; padding: 0 .35rem; border-radius: 1rem; background: var(--green); color: #fff; font-size: .8rem; font-weight: 800; line-height: 1.35rem; text-align: center; }
 
@@ -200,11 +201,12 @@ legend { padding: 0; }
   border-radius: 2rem; background: var(--card); color: var(--muted); box-shadow: 0 .4rem 1.5rem var(--shadow);
 }
 .search input { flex: 1; min-width: 0; height: 3.1rem; padding: 0 1rem 0 0; border: 0; border-radius: 2rem; background: none; color: var(--ink); outline: none; }
-.search:focus-within { outline: 3px solid var(--corgi); }
+.search:focus-within { outline: 3px solid var(--focus); }
 .search-row .round { width: 3.1rem; height: 3.1rem; }
 .find:has(#filters input:checked:not([value=""])) .search-row .round { background: var(--corgi); color: var(--on-corgi); }
 
-.cats { display: flex; gap: .7rem; margin: 1rem -1rem 0; padding: .25rem 1rem 1rem; overflow-x: auto; scrollbar-width: none; }
+/* The padding leaves room for the ring around a category, which scrolling would cut off. */
+.cats { display: flex; gap: .7rem; margin: .85rem -1rem 0; padding: .4rem 1rem 1rem; overflow-x: auto; scrollbar-width: none; }
 .cat { position: relative; flex: none; width: 4.6rem; font-size: .86rem; font-weight: 600; text-align: center; cursor: pointer; }
 .cat-pic {
   display: grid; place-items: center; width: 4.2rem; height: 4.2rem; margin: 0 auto .35rem; border-radius: 50%; overflow: hidden;
@@ -214,7 +216,7 @@ legend { padding: 0; }
 .cat:has(:checked) { color: var(--accent); font-weight: 800; }
 .cat:has(:checked) .cat-pic { outline: 3px solid var(--green); outline-offset: 2px; }
 .cat:has(:checked) .cat-pic:has(.i) { background: var(--green); color: #fff; }
-.cat:has(:focus-visible) .cat-pic { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.cat:has(:focus-visible) .cat-pic { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .panel {
   inset: auto 0 0; width: min(100%, 32rem); max-width: none; margin: 0 auto; padding: 1.5rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
@@ -228,7 +230,7 @@ legend { padding: 0; }
 .pill { position: relative; }
 .pill span { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .25rem 1.05rem; border-radius: 2rem; background: var(--card); box-shadow: 0 .15rem .6rem var(--shadow); cursor: pointer; }
 .pill :checked + span { background: var(--green); color: #fff; font-weight: 700; }
-.pill :focus-visible + span { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.pill :focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4.1rem .9rem; margin: 0; padding: 2.75rem 0 0; list-style: none; }
 .cards li { container-type: inline-size; }
@@ -247,7 +249,7 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 /* ---------- Recipe page ---------- */
 
 .recipe { max-width: 48rem; margin: 0 auto; }
-.hero { position: relative; height: clamp(22rem, 66vh, 36rem); color: #fff; --fold: 5.6rem; }
+.hero { position: relative; height: clamp(22rem, 66vh, 36rem); color: #fff; --fold: 5.6rem; --focus: #fff; }
 .hero-page { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(160deg, var(--k1), var(--k2)); }
 .hero-photo {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
@@ -281,7 +283,7 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .cook-shopping { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; margin: .2rem 0 .4rem; border: 2px solid var(--accent); border-radius: 2rem; color: var(--accent); font-weight: 750; text-decoration: none; }
 
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.1rem; padding: 0 1rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); cursor: pointer; }
-.switch input { appearance: none; position: relative; width: 3.1rem; height: 1.8rem; margin: 0; border-radius: 1rem; background: light-dark(#a9b395, #5a6a4a); cursor: pointer; transition: background .15s; }
+.switch input { appearance: none; position: relative; width: 3.1rem; height: 1.8rem; margin: 0; border-radius: 1rem; background: light-dark(#838d6f, #7b8d68); cursor: pointer; transition: background .15s; }
 .switch input::after { content: ""; position: absolute; top: .22rem; left: .22rem; width: 1.36rem; height: 1.36rem; border-radius: 50%; background: #fff; transition: transform .15s; }
 .switch input:checked { background: var(--green); }
 .switch input:checked::after { transform: translateX(1.3rem); }
@@ -316,7 +318,7 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .nutrition li small { white-space: nowrap; }
 
 .rating { margin-top: 1.9rem; }
-.rating-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: .8rem 1.2rem; border: 0; border-radius: var(--radius); background: linear-gradient(120deg, #6a9a08, #3f6400); color: #fff; text-align: left; }
+.rating-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: .8rem 1.2rem; border: 0; border-radius: var(--radius); background: linear-gradient(120deg, var(--green), #3a5c00); color: #fff; text-align: left; }
 .rating-row small { display: block; }
 .rating-row strong { font: 800 1.4rem/1.2 var(--title); }
 .rating-do { padding: .5rem 1.1rem; border-radius: 2rem; background: #fff; color: #2f4d00; font-weight: 750; }
@@ -325,7 +327,7 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .scores label { position: relative; }
 .scores button, .scores label > span { display: grid; place-items: center; min-height: 3.1rem; padding: 0; border: 0; border-radius: 1rem; background: var(--card); font: 750 1.2rem var(--title); box-shadow: 0 .15rem .6rem var(--shadow); cursor: pointer; }
 .scores [aria-pressed], .scores :checked + span { background: var(--green); color: #fff; }
-.scores :focus-visible + span { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.scores :focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
 .panel .text-button { margin-top: .75rem; }
 
 .notes textarea { field-sizing: content; display: block; width: 100%; min-height: 4.8rem; padding: .8rem 1.1rem; border: 0; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); resize: none; }
@@ -369,7 +371,7 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .placer input { width: 15rem; height: 2.5rem; margin: 0; accent-color: var(--green); }
 .placer .hint { max-width: 22rem; margin: 0; text-align: center; }
 .sources label { display: flex; align-items: center; gap: .9rem; min-height: 3.6rem; padding: 0 1.1rem; margin-top: .6rem; border-radius: var(--radius); background: var(--card); font-weight: 650; cursor: pointer; box-shadow: 0 .15rem .7rem var(--shadow); }
-.sources label:has(:focus-visible) { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.sources label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .sources .i { color: var(--accent); }
 /* The app from the Home Screen: whoever has it needs no guide to it. */
 @media (display-mode: standalone) { .only-in-browser { display: none; } }
@@ -394,12 +396,12 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .ingredients .quote { font-size: .85em; }
 .mark .quote { font-weight: 400; }
 .mark:has(.quote) { padding-block: .3rem .6rem; line-height: 1.35; }
-.row.unchecked textarea:focus-visible { outline: 3px solid var(--corgi) !important; }
+.row.unchecked textarea:focus-visible { outline: 3px solid var(--focus) !important; }
 .mark { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; padding-left: 1rem; color: var(--muted); font-size: .95rem; font-weight: 600; }
 .row.edited .mark { display: none; }
 .mark label { cursor: pointer; }
 .mark label span { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; padding: 0 .5rem; color: var(--accent); font-weight: 700; }
-.mark :focus-visible + span { outline: 3px solid var(--corgi); border-radius: .75rem; }
+.mark :focus-visible + span { outline: 3px solid var(--focus); border-radius: .75rem; }
 /* Confirmed: the word is gone, and the button shows that it is done. */
 .mark:has(:checked) > span { display: none; }
 .mark :checked + span { color: var(--muted); padding-left: 0; }
@@ -423,14 +425,14 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .paste label { margin: 0; }
 .paste textarea { field-sizing: content; width: 100%; min-height: 9rem; max-height: 60vh; padding: .8rem 1.1rem; border: 0; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); resize: none; }
 .upload { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; margin-bottom: .8rem; }
-.upload .hint { margin: 0 .4rem; }
+.upload .hint, .paste .hint { margin: 0 .4rem; }
 /* Without our script the browser's own file field shows. It is wider than a phone. */
 .upload .button { max-width: 100%; }
 .upload input { min-width: 0; }
 /* With our script, choosing a video sends it. */
 .upload.auto input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .upload.auto > button, .upload.busy > label { display: none; }
-.upload .button:has(:focus-visible) { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.upload .button:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .upload-state { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: 1rem 1.1rem .4rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); }
 .upload-state[hidden] { display: none; }
 .upload-state progress { width: 100%; height: .7rem; accent-color: var(--green); }
@@ -506,14 +508,14 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .shopping-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
 .button-share { padding-left: .7rem; }
 .button-share img { width: auto; height: 2.3rem; margin: -.3rem 0; }
-/* Home Assistant's own darker blue, which keeps white text readable. */
-.button-ha { background: #0288d1; color: #fff; }
+/* A little darker than Home Assistant's own darker blue: white text needs it. */
+.button-ha { background: #0277bd; color: #fff; }
 .button-ha .i { width: 1.5em; height: 1.5em; }
 
 /* The corgi choice: two pictures side by side, the chosen one outlined. */
 .corgi-switch { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
 .corgi-switch label { position: relative; display: grid; justify-items: center; gap: .3rem; padding: .8rem .6rem; border-radius: var(--radius); background: var(--card); box-shadow: 0 .25rem 1rem var(--shadow); font-weight: 750; cursor: pointer; }
-.corgi-switch label:has(:checked), .corgi-switch label:has(:focus-visible) { outline: 3px solid var(--corgi); outline-offset: 2px; }
+.corgi-switch label:has(:checked), .corgi-switch label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .corgi-switch input { position: absolute; opacity: 0; pointer-events: none; }
 .corgi-switch img { width: 4.5rem; height: auto; }
 .corgi-switch button { grid-column: 1 / -1; }

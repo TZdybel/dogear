@@ -343,12 +343,13 @@ type addPage struct {
 
 type textPage struct {
 	page
-	ID        int64
-	Title     string
-	SourceURL string
-	Text      string
-	Hint      string
-	Error     string
+	ID         int64
+	Title      string
+	SourceURL  string
+	ImportsOff bool
+	Text       string
+	Hint       string
+	Error      string
 }
 
 type trashPage struct {

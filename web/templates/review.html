@@ -58,6 +58,7 @@
     <label for="link">{{t "paste_label"}}</label>
     <textarea id="link" name="link" rows="5" required maxlength="10000" autocomplete="off" placeholder="{{t "paste_placeholder"}}">{{.Text}}</textarea>
     <button class="button" type="submit">{{t "paste_button"}}</button>
+    {{if not .ImportsOff}}<p class="hint">{{t "import_privacy"}}</p>{{end}}
   </form>
   <p class="or"><span>{{t "or"}}</span></p>
   {{if not .ImportsOff}}{{template "upload" .}}{{end}}
@@ -96,6 +97,7 @@
     <label for="text">{{t "text_label"}}</label>
     <textarea id="text" name="text" rows="12" required maxlength="10000" autocomplete="off">{{.Text}}</textarea>
     <button class="button" type="submit">{{t "text_button"}}</button>
+    {{if not .ImportsOff}}<p class="hint">{{t "import_privacy"}}</p>{{end}}
   </form>
   {{with .SourceURL}}<p class="source muted"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "open_source"}}</a></p>{{end}}
 </main>

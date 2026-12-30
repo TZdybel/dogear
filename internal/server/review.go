@@ -477,7 +477,7 @@ func (s *server) handleText(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) textPage(r *http.Request, i *store.Import) textPage {
-	p := textPage{page: s.page(r, "", s.tr().T("text_title")), ID: i.ID, Title: i.Title, SourceURL: i.SourceURL}
+	p := textPage{page: s.page(r, "", s.tr().T("text_title")), ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, ImportsOff: s.Wake == nil}
 	if i.Status == store.NeedsVideo && i.Draft != nil {
 		p.Hint = s.missing(i.Draft)
 	}

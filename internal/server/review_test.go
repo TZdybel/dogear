@@ -250,6 +250,20 @@ func TestDraftChangedMeanwhile(t *testing.T) {
 	mustSave(t, h, importAddress(id), fields(rec.Body.String()))
 }
 
+// Whoever pastes something must know where it goes, but only if it goes there.
+func TestPastingNamesGoogle(t *testing.T) {
+	st := openStore(t)
+	id := finished(t, st, store.NewImport{Text: "nothing"}, "nothing", store.Result{Status: store.NoRecipe})
+	const notice = "Dogear sends what you import to Google"
+	on, off := newTestServerWake(t, st, func() {}), newTestServerWith(t, st)
+	for _, path := range []string{"/add", importAddress(id) + "/text"} {
+		wantText(t, body(t, on, path, nil), notice)
+		if strings.Contains(body(t, off, path, nil), notice) {
+			t.Errorf("%s names Google, but there is no key", path)
+		}
+	}
+}
+
 func TestReviewList(t *testing.T) {
 	st := openStore(t)
 	woken := 0
