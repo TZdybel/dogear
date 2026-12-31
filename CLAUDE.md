@@ -25,6 +25,9 @@ go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
 
 # Run locally in browser-only mode, then open http://localhost:8080
 DOGEAR_LISTEN=127.0.0.1:8080 DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
+
+# A throwaway copy in Docker with empty data, also for phones on the same Wi-Fi. macOS only.
+.claude/scripts/test-copy.sh start --no-ai              # builds the working tree and prints the address; "stop" deletes it
 ```
 
 - Without `DOGEAR_DOMAIN`, Dogear runs in browser-only mode: plain HTTP, and only for IP addresses, `localhost` and names ending in `.local`. Any other host name gets a 421.
@@ -53,33 +56,17 @@ DOGEAR_LISTEN=127.0.0.1:8080 DOGEAR_DATA_DIR="$(mktemp -d)" go run ./cmd/dogear
 
 Failures are an `importer.Problem` with a reason code. Every code needs a translation `reason_<code>`; a test checks this.
 
-### Recipes from other apps
+### Recipes from and for other apps
 
-*Load a file* on the Settings page (`internal/server/copy.go`) takes Dogear's own copies and the exports of other apps. They don't go through the AI or a review.
-
-- `internal/otherapps` finds out from the content which app a file is from: first a copy of Dogear, then a full backup of Mealie, which is refused by its names alone, then each app that has a reader: Mealie, because its export can have files of the others as attachments, then Paprika, Recipe Keeper, Tandoor and the format of schema.org, which is last because Tandoor has a `recipe.json` too. A file that is no ZIP can be a JSON of schema.org or a single recipe of Paprika. Each reader finds out itself whether the file is its own, in the one pass that reads it and under the same limits. A reader turns the file into `otherapps.Recipe`, the form that all apps share. It knows nothing of the server, the database or languages. The rules for a reader, such as its limits, are in the comment of the package. A line can say that the app has no amount for it: then none is read out of a name such as "00 flour". A wrong amount or a lost step makes a recipe unreadable; any other field that can't be read is left out and counted for the log.
-- Paprika and Recipe Keeper have all ingredients in one text, and all steps in another. `lists.go` splits them for both: every line is an item, bullets and list numbers go, and a line that ends in a colon, begins with `#` or is bold as a whole is a heading, but not a bold sentence. Amounts that could come out wrong, such as "1.000 g" and "2 bis 3 EL", stay as written. Apart from headings, `[recipe:…]` in Paprika and the templates in Tandoor's steps are the only markup that is interpreted. The rest stays as written.
-- Paprika has its pictures inside the JSON of a recipe, up to hundreds of megabytes. They are skipped while recipes are read, and a cover is decoded piece by piece from a second pass. Recipe Keeper's page is read tag by tag, never as a tree.
-- In Tandoor, ingredients belong to steps. The name of a step becomes the name of a section. One without a name below another section gets only the number of its step (`Section.Step`), and the server makes "Step 3" of it, because only the server knows the language and the number on the page.
-- `schema.go` reads the format of schema.org, as Nextcloud Cookbook, RecipeSage and Dogear's own export for other apps write it. It has nothing to do with `internal/webpage`, which makes text for the AI. A single JSON can have hundreds of megabytes, because RecipeSage puts pictures into it, so `jsonitems.go` goes through it recipe by recipe and only notes where a picture stands. A rating with a number of votes is that of a website, not of the household. **A recipe with the field `dogear` was written by Dogear**: nothing in it is interpreted, and its language is certain, because amounts depend on it.
-- `internal/server/otherapps.go` does the rest for all apps: it cleans the texts, reads the lines like typed ones, finds the categories, writes the original text and stores the pictures. A recipe that is too long for the form is refused, because nobody could change it.
-- `internal/store/loaded.go` adds them, all or none. A recipe is known by its link, also under the addresses of its import, or without a link by its title. It is never compared with others in the same file. **Each one gets a `created_at` of its own**, because copies of Dogear tell recipes apart by it. What the date of the other app leaves open comes from a hash of title and link, so that two Dogears give the same recipe the same moment.
+*Load a file* on the Settings page reads copies and the exports of other apps, without the AI or a review. `internal/server/schema.go` writes recipes for other apps. **Read `.claude/rules/other-apps.md` before changing either**, also `internal/otherapps`, `copy.go`, `otherapps.go` or `internal/store/loaded.go`. Whoever changes what `schema.go` writes loads the result into a real Mealie and a real Tandoor.
 
 ### AI answers are not trusted
 
 The prompts and the checks in `internal/draft` belong together. `internal/ai/rules.txt`, `rules_video.txt` and `rules_foods.txt` are the same for all languages and have places that the `rules.toml` of the recipe's language fills. A test compares the Polish result with version 1.3.0, letter by letter, apart from a list of changes made on purpose since (`rules_test.go`): whoever changes more tests real imports first and adds it there. Our code, not the model, looks amounts up in the source text and converts units, also °F to °C in steps (`internal/temperature`). If the source gives an amount twice, as in "2 cups (250 g)", `ingredient.Same` decides whether both can be the same amount; if not, the second one stays in the remark. What can't be confirmed is marked (`amount_source`: `stated`, `video`, `guessed`, `confirmed`, or empty if typed by a person). Amounts from the text always win over those from the video. Servings and times can't be marked in the form, so they are kept only if the text names them.
 
-### Recipes for other apps
-
-`internal/server/schema.go` writes a ZIP in the layout of Nextcloud Cookbook, with all recipes or one. It is not the copy (`export.go`), which has everything. Each form in it is there because an app needs it: Tandoor wants a number of servings, both times or none, steps as objects with a `name`, at least one step if there are ingredients, and a folder named like the recipe; Mealie drops the second of two equal names; Nextcloud Cookbook reads only one category. **Whoever changes something there loads the result into a real Mealie and a real Tandoor.**
-
-Lines go out as they are stored. `schemaLine` reads each one again as the import would: the same amount must come back, or none. If another one would, its text is noted in `dogear.no_amount`. Tests hold this for made-up ingredients in every language. The names of categories go out in the language of the interface, and `categoryNames` in `otherapps.go` must know them.
-
 ### Calories and nutrients
 
-`internal/nutrition` estimates them each time a recipe page is opened; nothing is stored with the recipe. Values come from `foods.txt` (USDA data), then from the `foods` table, which remembers the AI's answers. The names of the foods are in `internal/lang/<code>/foods.txt`, by the same keys. The import worker asks about foods that neither has, one language in each request, when no import is due (`internal/importer/foods.go`). A match is strict: an unknown word in a name means another food ("mleko kokosowe" is not "mleko"). The sizes of cans and packs in `foods.txt` are Polish, so for languages of another `country` (`rules.toml`) the AI is asked. AI answers must pass the same checks as our own table.
-
-`nutrition.Cup` says what a cup of a food weighs: US cups by `cups.txt`, with the names in `internal/lang/<code>/cups.txt`, and a szklanka by `foods.txt`. Calories count a szklanka with the weight that the page shows (`ingredient.Language.Holds`). For typed lines, `nutrition.TypedCup` also weighs US cups of foods that only `foods.txt` has; imports leave those as a guess. For meat, fish and the like, which `foods.txt` marks with "?", only the AI knows what 1 ml weighs, and a cup has no weight.
+`internal/nutrition` estimates them each time a recipe page is opened; nothing is stored with the recipe. **Read `.claude/rules/nutrition.md` before changing it**, `internal/importer/foods.go`, or any `foods.txt` or `cups.txt`.
 
 ### Languages
 
@@ -100,6 +87,8 @@ Lines go out as they are stored. `schemaLine` reads each one again as the import
 ### Web interface
 
 Server-rendered `html/template` files with a vendored htmx and plain CSS and JavaScript in `web/`; there is no build step. The Content-Security-Policy allows no inline scripts or styles, so everything goes into `web/static/app.js` and `app.css`.
+
+Try changed pages in a browser at the size of a phone, in light and in dark. Use the network address too, not only `localhost`, where browsers allow more. Sharing and "keep screen on" need HTTPS.
 
 ### Security rules that shape the code
 
