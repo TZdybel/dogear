@@ -681,6 +681,7 @@ tidyAddress();
 setUpTheme();
 setUpSearch();
 showCategory();
+document.fonts.ready.then(showCategory); // the words are wider or narrower then
 setUpChoices();
 setUpWakeLock();
 setUpRating();

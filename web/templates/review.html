@@ -23,6 +23,8 @@
     {{else if .TrashedID}}<p>{{t "import_in_trash"}}</p>
     {{else if .Text}}<p role="status">{{.Text}}{{with .Hint}} <span class="muted">{{.}}</span>{{end}}</p>{{end}}
     <small class="muted">{{if .SourceURL}}<a href="{{.SourceURL}}" rel="noopener noreferrer" target="_blank">{{.Place}}</a>, {{else if .Title}}{{.Place}}, {{end}}<time datetime="{{.CreatedAtISO}}">{{.CreatedAtLocal}}</time></small>
+    </div>
+    {{with .Cover}}<img class="link-pic" src="{{.}}" alt="" width="520" height="520" loading="lazy">{{end}}
     <div class="link-do">
       {{if .RecipeID}}<a class="button button-small" href="/recipes/{{.RecipeID}}">{{t "link_open_recipe"}}</a>
       {{else if .TrashedID}}<form method="post" action="/recipes/{{.TrashedID}}/restore"><button class="button button-small" type="submit">{{t "restore"}}</button></form>
@@ -38,8 +40,6 @@
         <form method="post" action="/review/{{.ID}}/remove"><button class="text-button danger" type="submit">{{t "remove"}}</button></form>
       {{end}}
     </div>
-    </div>
-    {{with .Cover}}<img class="link-pic" src="{{.}}" alt="" width="520" height="520" loading="lazy">{{end}}
   </li>
   {{end}}
 </ol>

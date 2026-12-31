@@ -515,14 +515,15 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
 .stack .box > label:not([class]) { font-weight: 700; }
 
 .links, .trash { display: grid; gap: 12px; }
-.link { display: flex; align-items: flex-start; gap: 14px; }
+/* The buttons go on under the picture, where a phone has room for them. */
+.link { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: start; column-gap: 14px; }
+.link:has(.link-pic) { grid-template-columns: 64px minmax(0, 1fr) 72px; }
 .link.new { box-shadow: 0 0 0 2px var(--guess); }
-.link > .corgi { flex: none; width: 64px; }
-.link-text { flex: 1; min-width: 0; }
+.link > .corgi { grid-row: span 2; width: 64px; }
 .link-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .link small { display: block; font-size: 14px; }
-.link-pic { flex: none; width: 72px; height: 72px; border-radius: 12px; object-fit: cover; }
-.link-do { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.link-pic { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; }
+.link-do { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .link-do:has(.button) { margin-top: 8px; }
 .waiting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 
