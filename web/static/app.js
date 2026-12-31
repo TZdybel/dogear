@@ -568,6 +568,15 @@ function showCategory() {
   if (picked) line.scrollLeft = picked.offsetLeft + picked.offsetWidth / 2 - line.clientWidth / 2;
 }
 
+// While someone picks a rating, the corgi shows what it would think of it.
+function setUpRating() {
+  const show = (e) => {
+    const button = e.target.closest?.("[data-mood]");
+    if (button) $(".mood img", button.form).src = button.dataset.mood;
+  };
+  for (const type of ["pointerover", "focusin"]) document.addEventListener(type, show);
+}
+
 // Without HTTPS there is no clipboard for scripts, only the old way: copying
 // what is selected in a field.
 async function copyText(text) {
@@ -626,6 +635,7 @@ setUpSearch();
 showCategory();
 setUpChoices();
 setUpWakeLock();
+setUpRating();
 setUpBackLink();
 setUpForm();
 setUpUpload();

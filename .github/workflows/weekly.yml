@@ -41,6 +41,7 @@ jobs:
       matrix:
         include:
           - { package: draft, test: FuzzAnswer }
+          - { package: highlight, test: FuzzSplit }
           - { package: ingredient, test: FuzzEdit }
           - { package: ingredient, test: FuzzParse }
           - { package: ingredient, test: FuzzScaleRemark }

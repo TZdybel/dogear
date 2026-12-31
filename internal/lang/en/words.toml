@@ -78,6 +78,9 @@ staple_joiners = "and, or"
 # Times without a digit in the steps of a recipe, in minutes. A star stands for
 # any ending. If only the video tells one, the step is marked to be checked.
 time_words = "half an hour=30, half hour=30, an hour=60, one hour=60, two hours=120, an hour and a half=90, one and a half hours=90, quarter hour=15, quarter of an hour=15, three quarters of an hour=45, three-quarters of an hour=45, a minute=1, one minute=1, two minutes=2, three minutes=3, five minutes=5, ten minutes=10"
+# Units of time after a number in the steps of a recipe: "20 minutes". The page shows
+# such times in colour. A star stands for any ending.
+time_unit_words = "minute*, min, mins, hour*, hr, hrs, h, second*, sec, secs, s, day, days, week, weeks"
 # How a step can write "°F" and "°C" in words.
 fahrenheit_words = "degrees Fahrenheit, degrees F, degree F, -degree F, deg. F, deg F, Fahrenheit"
 celsius_words = "degrees Celsius, degrees C, degree C, -degree C, deg. C, deg C, Celsius"

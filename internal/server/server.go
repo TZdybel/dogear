@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TZdybel/dogear/internal/highlight"
 	"github.com/TZdybel/dogear/internal/i18n"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/lang"
@@ -113,6 +114,7 @@ type server struct {
 	tmpl         map[string]*template.Template   // by interface language
 	ingredients  map[string]*ingredient.Language // by recipe language
 	temperatures map[string]*temperature.Reader  // the same
+	highlights   map[string]*highlight.Finder    // the same
 	uploads      chan struct{}                   // videos that are arriving
 	exporting    *sync.Mutex                     // one at a time is enough for the Pi
 	loading      *sync.Mutex                     // the same for files that are loaded
@@ -126,7 +128,7 @@ func New(opts Options) (http.Handler, error) {
 	if opts.Zone == nil {
 		opts.Zone = time.Local
 	}
-	s := &server{Options: opts, tmpl: map[string]*template.Template{}, ingredients: map[string]*ingredient.Language{}, temperatures: map[string]*temperature.Reader{}, uploads: make(chan struct{}, maxUploads), exporting: &sync.Mutex{}, loading: &sync.Mutex{}}
+	s := &server{Options: opts, tmpl: map[string]*template.Template{}, ingredients: map[string]*ingredient.Language{}, temperatures: map[string]*temperature.Reader{}, highlights: map[string]*highlight.Finder{}, uploads: make(chan struct{}, maxUploads), exporting: &sync.Mutex{}, loading: &sync.Mutex{}}
 	// The language can change while Dogear runs, and recipes may be written in
 	// another one than the interface.
 	for _, code := range i18n.Languages() {
@@ -142,6 +144,7 @@ func New(opts Options) (http.Handler, error) {
 	for _, code := range lang.Codes() {
 		s.ingredients[code] = ingredient.New(lang.Get(code), nutrition.TypedCup)
 		s.temperatures[code] = temperature.New(lang.Get(code))
+		s.highlights[code] = highlight.New(lang.Get(code), s.temperatures[code])
 	}
 
 	static, err := fs.Sub(web.Static, "static")

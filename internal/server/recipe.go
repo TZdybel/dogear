@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TZdybel/dogear/internal/highlight"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/picture"
@@ -80,6 +81,15 @@ func (s *server) heat(lang, step string) string {
 	return r.Celsius(step)
 }
 
+// parts sets the times and temperatures in a step apart, as it is shown.
+func (s *server) parts(lang, step string) []highlight.Part {
+	f, ok := s.highlights[lang]
+	if !ok {
+		f = s.highlights[s.newLanguage()]
+	}
+	return f.Split(step)
+}
+
 func (s *server) failRecipe(w http.ResponseWriter, r *http.Request, what string, err error) {
 	if errors.Is(err, store.ErrNotFound) {
 		s.notFound(w, r)
@@ -99,8 +109,7 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 		ID:          recipe.ID,
 		RecipeTitle: recipe.Title,
 		Cover:       cover(recipe.Cover),
-		Categories:  s.categoryNames(recipe.Categories),
-		Rating:      s.ratingView(recipe.ID, recipe.Rating),
+		Glow:        smallCover(recipe.Cover),
 		Nutrition:   nutritionView{Author: recipe.Calories},
 		Original:    recipe.Original,
 		Notes:       notesView{ID: recipe.ID, Text: recipe.Notes},
@@ -110,6 +119,7 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 		x, y := picture.Middle(recipe.Cover)
 		p.CoverX, p.CoverY = fmt.Sprintf("%g%%", x), fmt.Sprintf("%g%%", y)
 	}
+	p.Rating = s.ratingView(recipe, p.Look)
 	switch q := r.URL.Query(); {
 	case q.Has("saved"):
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_recipe_saved")}
@@ -122,13 +132,16 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	sc := readScale(r.URL.Query(), recipe.Servings)
 	p.Servings = s.servingsView(recipe.ID, sc, recipe.Sections)
 	if sc.stated > 0 && !p.Servings.Scalable {
-		p.Facts = append(p.Facts, factView{t.T("servings"), strconv.Itoa(sc.stated)})
+		p.Facts = append(p.Facts, factView{"cutlery", t.T("servings"), strconv.Itoa(sc.stated)})
 	}
 	if recipe.PrepMinutes != nil {
-		p.Facts = append(p.Facts, factView{t.T("prep_time"), s.duration(*recipe.PrepMinutes)})
+		p.Facts = append(p.Facts, factView{"knife", t.T("prep_time"), s.duration(*recipe.PrepMinutes)})
 	}
 	if recipe.CookMinutes != nil {
-		p.Facts = append(p.Facts, factView{t.T("cook_time"), s.duration(*recipe.CookMinutes)})
+		p.Facts = append(p.Facts, factView{"pot", t.T("cook_time"), s.duration(*recipe.CookMinutes)})
+	}
+	if len(recipe.Categories) > 0 {
+		p.Facts = append(p.Facts, factView{"book", t.T("category"), s.categoryNames(recipe.Categories)})
 	}
 	if s.set.ShoppingListButton {
 		p.Shopping = shoppingAddress(recipe.ID, sc)
@@ -143,7 +156,7 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 		p.Sections = append(p.Sections, v)
 	}
 	for _, st := range recipe.Steps {
-		p.Steps = append(p.Steps, stepView{Text: s.heat(recipe.Language, st.Text), Mark: stepMark(st)})
+		p.Steps = append(p.Steps, stepView{Parts: s.parts(recipe.Language, s.heat(recipe.Language, st.Text)), Mark: stepMark(st)})
 		// Only temperatures are converted there.
 		p.StepsMetric = p.StepsMetric || view.Imperial && lines.NamesMetric(st.Text)
 	}
@@ -156,10 +169,17 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	} else {
 		p.Nutrition.fill(nutrition.Of(recipe, foods, lines), s.Wake != nil, sc.times)
 	}
+	if n := p.Nutrition; n.Shown {
+		name := t.T("kcal")
+		if n.Partial() {
+			name = t.T("nutrition_partial")
+		}
+		p.Facts = append(p.Facts, factView{"flame", name, strconv.Itoa(n.Kcal) + "\u00a0kcal"})
+	}
 	if fromHTMX(r) {
 		// Only what the scale changes.
 		w.Header().Set("HX-Replace-Url", p.Servings.Address)
-		p.Nutrition.Swap = true
+		p.Swap, p.Nutrition.Swap = true, true
 		s.render(w, http.StatusOK, "recipe-scaled", p)
 		return
 	}
@@ -199,7 +219,14 @@ func (s *server) handleRating(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if fromHTMX(r) {
-		s.render(w, http.StatusOK, "rating-saved", s.ratingView(id, rating))
+		recipe, err := s.Store.GetRecipe(r.Context(), id)
+		if err != nil {
+			s.failRecipe(w, r, "loading recipe", err)
+			return
+		}
+		v := s.ratingView(recipe, corgiLook(r))
+		v.Swap = true
+		s.render(w, http.StatusOK, "rating-saved", v)
 		return
 	}
 	toRecipe(w, r, id, "")

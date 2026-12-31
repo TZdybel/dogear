@@ -91,6 +91,7 @@ func TestScaling(t *testing.T) {
 	lacks(page, "<output", "Amounts in the steps")
 
 	rec = do(h, "GET", at+"?times=2", nil, htmx)
+	wantText(t, rec.Body.String(), `<dl class="facts" id="facts" hx-swap-oob="true">`)
 	wantText(t, rec.Body.String(), `aria-current="true">×2`, "<b>6</b> jajek", "Amounts in the steps are as written.",
 		`id="nutrition-section" aria-labelledby="nutrition" hx-swap-oob="true"`)
 	if got := kcal(t, rec.Body.String()); got < 2*whole-10 || got > 2*whole+10 {
@@ -109,7 +110,7 @@ func TestScaling(t *testing.T) {
 // kcal reads the calories of the estimate.
 func kcal(t *testing.T, page string) int {
 	t.Helper()
-	m := regexp.MustCompile(`<td>(\d+) <small>kcal</small></td>`).FindStringSubmatch(page)
+	m := regexp.MustCompile(`<b>(\d+) <small>kcal</small></b>`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatal("no estimate")
 	}
@@ -121,7 +122,7 @@ func TestNoScalingWithoutAmounts(t *testing.T) {
 	h := newTestServer(t)
 	at := mustSave(t, h, "/recipes", lines(map[string][]string{"title": {"Salad"}, "servings": {"2"}}, "salt to taste", "lettuce"))
 	page := body(t, h, at, nil)
-	wantText(t, page, "<dt>Servings</dt><dd>2</dd>")
+	wantText(t, page, "Servings</dt><dd>2</dd>")
 	if strings.Contains(page, "servings-more") || strings.Contains(page, `class="stepper"`) {
 		t.Error("a recipe without amounts offers scaling")
 	}

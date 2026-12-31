@@ -316,6 +316,15 @@ func (f *found) standsAlone(s string) bool {
 	return !unicode.IsNumber(before)
 }
 
+// Spans tells where the temperatures in a text begin and end.
+func (r *Reader) Spans(s string) [][2]int {
+	var out [][2]int
+	for _, f := range r.find(s) {
+		out = append(out, [2]int{f.start, f.end})
+	}
+	return out
+}
+
 // in writes a temperature in the other scale.
 func (f found) in(to scale) string {
 	steps := []func(float64) float64{func(n float64) float64 { return usual(n, to) }, func(n float64) float64 { return nearest(n, 5) }, math.Round}

@@ -214,7 +214,7 @@ func TestVideoMarks(t *testing.T) {
 	}
 	page = body(t, h, at, nil)
 	wantText(t, page, "<span class=\"unchecked video\"><b>1\u00a0łyżka</b> imbiru</span> <small class=\"muted\">(from the video, check)</small> <q class=\"quote\">one tablespoon of &lt;b&gt;ginger</q>",
-		`<span class="unchecked video">Piecz 20 minut.</span>`, "<b>2\u00a0łyżki</b> curry</li>")
+		`<span class="unchecked video">Piecz <mark>20 minut</mark>.</span>`, "<b>2\u00a0łyżki</b> curry</li>")
 	mustSave(t, h, at, fields(body(t, h, at+"/edit", nil)))
 	if page = body(t, h, at, nil); strings.Count(page, "(from the video, check)") != 2 {
 		t.Error("saving an untouched form changed the marks")

@@ -1,12 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
 
+	"github.com/TZdybel/dogear/internal/highlight"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/nutrition"
 	"github.com/TZdybel/dogear/internal/store"
@@ -75,9 +77,10 @@ type recipePage struct {
 	Cover       string
 	CoverX      string // the part of the photo that matters, such as "42%"
 	CoverY      string
-	Categories  string
+	Glow        string // the small picture, blurred behind the top of the page
 	Rating      ratingView
 	Facts       []factView
+	Swap        bool // sent to replace what changed with the scale
 	Servings    servingsView
 	Sections    []sectionView
 	Shopping    string // the shopping list at the same scale, or "" if it is off
@@ -90,20 +93,31 @@ type recipePage struct {
 	SourceHost  string
 }
 
-type factView struct{ Name, Value string }
+type factView struct{ Icon, Name, Value string }
 
 // nutritionView is the estimate of a recipe, rounded for people.
 type nutritionView struct {
-	Shown                     bool // there is an estimate
-	PerServing                bool
-	Kcal, Protein, Fat, Carbs int
-	Unchecked                 bool   // some amounts are guessed or from the video
-	Skipped                   string // names of what is not counted
-	Waiting                   string // names of what the AI will be asked about
-	Lines                     []nutritionLine
-	Author                    string // the calories as the author wrote them
-	Swap                      bool   // sent to replace the one on the page
+	Shown      bool // there is an estimate
+	PerServing bool
+	Kcal       int
+	Nutrients  []nutrientView
+	Unchecked  bool   // some amounts are guessed or from the video
+	Skipped    string // names of what is not counted
+	Waiting    string // names of what the AI will be asked about
+	Lines      []nutritionLine
+	Author     string // the calories as the author wrote them
+	Swap       bool   // sent to replace the one on the page
 }
+
+// nutrientView is protein, fat or carbohydrates. Share is its part of the calories
+// that come from these three, in percent.
+type nutrientView struct {
+	Kind, Icon   string
+	Grams, Share int
+}
+
+// Partial reports whether something that matters is missing from the estimate.
+func (v nutritionView) Partial() bool { return v.Shown && (v.Skipped != "" || v.Waiting != "") }
 
 type nutritionLine struct {
 	Name        string
@@ -127,10 +141,38 @@ func (v *nutritionView) fill(e nutrition.Estimate, asks bool, times float64) {
 	}
 	round := func(n float64) int { return int(math.Round(n * times)) }
 	v.Shown, v.PerServing, v.Unchecked, v.Skipped = true, e.PerServing, e.Unchecked, names(skipped)
-	v.Kcal, v.Protein, v.Fat, v.Carbs = round(e.Total.Kcal/10)*10, round(e.Total.Protein), round(e.Total.Fat), round(e.Total.Carbs)
+	v.Kcal = round(e.Total.Kcal/10) * 10
+	part := shares(4*e.Total.Protein, 9*e.Total.Fat, 4*e.Total.Carbs) // kcal in a gram of each
+	v.Nutrients = []nutrientView{
+		{"protein", "meat", round(e.Total.Protein), part[0]}, {"fat", "drop", round(e.Total.Fat), part[1]}, {"carbs", "wheat", round(e.Total.Carbs), part[2]},
+	}
 	for _, l := range e.Lines {
 		v.Lines = append(v.Lines, nutritionLine{l.Name, round(l.Grams), round(l.Kcal)})
 	}
+}
+
+// shares are the parts of a whole in percent. They add up to 100, unless there is
+// nothing at all: what rounding down leaves goes to those that lost most by it.
+func shares(parts ...float64) []int {
+	whole := 0.0
+	for _, p := range parts {
+		whole += p
+	}
+	out := make([]int, len(parts))
+	if whole <= 0 {
+		return out
+	}
+	left, order := 100, make([]int, len(parts))
+	lost := func(i int) float64 { return parts[i]*100/whole - float64(out[i]) }
+	for i, p := range parts {
+		out[i], order[i] = int(p*100/whole), i
+		left -= out[i]
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(lost(b), lost(a)) })
+	for _, i := range order[:min(left, len(order))] {
+		out[i]++
+	}
+	return out
 }
 
 // names lists each name once.
@@ -158,8 +200,8 @@ type ingredientView struct {
 }
 
 type stepView struct {
-	Text string
-	Mark string // like in ingredientView
+	Parts []highlight.Part
+	Mark  string // like in ingredientView
 }
 
 // The marks of values that nobody has checked.
@@ -194,10 +236,43 @@ type ratingView struct {
 	Text    string
 	Top     bool
 	Options []option
+	Photo   bool   // there is a picture, which the corgi looks over
+	Swap    bool   // sent after a new rating
+	Corgi   string // like Look on a page
 }
 
-func (s *server) ratingView(id int64, rating *int) ratingView {
-	v := ratingView{ID: id, Text: s.tr().T("rating_none")}
+// Peek is the corgi above the picture: sad about a bad recipe, starry-eyed about a 10,
+// and otherwise with open eyes.
+func (v ratingView) Peek() string {
+	if mood := ratingMood(v.Value); mood != "-happy" {
+		return v.Corgi + mood + ".svg"
+	}
+	return v.Corgi + ".svg"
+}
+
+// Mood is the corgi where people rate. It is happy about good recipes too.
+func (v ratingView) Mood() string { return v.Corgi + ratingMood(v.Value) + ".svg" }
+
+// MoodOf is the same for one of the options.
+func (v ratingView) MoodOf(value string) string { return v.Corgi + ratingMood(value) + ".svg" }
+
+// ratingMood is the end of the name of a corgi's picture.
+func ratingMood(value string) string {
+	switch n, err := strconv.Atoi(value); {
+	case err != nil: // not rated
+	case n >= 10:
+		return "-starry"
+	case n >= topRating:
+		return "-happy"
+	case n <= 4:
+		return "-sad"
+	}
+	return ""
+}
+
+func (s *server) ratingView(recipe *store.Recipe, look string) ratingView {
+	rating := recipe.Rating
+	v := ratingView{ID: recipe.ID, Text: s.tr().T("rating_none"), Photo: recipe.Cover != "", Corgi: look}
 	if rating != nil {
 		v.Value = strconv.Itoa(*rating)
 		v.Top = *rating >= topRating

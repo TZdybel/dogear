@@ -85,6 +85,7 @@ shopping_error_unauthorized = "Home Assistant refused Dogear's token."
 shopping_error_rejected = "Home Assistant didn't accept the list. Check that {{.Entity}} exists."
 shopping_error_timeout = "Home Assistant took too long to answer. The items may still arrive."
 shopping_error_failed = "Home Assistant couldn't run {{.Entity}}. Its log says why."
+category = "Category"
 prep_time = "Work"
 cook_time = "Cooking"
 minutes = "{{.Minutes}} min"
@@ -269,8 +270,12 @@ error_link_known = "The recipe from this link is already in the cookbook or in t
 
 # Calories and nutrients on the recipe page
 nutrition = "Nutrition"
-nutrition_serving = "Estimate for one serving"
-nutrition_whole = "Estimate for the whole recipe, because the number of servings is not given"
+nutrition_serving = "Estimate for one serving."
+nutrition_whole = "Estimate for the whole recipe, because the number of servings is not given."
+nutrition_percent = "Percentages are shares of the calories."
+# Under the calories, instead of the word for them, and above what is missing.
+nutrition_partial = "Incomplete"
+nutrition_partial_title = "This result is incomplete."
 kcal = "Calories"
 protein = "Protein"
 fat = "Fat"

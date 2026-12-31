@@ -71,7 +71,7 @@ func TestUnits(t *testing.T) {
 	} {
 		change(t, h, url.Values{"units": {c.units}}, "units")
 		wantText(t, body(t, h, "/settings?saved=units", nil), `name="units" value="`+c.units+`" checked`, "Saved")
-		page := body(t, h, at, nil)
+		page := unmarked(body(t, h, at, nil))
 		wantText(t, page, append(c.page, how...)...)
 		if got := kcal(t, page); got != calories {
 			t.Errorf("%s: %d kcal, want %d", c.units, got, calories)
@@ -199,10 +199,15 @@ func TestLanguageOfSteps(t *testing.T) {
 			t.Fatal(err)
 		}
 		change(t, h, url.Values{"units": {"metric"}}, "units")
-		wantText(t, body(t, h, recipeAddress(id), nil), c.metric, "<b>300\u00a0g</b> x")
+		wantText(t, unmarked(body(t, h, recipeAddress(id), nil)), c.metric, "<b>300\u00a0g</b> x")
 		change(t, h, url.Values{"units": {"imperial"}}, "units")
-		wantText(t, body(t, h, recipeAddress(id), nil), c.imperial, "<b>"+c.line+"</b> x")
+		wantText(t, unmarked(body(t, h, recipeAddress(id), nil)), c.imperial, "<b>"+c.line+"</b> x")
 	}
+}
+
+// unmarked is a page without the colour of times and temperatures in the steps.
+func unmarked(page string) string {
+	return strings.NewReplacer("<mark>", "", "</mark>", "").Replace(page)
 }
 
 // TestUnitsOfALanguage: without a choice, the units change with the language.
@@ -211,11 +216,11 @@ func TestUnitsOfALanguage(t *testing.T) {
 	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = openSettings(t, st, settings.Options{}) })
 	at := mustSave(t, h, "/recipes", lines(map[string][]string{"title": {"Pancakes"}, "step": {"Bake at 180°C."}}, "2 cups flour", "8 oz cream cheese", "3 eggs"))
 	wantText(t, body(t, h, "/settings", nil), `value="imperial" checked><span>Imperial</span>`, `value="metric"><span>Metric</span>`, "Cups are converted")
-	wantText(t, body(t, h, at, nil), "<b>8½\u00a0oz</b> flour", "(2\u00a0cups)", "<b>8\u00a0oz</b> cream cheese", "<b>3</b> eggs", "Bake at 350°F.")
+	wantText(t, body(t, h, at, nil), "<b>8½\u00a0oz</b> flour", "(2\u00a0cups)", "<b>8\u00a0oz</b> cream cheese", "<b>3</b> eggs", "Bake at <mark>350°F</mark>.")
 	wantText(t, body(t, h, at+"/shopping", nil), `data-text="8½ oz flour"`, `data-text="8 oz cream cheese"`)
 	change(t, h, url.Values{"language": {"pl"}}, "language")
 	wantText(t, body(t, h, "/settings", nil), `value="metric" checked><span>Metryczne</span>`, `value="imperial"><span>Imperialne</span>`)
-	wantText(t, body(t, h, at, nil), "<b>240\u00a0g</b> flour", "(2\u00a0cups)", "<b>225\u00a0g</b> cream cheese", "Bake at 180°C.")
+	wantText(t, body(t, h, at, nil), "<b>240\u00a0g</b> flour", "(2\u00a0cups)", "<b>225\u00a0g</b> cream cheese", "Bake at <mark>180°C</mark>.")
 	change(t, h, url.Values{"units": {"imperial"}}, "units")
 	change(t, h, url.Values{"units": {"metric"}}, "units")
 	change(t, h, url.Values{"language": {"en"}}, "language")

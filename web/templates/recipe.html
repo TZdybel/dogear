@@ -2,65 +2,66 @@
 <div class="page">
 {{template "bar" .}}
 <main class="recipe" data-recipe="{{.ID}}">
-  <div class="hero">
-    <div class="hero-page">
-      {{if .Cover}}<img class="hero-photo" src="{{.Cover}}" data-x="{{.CoverX}}" data-y="{{.CoverY}}" alt="" width="1600" height="1600">
-      {{else}}<span class="plate plate-empty">{{template "icon" "cutlery"}}</span>{{end}}
-      <div class="hero-title">
-        <h1>{{.RecipeTitle}}</h1>
-        {{with .Categories}}<p>{{.}}</p>{{end}}
+  {{if .Glow}}<img class="glow" src="{{.Glow}}" alt="">{{else}}<div class="glow"></div>{{end}}
+  <div class="recipe-top">
+    <a class="round" href="/" data-back aria-label="{{t "back"}}">{{template "icon" "back"}}</a>
+    <a class="round" href="/recipes/{{.ID}}/edit" aria-label="{{t "edit"}}">{{template "icon" "edit"}}</a>
+  </div>
+  {{template "flash" .}}
+  <h1>{{.RecipeTitle}}</h1>
+  <div class="columns">
+    <div>
+      <div class="photo folded{{if not .Cover}} photo-none{{end}}">
+        {{if .Cover}}{{template "peek" .Rating}}<img class="pic" src="{{.Cover}}" data-x="{{.CoverX}}" data-y="{{.CoverY}}" alt="" width="1600" height="1600">
+        <svg class="paws" viewBox="0 0 100 22" aria-hidden="true"><g fill="#fffaf2" stroke="#3a3736" stroke-opacity=".28"><path d="M8 21C5 8 10 2 18 2S31 8 28 21C24 23 12 23 8 21Z"/><path d="M72 21C69 8 74 2 82 2S95 8 92 21C88 23 76 23 72 21Z"/></g><path d="M15 13v7M21 13v7M79 13v7M85 13v7" stroke="#3a3736" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/></svg>
+        {{else}}{{template "no-pic" .Look}}{{end}}
+        {{template "dog-ear" .Rating}}
+      </div>
+      <div class="side">
+        {{template "facts" .}}
+        <label class="switch" id="wake-row" hidden>
+          <input type="checkbox" id="wake" role="switch">
+          <span>{{t "keep_screen_on"}}</span>
+        </label>
       </div>
     </div>
-    <div class="hero-buttons">
-      <a class="round round-glass" href="/" data-back aria-label="{{t "back"}}">{{template "icon" "back"}}</a>
-      <a class="round round-glass" href="/recipes/{{.ID}}/edit" aria-label="{{t "edit"}}">{{template "icon" "edit"}}</a>
-    </div>
-    {{template "hero-flap" .Rating}}
-  </div>
-  <article class="recipe-body">
-    {{template "flash" .}}
-    {{template "facts" .}}
-    <label class="switch" id="wake-row" hidden>
-      <input type="checkbox" id="wake" role="switch">
-      <span>{{t "keep_screen_on"}}</span>
-    </label>
     {{if .Sections}}{{template "ingredients" .}}{{end}}
-    {{if .Steps}}
-    <section class="cook" aria-labelledby="steps">
-      <h2 id="steps">{{t "steps"}}</h2>
-      <ol class="steps">{{range .Steps}}<li>{{if .Mark}}<span><span class="unchecked {{.Mark}}">{{.Text}}</span>{{template "unchecked-word" .Mark}}</span>{{else}}{{.Text}}{{end}}</li>{{end}}</ol>
-      {{if .StepsMetric}}<p class="scaled muted">{{t "steps_not_scaled_times"}}</p>{{end}}
-    </section>
-    {{end}}
+    <div>
+      {{if .Steps}}<section class="box steps-box" aria-labelledby="steps">
+        <h2 id="steps">{{t "steps"}}</h2>
+        <ol class="steps">{{range .Steps}}<li><p>{{if .Mark}}<span class="unchecked {{.Mark}}">{{template "step-text" .Parts}}</span>{{template "unchecked-word" .Mark}}{{else}}{{template "step-text" .Parts}}{{end}}</p></li>{{end}}</ol>
+        {{if .StepsMetric}}<p class="scaled muted">{{t "steps_not_scaled_times"}}</p>{{end}}
+      </section>{{end}}
+      {{template "rating" .Rating}}
+    </div>
+  </div>
+  <div class="after">
     {{template "nutrition" .Nutrition}}
-    {{template "rating" .Rating}}
-    <section aria-labelledby="notes-heading">
+    <section class="notes" aria-labelledby="notes-heading">
       <h2 id="notes-heading">{{t "notes"}}</h2>
       {{template "notes" .Notes}}
+      {{with .Original}}<details><summary>{{t "original_text"}}</summary><p>{{.}}</p></details>{{end}}
     </section>
-    {{with .Original}}<details class="original"><summary>{{t "original_text"}}</summary><p>{{.}}</p></details>{{end}}
-    {{if .SourceURL}}
-    <p class="source muted"><a href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{.SourceHost}}</a></p>
-    {{end}}
-    <p class="source muted"><a href="/recipes/{{.ID}}/export" download>{{template "icon" "download"}}{{t "export_recipe"}}</a></p>
-    <form method="post" action="/recipes/{{.ID}}/trash">
-      <button class="text-button danger" type="submit">{{template "icon" "trash"}}{{t "move_to_trash"}}</button>
-    </form>
-  </article>
+  </div>
+  <footer class="recipe-foot">
+    {{if .SourceURL}}<a href="{{.SourceURL}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{.SourceHost}}</a>{{end}}
+    <a href="/recipes/{{.ID}}/export" download>{{template "icon" "download"}}{{t "export_recipe"}}</a>
+    <form method="post" action="/recipes/{{.ID}}/trash"><button class="danger" type="submit">{{template "icon" "trash"}}{{t "move_to_trash"}}</button></form>
+  </footer>
 </main>
 </div>
 {{template "foot" .}}{{end}}
 
-{{define "facts"}}{{with .Facts}}
-<dl class="facts">{{range .}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
-{{end}}{{end}}
+{{define "facts"}}<dl class="facts" id="facts"{{if .Swap}} hx-swap-oob="true"{{end}}>{{range .Facts}}<div><dt>{{template "icon" .Icon}}{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
+
+{{define "step-text"}}{{range .}}{{if .Mark}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{end}}
 
 {{/* The scale sits beside the heading: − 4 porcje + when the recipe states
-     its servings, else ×½ ×1 ×2 ×3. Under them, a wide button leads to the
+     its servings, else ×½ ×1 ×2 ×3. Under them all, a button leads to the
      shopping list at the same scale. */}}
 {{define "ingredients"}}
-<section class="cook" id="cook-ingredients" aria-labelledby="ingredients">
-  <div class="cook-head">
+<section class="box ingredients-box" id="cook-ingredients" aria-labelledby="ingredients">
+  <div class="box-head">
     <h2 id="ingredients">{{t "ingredients"}}</h2>
     {{with .Servings}}{{if .Scalable}}{{if .Stated}}<div class="stepper" role="group" aria-label="{{t "servings"}}">
       {{if .Less}}<a id="servings-less" href="{{.Less}}" hx-get="{{.Less}}" hx-target="#cook-ingredients" hx-swap="outerHTML" aria-label="{{t "servings_less"}}">{{template "icon" "minus"}}</a>{{else}}<span aria-disabled="true">{{template "icon" "minus"}}</span>{{end}}
@@ -70,7 +71,6 @@
       {{range .Times}}<a href="{{.Address}}" hx-get="{{.Address}}" hx-target="#cook-ingredients" hx-swap="outerHTML"{{if .On}} aria-current="true"{{end}}>×{{.Label}}</a>{{end}}
     </div>{{end}}{{end}}{{end}}
   </div>
-  {{with .Shopping}}<a class="cook-shopping" href="{{.}}">{{template "icon" "cart"}}{{t "shopping_link"}}</a>{{end}}
   {{range .Sections}}
   {{with .Name}}<h3>{{.}}</h3>{{end}}
   <ul class="ingredients">
@@ -79,34 +79,34 @@
   </ul>
   {{end}}
   {{with .Servings.StepsNote}}<p class="scaled muted">{{.}}</p>{{end}}
+  {{with .Shopping}}<a class="button" href="{{.}}">{{template "icon" "cart"}}{{t "shopping_link"}}</a>{{end}}
 </section>
 {{end}}
 
 {{/* Sent when the scale changes: the ingredients, and an estimate for the
-     whole recipe, which changes with them. */}}
-{{define "recipe-scaled"}}{{template "ingredients" .}}{{if not .Servings.Stated}}{{template "nutrition" .Nutrition}}{{end}}{{end}}
+     whole recipe, which changes with them, also among the facts. */}}
+{{define "recipe-scaled"}}{{template "ingredients" .}}{{if not .Servings.Stated}}{{template "nutrition" .Nutrition}}{{template "facts" .}}{{end}}{{end}}
 
+{{/* A ring is a share of the calories. An estimate that lacks something looks
+     different at once: a dashed ring, another word and a box that says what. */}}
 {{define "nutrition"}}{{if or .Shown .Waiting .Author}}
 <section class="nutrition" id="nutrition-section" aria-labelledby="nutrition"{{if .Swap}} hx-swap-oob="true"{{end}}>
   <h2 id="nutrition">{{t "nutrition"}}</h2>
   {{if .Shown}}
-  <table>
-    <caption>{{if .PerServing}}{{t "nutrition_serving"}}{{else}}{{t "nutrition_whole"}}{{end}}</caption>
-    <thead><tr>
-      <th scope="col" class="kcal">{{template "icon" "flame"}}{{t "kcal"}}</th>
-      <th scope="col" class="protein">{{template "icon" "meat"}}{{t "protein"}}</th>
-      <th scope="col" class="fat">{{template "icon" "drop"}}{{t "fat"}}</th>
-      <th scope="col" class="carbs">{{template "icon" "wheat"}}{{t "carbs"}}</th>
-    </tr></thead>
-    <tbody><tr><td>{{.Kcal}} <small>kcal</small></td><td>{{.Protein}} <small>g</small></td><td>{{.Fat}} <small>g</small></td><td>{{.Carbs}} <small>g</small></td></tr></tbody>
-  </table>
-  {{if .Unchecked}}<p>{{t "nutrition_unchecked"}}</p>{{end}}
-  {{with .Skipped}}<p>{{t "nutrition_skipped" "Names" .}}</p>{{end}}
+  <p class="caption">{{if .PerServing}}{{t "nutrition_serving"}}{{else}}{{t "nutrition_whole"}}{{end}} {{t "nutrition_percent"}}</p>
+  <ul class="box rings">
+    <li class="kcal"><span class="ring ring-{{if .Partial}}partial{{else}}full{{end}}">{{template "icon" "flame"}}</span><b>{{.Kcal}} <small>kcal</small></b><span>{{if .Partial}}{{t "nutrition_partial"}}{{else}}{{t "kcal"}}{{end}}</span></li>
+    {{range .Nutrients}}<li class="{{.Kind}}"><span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="rest" cx="30" cy="30" r="26"/>{{if .Share}}<circle cx="30" cy="30" r="26" pathLength="100" stroke-dasharray="{{.Share}} 100" transform="rotate(-90 30 30)"/>{{end}}</svg>{{template "icon" .Icon}}</span><b>{{.Grams}} <small>g</small></b><span>{{t .Kind}}</span><em>{{.Share}}%</em></li>
+    {{end}}
+  </ul>
   {{end}}
-  {{with .Waiting}}<p>{{t "nutrition_waiting" "Names" .}}</p>{{end}}
-  {{with .Author}}<p>{{t "author_calories" "Text" .}}</p>{{end}}
+  {{if or .Skipped .Waiting}}<div class="missing" role="note">{{template "icon" "warning"}}<div>{{if .Shown}}<strong>{{t "nutrition_partial_title"}}</strong>{{end}}
+    {{with .Skipped}}<p>{{t "nutrition_skipped" "Names" .}}</p>{{end}}
+    {{with .Waiting}}<p>{{t "nutrition_waiting" "Names" .}}</p>{{end}}</div></div>{{end}}
+  {{if and .Shown .Unchecked}}<p class="caption">{{t "nutrition_unchecked"}}</p>{{end}}
+  {{with .Author}}<p class="caption">{{t "author_calories" "Text" .}}</p>{{end}}
   {{if .Shown}}
-  <details class="original"><summary>{{t "nutrition_how"}}</summary>
+  <details><summary>{{t "nutrition_how"}}</summary>
     <p>{{t "nutrition_how_text"}}</p>
     <ul>{{range .Lines}}<li>{{.Name}} <span class="muted">{{.Grams}} g</span> – <b>{{.Kcal}} kcal</b></li>{{end}}</ul>
   </details>
@@ -117,34 +117,37 @@
 {{define "unchecked-word"}}{{if eq . "guessed"}} <small class="muted">({{t "guessed"}})</small>{{else if eq . "video"}} <small class="muted">({{t "from_video"}})</small>{{end}}{{end}}
 
 {{/* The big dog-ear opens the rating, like the row below the steps. */}}
-{{define "hero-flap"}}<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "fold" (dict "Rating" .Value "Top" .Top)}}</button>{{end}}
+{{define "dog-ear"}}<button class="fold{{if .Top}} top{{end}}" id="dog-ear"{{template "swap" .}} type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "fold" (dict "Rating" .Value "Top" .Top)}}</button>{{end}}
+
+{{/* The corgi that looks over the picture. */}}
+{{define "peek"}}<img class="corgi peek" id="peek"{{template "swap" .}} src="{{asset .Peek}}" alt="" width="152" height="172">{{end}}
+
+{{define "swap"}}{{if .Swap}} hx-swap-oob="true"{{end}}{{end}}
 
 {{define "rating"}}
-<div class="rating" id="rating">
-  <button class="rating-row" type="button" popovertarget="rate">
-    <span><small>{{t "our_rating"}}</small><strong>{{.Text}}</strong></span>
-    <span class="rating-do">{{if .Value}}{{t "rating_change"}}{{else}}{{t "rating_give"}}{{end}}</span>
-  </button>
+<div class="box rating" id="rating">
+  <p><small>{{t "our_rating"}}</small><strong>{{.Text}}</strong></p>
+  <button class="button button-plain" type="button" popovertarget="rate">{{if .Value}}{{t "rating_change"}}{{else}}{{t "rating_give"}}{{end}}</button>
   <form class="panel" id="rate" popover method="post" action="/recipes/{{.ID}}/rating" hx-post="/recipes/{{.ID}}/rating" hx-target="#rating" hx-swap="outerHTML">
+    <div class="mood"><img class="corgi" src="{{asset .Mood}}" alt="" width="152" height="172"></div>
     <h2>{{t "rating_question"}}</h2>
     <div class="scores">
-      {{range .Options}}<button type="submit" name="rating" value="{{.Value}}"{{if .On}} aria-pressed="true"{{end}}>{{.Value}}</button>{{end}}
+      {{$rating := .}}{{range .Options}}<button type="submit" name="rating" value="{{.Value}}" data-mood="{{asset ($rating.MoodOf .Value)}}"{{if .On}} aria-pressed="true"{{end}}>{{.Value}}</button>{{end}}
     </div>
-    {{if .Value}}<button class="text-button" type="submit" name="rating" value="">{{t "rating_clear"}}</button>{{end}}
+    {{if .Value}}<button class="text-button danger" type="submit" name="rating" value="">{{t "rating_clear"}}</button>{{end}}
   </form>
 </div>
 {{end}}
 
-{{/* Sent after a new rating: the row, and the dog-ear at the top. */}}
-{{define "rating-saved"}}{{template "rating" .}}
-<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" hx-swap-oob="true" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "fold" (dict "Rating" .Value "Top" .Top)}}</button>{{end}}
+{{/* Sent after a new rating: the row, the dog-ear and the corgi's face. */}}
+{{define "rating-saved"}}{{template "rating" .}}{{template "dog-ear" .}}{{if .Photo}}{{template "peek" .}}{{end}}{{end}}
 
 {{define "notes"}}
-<form class="notes" id="notes" method="post" action="/recipes/{{.ID}}/notes" hx-post="/recipes/{{.ID}}/notes" hx-target="#notes" hx-swap="outerHTML">
-  <textarea name="notes" rows="2" maxlength="5000" aria-labelledby="notes-heading" placeholder="{{t "notes_placeholder"}}">{{.Text}}</textarea>
+<form id="notes" method="post" action="/recipes/{{.ID}}/notes" hx-post="/recipes/{{.ID}}/notes" hx-target="#notes" hx-swap="outerHTML">
+  <textarea name="notes" rows="3" maxlength="5000" aria-labelledby="notes-heading" placeholder="{{t "notes_placeholder"}}">{{.Text}}</textarea>
   <div class="notes-row">
     <span class="muted" role="status">{{if .Saved}}{{t "notes_saved"}}{{end}}</span>
-    <button class="button button-small" type="submit">{{t "save"}}</button>
+    <button class="button button-plain" type="submit">{{t "save"}}</button>
   </div>
 </form>
 {{end}}

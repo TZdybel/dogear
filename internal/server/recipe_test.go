@@ -87,9 +87,9 @@ func TestRecipeShownAndEdited(t *testing.T) {
 	}, "600 g pork", "", "salt to taste", "# Sauce", "2 tablespoons paprika")
 	at := mustSave(t, h, "/recipes", f)
 	page := body(t, h, at, nil)
-	wantText(t, page, "Goulash &lt;script&gt;", "<p>Dinner, soup</p>", `<output aria-live="polite">4 servings</output>`, "<dd>20 min</dd>", "<dd>1 h 30 min</dd>",
+	wantText(t, page, "Goulash &lt;script&gt;", "Category</dt><dd>Dinner, soup</dd>", `<output aria-live="polite">4 servings</output>`, "<dd>20 min</dd>", "<dd>1 h 30 min</dd>",
 		"<b>600\u00a0g</b> pork", "salt <b>to taste</b>", "<h3>Sauce</h3>", "<b>2\u00a0tbsp</b> paprika",
-		"<li>Brown the meat.</li><li>Simmer.</li>", "example.com</a>")
+		"<li><p>Brown the meat.</p></li><li><p>Simmer.</p></li>", "example.com</a>")
 
 	// Saving the edit form untouched, in a new order, keeps every part,
 	// including the wording that was typed first.
@@ -231,6 +231,48 @@ func TestRatingAndNotes(t *testing.T) {
 	if rec := do(h, "POST", "/recipes/99/notes", url.Values{"notes": {"x"}}, nil); rec.Code != http.StatusNotFound {
 		t.Errorf("notes of an unknown recipe: %d", rec.Code)
 	}
+}
+
+// TestCorgiOverPicture: with a picture, the corgi looks over it, and its face follows
+// the rating at once.
+func TestCorgiOverPicture(t *testing.T) {
+	h := newTestServer(t)
+	var photo bytes.Buffer
+	if err := jpeg.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 800, 600)), nil); err != nil {
+		t.Fatal(err)
+	}
+	var answer struct{ Name string }
+	if err := json.Unmarshal(upload(t, h, "picture", photo.Bytes(), nil).Body.Bytes(), &answer); err != nil {
+		t.Fatal(err)
+	}
+	at := mustSave(t, h, "/recipes", url.Values{"title": {"Soup"}, "cover": {answer.Name}})
+	small := "/pictures/" + picture.Small(answer.Name)
+	wantText(t, body(t, h, at, nil), `<img class="glow" src="`+small+`"`, `id="peek" src="/static/tori.svg`, `class="paws"`)
+	peek := regexp.MustCompile(`id="peek" hx-swap-oob="true" src="/static/([\w-]+)\.svg`)
+	for value, want := range map[string]string{"0": "tori-sad", "4": "tori-sad", "5": "tori", "9": "tori", "10": "tori-starry", "": "tori"} {
+		saved := do(h, "POST", at+"/rating", url.Values{"rating": {value}}, htmx).Body.String()
+		if m := peek.FindStringSubmatch(saved); m == nil || m[1] != want {
+			t.Errorf("rating %q: %v, want %s", value, m, want)
+		}
+	}
+	wantText(t, body(t, h, at, map[string]string{"Cookie": "corgi=dango"}), `id="peek" src="/static/dango.svg`, `data-mood="/static/dango-happy.svg`)
+
+	without := mustSave(t, h, "/recipes", url.Values{"title": {"Tea"}})
+	saved := do(h, "POST", without+"/rating", url.Values{"rating": {"10"}}, htmx).Body.String()
+	for _, page := range []string{body(t, h, without, nil), saved} {
+		if strings.Contains(page, `id="peek"`) || strings.Contains(page, `class="paws"`) {
+			t.Error("a recipe without a picture has a second corgi")
+		}
+	}
+	wantText(t, body(t, h, without, nil), `<div class="glow"></div>`, `<span class="pic no-pic">`)
+}
+
+// TestStepsHighlighted: times and temperatures are marked, and what people wrote
+// stays text.
+func TestStepsHighlighted(t *testing.T) {
+	h := newTestServer(t)
+	at := mustSave(t, h, "/recipes", url.Values{"title": {"Pie"}, "step": {"Bake <b>20 minutes</b> at 180°C & rest for 1 hour."}})
+	wantText(t, body(t, h, at, nil), "<p>Bake &lt;b&gt;<mark>20 minutes</mark>&lt;/b&gt; at <mark>180°C</mark> &amp; rest for <mark>1 hour</mark>.</p>")
 }
 
 // TestTimeOnCard: under a title stands how long the recipe takes, all of it, or its
