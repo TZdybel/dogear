@@ -76,10 +76,10 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	f := readFilter(r.URL.Query())
 	look := corgiLook(r)
-	results := resultsView{Filtered: f != filter{}, Corgis: look}
+	results := resultsView{Filtered: f != filter{}, Corgi: look}
 	for _, c := range cards {
 		if f.matches(c) {
-			results.Cards = append(results.Cards, s.cardView(c, look))
+			results.Cards = append(results.Cards, s.cardView(c))
 		}
 	}
 	if fromHTMX(r) {
@@ -94,20 +94,12 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	if id, err := strconv.ParseInt(r.URL.Query().Get("trashed"), 10, 64); err == nil {
 		p.Flash = &flash{Kind: "ok", Text: t.T("flash_recipe_trashed"), Undo: recipeAddress(id) + "/restore"}
 	}
-	p.Categories = append(p.Categories, categoryView{Name: t.T("category_all"), On: f.category == ""})
+	p.Categories = append(p.Categories, option{"", t.T("category_all"), f.category == ""})
 	for _, code := range store.Categories {
-		// Only categories in use, each with its newest picture.
-		v, used := categoryView{Code: code, Name: t.T("category_" + code), On: code == f.category}, code == f.category
-		for _, c := range cards {
-			if slices.Contains(c.Categories, code) {
-				used = true
-				if v.Cover = smallCover(c.Cover); v.Cover != "" {
-					break
-				}
-			}
-		}
-		if used {
-			p.Categories = append(p.Categories, v)
+		// Only categories in use.
+		on := code == f.category
+		if on || slices.ContainsFunc(cards, func(c store.Card) bool { return slices.Contains(c.Categories, code) }) {
+			p.Categories = append(p.Categories, option{code, t.T("category_" + code + "_all"), on})
 		}
 	}
 	p.RatingOptions = append(p.RatingOptions, option{"", t.T("rating_any"), f.rating == ""})
@@ -120,18 +112,13 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "home", p)
 }
 
-func (s *server) cardView(c store.Card, look string) cardView {
-	v := cardView{ID: c.ID, Title: c.Title, Cover: smallCover(c.Cover), Tone: tone(c.Categories), Categories: s.categoryNames(c.Categories)}
+func (s *server) cardView(c store.Card) cardView {
+	v := cardView{ID: c.ID, Title: c.Title, Cover: smallCover(c.Cover), About: s.categoryNames(c.Categories)}
+	if c.Minutes > 0 {
+		v.About = s.duration(c.Minutes)
+	}
 	if c.Rating != nil {
 		v.Rating, v.Top = strconv.Itoa(*c.Rating), *c.Rating >= topRating
-		switch {
-		case *c.Rating >= 10:
-			v.Corgi = look + "-starry.svg"
-		case *c.Rating == 9:
-			v.Corgi = look + "-happy.svg"
-		case v.Top:
-			v.Corgi = look + ".svg"
-		}
 	}
 	return v
 }
@@ -146,14 +133,6 @@ func (s *server) categoryNames(codes []string) string {
 		}
 	}
 	return strings.Join(names, ", ")
-}
-
-// tone is the colour of a recipe: its first category.
-func tone(categories []string) string {
-	if len(categories) == 0 {
-		return "none"
-	}
-	return categories[0]
 }
 
 func cover(name string) string {

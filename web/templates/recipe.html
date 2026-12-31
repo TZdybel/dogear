@@ -2,7 +2,7 @@
 <div class="page">
 {{template "bar" .}}
 <main class="recipe" data-recipe="{{.ID}}">
-  <div class="hero tone-{{.Tone}}">
+  <div class="hero">
     <div class="hero-page">
       {{if .Cover}}<img class="hero-photo" src="{{.Cover}}" data-x="{{.CoverX}}" data-y="{{.CoverY}}" alt="" width="1600" height="1600">
       {{else}}<span class="plate plate-empty">{{template "icon" "cutlery"}}</span>{{end}}
@@ -117,7 +117,7 @@
 {{define "unchecked-word"}}{{if eq . "guessed"}} <small class="muted">({{t "guessed"}})</small>{{else if eq . "video"}} <small class="muted">({{t "from_video"}})</small>{{end}}{{end}}
 
 {{/* The big dog-ear opens the rating, like the row below the steps. */}}
-{{define "hero-flap"}}<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "flap" .Value}}</button>{{end}}
+{{define "hero-flap"}}<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "fold" (dict "Rating" .Value "Top" .Top)}}</button>{{end}}
 
 {{define "rating"}}
 <div class="rating" id="rating">
@@ -137,7 +137,7 @@
 
 {{/* Sent after a new rating: the row, and the dog-ear at the top. */}}
 {{define "rating-saved"}}{{template "rating" .}}
-<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" hx-swap-oob="true" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "flap" .Value}}</button>{{end}}
+<button class="hero-flap{{if .Top}} top{{end}}" id="hero-flap" hx-swap-oob="true" type="button" popovertarget="rate" aria-label="{{t "our_rating"}}: {{.Text}}">{{template "fold" (dict "Rating" .Value "Top" .Top)}}</button>{{end}}
 
 {{define "notes"}}
 <form class="notes" id="notes" method="post" action="/recipes/{{.ID}}/notes" hx-post="/recipes/{{.ID}}/notes" hx-target="#notes" hx-swap="outerHTML">

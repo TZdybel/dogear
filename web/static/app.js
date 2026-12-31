@@ -561,6 +561,13 @@ function setUpUpload() {
   stop.addEventListener("click", () => request?.abort());
 }
 
+// On a phone the line of categories may be longer than the screen. Show the one
+// that is picked.
+function showCategory() {
+  const line = $(".cats"), picked = line && $(":checked", line)?.closest(".cat");
+  if (picked) line.scrollLeft = picked.offsetLeft + picked.offsetWidth / 2 - line.clientWidth / 2;
+}
+
 // Without HTTPS there is no clipboard for scripts, only the old way: copying
 // what is selected in a field.
 async function copyText(text) {
@@ -616,6 +623,7 @@ if ($("[data-recipe]")) finishSave();
 tidyAddress();
 setUpTheme();
 setUpSearch();
+showCategory();
 setUpChoices();
 setUpWakeLock();
 setUpBackLink();

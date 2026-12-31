@@ -164,8 +164,8 @@ legend { padding: 0; }
 
 .page { position: relative; padding: 0 16px 116px; overflow-x: clip; }
 .bar .logo { display: none; }
-.top .logo { display: inline-flex; }
-.top { padding: 16px 0 2px; }
+.home-top .logo { display: inline-flex; }
+.home-top { padding: 16px 0 2px; }
 
 .page-head { display: flex; align-items: center; gap: 4px; padding-top: 18px; margin-bottom: 14px; }
 .page-head .round { margin-left: -12px; }
@@ -204,7 +204,7 @@ legend { padding: 0; }
   h2 { font-size: 24px; }
   .page { max-width: 1360px; margin: 0 auto; padding: 0 32px 60px; }
   .narrow { max-width: 760px; }
-  .top { padding: 0; }
+  .home-top { padding: 0; }
   .bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 28px; padding: 20px 0 6px; }
   .bar .logo { display: inline-flex; font-size: 35px; }
   .logo .corgi { width: 45px; margin-top: -16px; }
@@ -225,64 +225,69 @@ legend { padding: 0; }
 /* The search needs the room more, and the name leads to the recipes too. */
 @media (min-width: 900px) and (max-width: 1100px) { .nav .nav-home { display: none; } }
 
-/* ---------- The dog-ear ---------- */
+/* ---------- The dog-ear ----------
+   --fold is the side of the curled corner and --fold-usual its size at rest. The mask
+   cuts the corner off the picture, and the drawing lies on top. In a browser that
+   doesn't know @property the corner is there, but jumps instead of growing. */
 
-.flap {
-  position: absolute; top: 0; right: 0; width: var(--fold); height: var(--fold);
-  display: flex; align-items: flex-end; padding: 0 0 calc(var(--fold) * .16) calc(var(--fold) * .17);
-  clip-path: polygon(0 0, 100% 100%, 0 100%); border-bottom-left-radius: calc(var(--fold) * .25);
-  background: linear-gradient(225deg, #b9ad90 49%, #e9dfc6 56%, #fffaf0 75%); color: #3a3222;
-  font: 800 calc(var(--fold) * .37)/1 var(--title);
+@property --fold { syntax: "<length>"; inherits: true; initial-value: 46px; }
+
+.card, .photo { --fold: var(--fold-usual); transition: --fold .28s cubic-bezier(.2, .9, .3, 1.25); }
+@media (hover: hover) { .card:hover, .photo:hover { --fold: calc(var(--fold-usual) * 1.22); } }
+.card:active, .photo:active { --fold: calc(var(--fold-usual) * 1.22); }
+
+.folded .pic {
+  --cut: linear-gradient(225deg, #0000 calc(var(--fold) * .7071), #000 calc(var(--fold) * .7071 + .6px));
+  -webkit-mask: var(--cut); mask: var(--cut);
 }
-.top .flap { background: linear-gradient(225deg, #9c3a08 49%, #e0621c 56%, var(--guess) 80%); color: var(--on-act); }
-.card-back, .hero-page { clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%); }
-
-/* One strong colour per category. */
-.tone-none { --k1: #6fa32a; --k2: #2f5200; }
-.tone-breakfast { --k1: #d98a0b; --k2: #8a4300; }
-.tone-lunch { --k1: #2b86b8; --k2: #0d3f60; }
-.tone-dinner { --k1: #d2431c; --k2: #7c1a08; }
-.tone-soup { --k1: #e08600; --k2: #9c4700; }
-.tone-salad { --k1: #74a30f; --k2: #325200; }
-.tone-snack { --k1: #15907f; --k2: #07473f; }
-.tone-dessert { --k1: #cf3a68; --k2: #730c30; }
-.tone-baking { --k1: #a87034; --k2: #56300d; }
-.tone-drinks { --k1: #6d56c9; --k2: #2f1d78; }
+.fold { position: absolute; z-index: 3; top: 0; right: 0; width: var(--fold); height: var(--fold); color: #33291f; }
+.fold svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(-3px 5px 4px rgb(0 0 0 / .42)); }
+.fold b { position: absolute; bottom: 14%; left: 13%; width: 44%; font: 700 calc(var(--fold) * .36)/1 var(--title); letter-spacing: -.04em; text-align: center; white-space: nowrap; rotate: -5deg; }
+.fold.top { color: #3a1500; }
 
 /* ---------- Cookbook ---------- */
+
+.home-top { display: flex; align-items: center; gap: 16px; }
+.find { display: flex; flex: 1; align-items: center; min-width: 0; }
+.cats {
+  position: relative; display: flex; flex: 1; gap: 20px; min-width: 0; padding: 0 24px 0 0; overflow-x: auto; scrollbar-width: none;
+  --fade: linear-gradient(90deg, #000 calc(100% - 24px), #0000); -webkit-mask: var(--fade); mask: var(--fade);
+}
+.cat { position: relative; flex: none; cursor: pointer; }
+.cat span { display: flex; align-items: center; min-height: 44px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.cat :checked + span { color: var(--ink); font-weight: 800; box-shadow: inset 0 -3px var(--guess); }
+.cat :focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: 8px; }
+.filter { position: relative; margin-right: -8px; color: var(--muted); }
+/* A dot tells that recipes are filtered by their rating. */
+.find:has(#filters input:checked:not([value=""])) .filter { color: var(--link); }
+.find:has(#filters input:checked:not([value=""])) .filter::after { content: ""; position: absolute; top: 9px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--act); }
+#filters .button { margin-top: 20px; }
 
 .mode-note { display: flex; align-items: flex-start; gap: 12px; margin: 12px 0; padding: 4px 4px 4px 16px; border-radius: 16px; background: var(--soft); font-size: 15px; }
 .mode-note > .i { margin-top: 11px; }
 .mode-note p { flex: 1; padding: 11px 0; }
 
-/* The padding leaves room for the ring around a category, which scrolling would cut off. */
-.cats { display: flex; gap: .7rem; margin: .85rem -1rem 0; padding: .4rem 1rem 1rem; overflow-x: auto; scrollbar-width: none; }
-.cat { position: relative; flex: none; width: 4.6rem; font-size: .86rem; font-weight: 600; text-align: center; cursor: pointer; }
-.cat-pic {
-  display: grid; place-items: center; width: 4.2rem; height: 4.2rem; margin: 0 auto .35rem; border-radius: 50%; overflow: hidden;
-  background: var(--card); color: var(--link); font: 800 1.5rem var(--title);
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; padding-top: 12px; }
+.card { position: relative; min-width: 0; --fold-usual: 38px; }
+.card a { display: block; border-radius: 13px; text-decoration: none; }
+.pic { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 13px; object-fit: cover; }
+.no-pic { display: flex; align-items: flex-end; justify-content: center; overflow: hidden; background: var(--soft); }
+.no-pic .corgi { width: 64%; margin-bottom: -13%; }
+.card-text { display: block; padding: 8px 2px 0; }
+.card strong { display: -webkit-box; overflow: hidden; font: 500 14px/1.22 var(--title); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.card small { display: block; color: var(--muted); font-size: 13px; }
+
+@media (min-width: 600px) { .cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
+@media (min-width: 900px) {
+  .home-top { display: block; }
+  .cats { flex: none; gap: 28px; max-width: calc(100% - 60px); padding: 0; -webkit-mask: none; mask: none; }
+  .filter { margin: 0 0 0 16px; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
+  .card { --fold-usual: 50px; }
+  .card a, .card .pic { border-radius: 16px; }
+  .card strong { font-size: 16px; }
+  .card small { font-size: 14px; }
 }
-.cat-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cat:has(:checked) { color: var(--link); font-weight: 800; }
-.cat:has(:checked) .cat-pic { outline: 3px solid var(--act); outline-offset: 2px; }
-.cat:has(:checked) .cat-pic:has(.i) { background: var(--act); color: var(--on-act); }
-.cat:has(:focus-visible) .cat-pic { outline: 3px solid var(--focus); outline-offset: 2px; }
-
-
-
-.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4.1rem .9rem; margin: 0; padding: 2.75rem 0 0; list-style: none; }
-.cards li { container-type: inline-size; }
-.card { position: relative; display: flex; height: 100%; min-height: 11.6rem; padding: calc(77cqi - 2.1rem) .8rem .95rem 1rem; align-items: flex-end; color: #fff; text-decoration: none; --fold: 2.9rem; }
-.card-back { position: absolute; inset: 0; border-radius: 1.6rem; background: linear-gradient(160deg, var(--k1), var(--k2)); }
-.plate { position: absolute; left: -.5rem; top: -2.75rem; width: 77cqi; height: 77cqi; border-radius: 50%; object-fit: cover; background: var(--line); box-shadow: 0 .9rem 1.6rem #0006; transition: scale .25s; }
-.card:active .plate { scale: 1.04; }
-/* A china rim around the photo. */
-img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px solid #00000024; outline-offset: -.42rem; }
-.plate-empty { display: grid; place-items: center; background: radial-gradient(circle, #f1ecdc 0 56%, #ded6c0 57% 59%, #fffcf3 60%); color: #a99f84; font-size: 2rem; }
-.card-corgi { position: absolute; right: .1rem; top: -2.65rem; width: 3.5rem; height: auto; rotate: 6deg; }
-.card-text { position: relative; display: block; width: 100%; }
-.card strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: 750 1.25rem/1.1 var(--title); letter-spacing: -.01em; }
-.card small { display: block; min-height: 1.2rem; margin-top: .25rem; font-size: .85rem; line-height: 1.2rem; }
 
 /* ---------- Recipe page ---------- */
 
@@ -515,11 +520,6 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 .card-box .setting-saved { margin-bottom: .7rem; }
 .card-box .upload { justify-items: start; margin: 0; }
 .card-box .upload-state { justify-self: stretch; margin-top: 1rem; padding: 0; background: none; box-shadow: none; }
-
-@media (min-width: 46rem) {
-  .cards { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); column-gap: 1.4rem; }
-  .card { min-height: 12.500rem; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }

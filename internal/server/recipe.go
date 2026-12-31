@@ -100,7 +100,6 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 		RecipeTitle: recipe.Title,
 		Cover:       cover(recipe.Cover),
 		Categories:  s.categoryNames(recipe.Categories),
-		Tone:        tone(recipe.Categories),
 		Rating:      s.ratingView(recipe.ID, recipe.Rating),
 		Nutrition:   nutritionView{Author: recipe.Calories},
 		Original:    recipe.Original,

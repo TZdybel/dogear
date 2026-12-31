@@ -583,7 +583,7 @@ func (q *Queries) ImportDates(ctx context.Context) ([]int64, error) {
 }
 
 const listCards = `-- name: ListCards :many
-SELECT r.id, r.title, r.title_search, r.rating, r.cover,
+SELECT r.id, r.title, r.title_search, r.prep_minutes, r.cook_minutes, r.rating, r.cover,
        CAST(COALESCE((SELECT GROUP_CONCAT(c.category) FROM recipe_categories c
                       WHERE c.recipe_id = r.id), '') AS TEXT) AS categories
 FROM recipes r
@@ -595,6 +595,8 @@ type ListCardsRow struct {
 	ID          int64
 	Title       string
 	TitleSearch string
+	PrepMinutes sql.NullInt64
+	CookMinutes sql.NullInt64
 	Rating      sql.NullInt64
 	Cover       string
 	Categories  string
@@ -613,6 +615,8 @@ func (q *Queries) ListCards(ctx context.Context) ([]ListCardsRow, error) {
 			&i.ID,
 			&i.Title,
 			&i.TitleSearch,
+			&i.PrepMinutes,
+			&i.CookMinutes,
 			&i.Rating,
 			&i.Cover,
 			&i.Categories,

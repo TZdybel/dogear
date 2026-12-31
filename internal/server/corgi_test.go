@@ -12,15 +12,15 @@ import (
 func TestCorgiChoice(t *testing.T) {
 	h := newTestServer(t)
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Soup"}})
-	if rec := do(h, "POST", at+"/rating", url.Values{"rating": {"9"}}, htmx); rec.Code != http.StatusOK {
-		t.Fatalf("rating: %d", rec.Code)
-	}
 	dango := map[string]string{"Cookie": "corgi=dango"}
 
-	wantText(t, body(t, h, "/", nil), `class="card-corgi" src="/static/tori-happy.svg`, `src="/static/tori.svg`)
+	wantText(t, body(t, h, "/", nil), `<span class="pic no-pic"><img class="corgi" src="/static/tori.svg`, `D<img class="corgi" src="/static/tori.svg`, "/static/tori-postman.svg")
 	wantText(t, body(t, h, "/settings", nil), `value="tori" checked`)
-	wantText(t, body(t, h, "/", dango), `class="card-corgi" src="/static/dango-happy.svg`, `src="/static/dango.svg`)
+	wantText(t, body(t, h, "/", dango), `<span class="pic no-pic"><img class="corgi" src="/static/dango.svg`, `D<img class="corgi" src="/static/dango.svg`, "/static/dango-postman.svg")
 	wantText(t, body(t, h, "/settings", dango), `value="dango" checked`)
+	if strings.Contains(body(t, h, "/", dango), "tori") {
+		t.Error("Tori is still on the page")
+	}
 	wantText(t, body(t, h, at+"/shopping", dango), "/static/dango-postman.svg")
 
 	if rec := do(h, "POST", "/settings/corgi", url.Values{"corgi": {"cat"}}, nil); rec.Code != http.StatusBadRequest {

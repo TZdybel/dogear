@@ -22,7 +22,7 @@ func TestLunch(t *testing.T) {
 	h := newTestServer(t)
 	wantText(t, body(t, h, "/recipes/new", nil), lunch, dinner, "<span>Lunch</span>", "<span>Dinner</span>")
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Toast"}, "category": {"lunch"}})
-	wantText(t, body(t, h, at, nil), "tone-lunch")
+	wantText(t, body(t, h, at, nil), "Lunch")
 
 	change(t, h, url.Values{"language": {"pl"}}, "language")
 	if page := body(t, h, "/recipes/new", nil); strings.Contains(page, lunch) || !strings.Contains(page, dinner) {

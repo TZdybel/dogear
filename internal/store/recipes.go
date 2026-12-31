@@ -98,6 +98,7 @@ type Card struct {
 	ID         int64
 	Title      string
 	Folded     string // title prepared for textfold.Match
+	Minutes    int    // of work and cooking together; 0 if neither is known
 	Rating     *int
 	Cover      string
 	Categories []string
@@ -119,6 +120,11 @@ func (s *Store) ListCards(ctx context.Context) ([]Card, error) {
 	out := make([]Card, 0, len(rows))
 	for _, r := range rows {
 		c := Card{ID: r.ID, Title: r.Title, Folded: r.TitleSearch, Rating: intPtr(r.Rating), Cover: r.Cover}
+		for _, m := range []*int{intPtr(r.PrepMinutes), intPtr(r.CookMinutes)} {
+			if m != nil {
+				c.Minutes += *m
+			}
+		}
 		if r.Categories != "" {
 			c.Categories = sortCategories(strings.Split(r.Categories, ","))
 		}

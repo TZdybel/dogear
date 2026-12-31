@@ -163,7 +163,7 @@ UPDATE imports SET removed_at = NULL WHERE id = ? AND removed_at IS NOT NULL;
 DELETE FROM imports WHERE removed_at < ?;
 
 -- name: ListCards :many
-SELECT r.id, r.title, r.title_search, r.rating, r.cover,
+SELECT r.id, r.title, r.title_search, r.prep_minutes, r.cook_minutes, r.rating, r.cover,
        CAST(COALESCE((SELECT GROUP_CONCAT(c.category) FROM recipe_categories c
                       WHERE c.recipe_id = r.id), '') AS TEXT) AS categories
 FROM recipes r

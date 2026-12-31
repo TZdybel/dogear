@@ -48,7 +48,7 @@ type option struct {
 type homePage struct {
 	page
 	resultsView
-	Categories    []categoryView
+	Categories    []option
 	RatingOptions []option
 	Note          bool // about browser-only mode
 }
@@ -56,33 +56,16 @@ type homePage struct {
 type resultsView struct {
 	Cards    []cardView
 	Filtered bool
-	Corgis   string // the corgi for an empty result: "tori" or "dango". Not Look, which the page has too.
-}
-
-type categoryView struct {
-	Code  string
-	Name  string
-	Cover string // address of the newest picture in this category
-	On    bool
-}
-
-// Initial is shown when no recipe in the category has a picture.
-func (c categoryView) Initial() string {
-	for _, r := range c.Name {
-		return string(r)
-	}
-	return ""
+	Corgi    string // like Look, which only whole pages have
 }
 
 type cardView struct {
-	ID         int64
-	Title      string
-	Cover      string
-	Rating     string // "" when not rated, which is not the same as "0"
-	Top        bool
-	Corgi      string // the picture beside a top rating, happier for a 9 and a 10: a file such as "tori-happy.svg"
-	Tone       string // colour of the card: its first category, or "none"
-	Categories string
+	ID     int64
+	Title  string
+	Cover  string
+	About  string // how long it takes or, if nobody knows, its categories
+	Rating string // "" when not rated, which is not the same as "0"
+	Top    bool
 }
 
 type recipePage struct {
@@ -93,7 +76,6 @@ type recipePage struct {
 	CoverX      string // the part of the photo that matters, such as "42%"
 	CoverY      string
 	Categories  string
-	Tone        string
 	Rating      ratingView
 	Facts       []factView
 	Servings    servingsView

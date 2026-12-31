@@ -89,7 +89,7 @@ func TestRecipeShownAndEdited(t *testing.T) {
 	page := body(t, h, at, nil)
 	wantText(t, page, "Goulash &lt;script&gt;", "<p>Dinner, soup</p>", `<output aria-live="polite">4 servings</output>`, "<dd>20 min</dd>", "<dd>1 h 30 min</dd>",
 		"<b>600\u00a0g</b> pork", "salt <b>to taste</b>", "<h3>Sauce</h3>", "<b>2\u00a0tbsp</b> paprika",
-		"<li>Brown the meat.</li><li>Simmer.</li>", "example.com</a>", "tone-dinner")
+		"<li>Brown the meat.</li><li>Simmer.</li>", "example.com</a>")
 
 	// Saving the edit form untouched, in a new order, keeps every part,
 	// including the wording that was typed first.
@@ -182,7 +182,7 @@ func TestBadFormValues(t *testing.T) {
 			t.Errorf("%s: %d", name, rec.Code)
 		}
 	}
-	if strings.Contains(body(t, h, "/", nil), `class="card `) {
+	if strings.Contains(body(t, h, "/", nil), `<li class="card`) {
 		t.Error("a bad recipe was saved")
 	}
 }
@@ -190,33 +190,34 @@ func TestBadFormValues(t *testing.T) {
 func TestRatingAndNotes(t *testing.T) {
 	h := newTestServer(t)
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Soup"}})
-	flap := func(page string) string {
-		return regexp.MustCompile(`<span class="flap">([^<]*)</span>`).FindStringSubmatch(page)[1]
+	// In the cookbook only a rated recipe has a folded corner. On its own page it
+	// always has one, to rate it with.
+	corner := regexp.MustCompile(`href="#fold(-top)?"></use></svg><b>([^<]*)</b>`)
+	fold := func(page string) (shown string, top bool) {
+		if m := corner.FindStringSubmatch(page); m != nil {
+			return m[2], m[1] != ""
+		}
+		return "", false
 	}
-	if got := flap(body(t, h, "/", nil)); got != "–" {
+	if got, _ := fold(body(t, h, "/", nil)); got != "" || strings.Contains(body(t, h, "/", nil), "folded") {
 		t.Errorf("not rated shows %q", got)
 	}
-	corgi := func(page string) string {
-		if m := regexp.MustCompile(`class="card-corgi" src="/static/([\w-]+\.svg)`).FindStringSubmatch(page); m != nil {
-			return m[1]
-		}
-		return ""
-	}
 	for _, c := range []struct {
-		value, flap string
-		top         bool
-		corgi       string
-	}{{"0", "0", false, ""}, {"7", "7", false, ""}, {"8", "8", true, "tori.svg"}, {"9", "9", true, "tori-happy.svg"}, {"10", "10", true, "tori-starry.svg"}, {"", "–", false, ""}} {
+		value, home, page string
+		top               bool
+	}{{"0", "0", "0", false}, {"7", "7", "7", false}, {"8", "8", "8", true}, {"10", "10", "10", true}, {"", "", "+", false}} {
 		rec := do(h, "POST", at+"/rating", url.Values{"rating": {c.value}}, htmx)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "hx-swap-oob") {
 			t.Fatalf("rating %q: %d", c.value, rec.Code)
 		}
-		home := body(t, h, "/", nil)
-		if got := flap(home); got != c.flap || strings.Contains(home, "tone-none top") != c.top {
-			t.Errorf("rating %q: shows %q, stands out %v", c.value, got, !c.top)
+		if got, top := fold(rec.Body.String()); got != c.page || top != c.top {
+			t.Errorf("rating %q: the answer shows %q, stands out %v", c.value, got, top)
 		}
-		if got := corgi(home); got != c.corgi {
-			t.Errorf("rating %q: corgi %q, want %q", c.value, got, c.corgi)
+		if got, top := fold(body(t, h, "/", nil)); got != c.home || top != c.top {
+			t.Errorf("rating %q: the cookbook shows %q, stands out %v", c.value, got, top)
+		}
+		if got, top := fold(body(t, h, at, nil)); got != c.page || top != c.top {
+			t.Errorf("rating %q: the recipe shows %q, stands out %v", c.value, got, top)
 		}
 	}
 	for _, f := range []url.Values{{"rating": {"11"}}, {"rating": {"-1"}}, {"rating": {"x"}}, {}} {
@@ -230,6 +231,21 @@ func TestRatingAndNotes(t *testing.T) {
 	if rec := do(h, "POST", "/recipes/99/notes", url.Values{"notes": {"x"}}, nil); rec.Code != http.StatusNotFound {
 		t.Errorf("notes of an unknown recipe: %d", rec.Code)
 	}
+}
+
+// TestTimeOnCard: under a title stands how long the recipe takes, all of it, or its
+// categories if nobody knows.
+func TestTimeOnCard(t *testing.T) {
+	h := newTestServer(t)
+	for _, c := range []struct{ prep, cook, want string }{
+		{"20", "50", "1 h 10 min"}, {"20", "", "20 min"}, {"", "60", "1 h"}, {"", "", "Dinner, soup"},
+	} {
+		at := mustSave(t, h, "/recipes", url.Values{"title": {"Goulash"}, "category": {"soup", "dinner"}, "prep": {c.prep}, "cook": {c.cook}})
+		page := body(t, h, "/", nil)
+		wantText(t, page, `<a href="`+at+`">`, "<small>"+c.want+"</small>")
+	}
+	at := mustSave(t, h, "/recipes", url.Values{"title": {"Toast"}})
+	wantText(t, body(t, h, "/?q=toast", nil), `<a href="`+at+`">`, "<small></small>")
 }
 
 func TestSearchAndFilters(t *testing.T) {

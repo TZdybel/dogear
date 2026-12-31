@@ -1,19 +1,14 @@
 {{define "home"}}{{template "head" .}}
 <div class="page">
-<div class="top">
+<div class="home-top">
 {{template "bar" .}}
 <form class="find" id="find" action="/" method="get" role="search"
       hx-get="/" hx-target="#results" hx-trigger="input delay:250ms from:#q, change, submit">
-    <div class="cats" role="group" aria-label="{{t "categories"}}">
-      {{range .Categories}}
-      <label class="cat">
-        <input class="sr-only" type="radio" name="category" value="{{.Code}}"{{if .On}} checked{{end}}>
-        <span class="cat-pic">{{if .Cover}}<img src="{{.Cover}}" alt="" loading="lazy">{{else if .Code}}{{.Initial}}{{else}}{{template "icon" "grid"}}{{end}}</span>
-        <span class="cat-name">{{.Name}}</span>
-      </label>
-      {{end}}
-    </div>
-    <button class="round" type="button" popovertarget="filters" aria-label="{{t "filter_rating"}}">{{template "icon" "filter"}}</button>
+  <div class="cats" role="group" aria-label="{{t "categories"}}">
+    {{range .Categories}}<label class="cat"><input class="sr-only" type="radio" name="category" value="{{.Value}}"{{if .On}} checked{{end}}><span>{{.Text}}</span></label>
+    {{end}}
+  </div>
+  <button class="round filter" type="button" popovertarget="filters" aria-label="{{t "filter_rating"}}">{{template "icon" "filter"}}</button>
     <div class="panel" id="filters" popover>
       <fieldset>
         <legend>{{t "filter_rating"}}</legend>
@@ -42,20 +37,16 @@
 {{if .Cards}}
 <ul class="cards">
   {{range .Cards}}
-  <li>
-    <a class="card tone-{{.Tone}}{{if .Top}} top{{end}}" href="/recipes/{{.ID}}">
-      {{with .Corgi}}<img class="card-corgi" src="{{asset .}}" alt="">{{end}}
-      <span class="card-back">{{template "flap" .Rating}}</span>
-      {{if .Cover}}<img class="plate" src="{{.Cover}}" alt="" width="640" height="640" loading="lazy" decoding="async">
-      {{else}}<span class="plate plate-empty">{{template "icon" "cutlery"}}</span>{{end}}
-      <span class="card-text">
-        <strong>{{.Title}}</strong>
-        <small>{{.Categories}}</small>
-      </span>
+  <li class="card{{if .Rating}} folded{{end}}">
+    <a href="/recipes/{{.ID}}">
+      {{if .Cover}}<img class="pic" src="{{.Cover}}" alt="" width="520" height="520" loading="lazy" decoding="async">
+      {{else}}{{template "no-pic" $.Corgi}}{{end}}
+      <span class="card-text"><strong>{{.Title}}</strong><small>{{.About}}</small></span>
+      {{if .Rating}}<span class="fold{{if .Top}} top{{end}}"><span class="sr-only">{{t "our_rating"}}:</span>{{template "fold" .}}</span>{{end}}
     </a>
   </li>
   {{end}}
 </ul>
-{{else if .Filtered}}{{template "empty-sad" (dict "Look" .Corgis "Text" (t "results_none"))}}
-{{else}}{{template "empty" (dict "Look" .Look "Text" (t "cookbook_empty"))}}{{end}}
+{{else if .Filtered}}{{template "empty-sad" (dict "Look" .Corgi "Text" (t "results_none") "All" "/")}}
+{{else}}{{template "empty" (dict "Look" .Corgi "Text" (t "cookbook_empty"))}}{{end}}
 {{end}}

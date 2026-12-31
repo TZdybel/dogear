@@ -20,6 +20,14 @@
 <script src="{{asset "app.js"}}" defer></script>
 </head>
 <body data-error="{{t "error_generic"}}" data-offline="{{t "error_offline"}}">
+<svg class="sr-only" width="0" height="0" aria-hidden="true"><defs>
+<linearGradient id="curl" gradientUnits="userSpaceOnUse" x1="52" y1="48" x2="8" y2="92"><stop offset="0" stop-color="#b9aea3"/><stop offset=".22" stop-color="#fffefb"/><stop offset=".5" stop-color="#f1ebe3"/><stop offset=".8" stop-color="#d8cec3"/><stop offset="1" stop-color="#f5f0ea"/></linearGradient>
+<linearGradient id="curl-top" gradientUnits="userSpaceOnUse" x1="52" y1="48" x2="8" y2="92"><stop offset="0" stop-color="#c24f08"/><stop offset=".22" stop-color="#ffc08c"/><stop offset=".48" stop-color="#ff9347"/><stop offset=".8" stop-color="#e8701f"/><stop offset="1" stop-color="#ffa25c"/></linearGradient>
+<path id="curled" d="M0 0C26 18 80 72 100 100C78 90 54 87 29 95Q5 101 9 77C14 52 12 24 0 0Z"/>
+<path id="crease" d="M0 0C26 18 80 72 100 100C74 74 30 32 0 0Z" fill="#fff" opacity=".55"/>
+<g id="fold"><use href="#curled" fill="url(#curl)"/><use href="#crease"/></g>
+<g id="fold-top"><use href="#curled" fill="url(#curl-top)"/><use href="#crease"/></g>
+</defs></svg>
 {{end}}
 
 {{define "foot"}}
@@ -73,6 +81,7 @@
 <div class="empty">
   <img class="corgi" src="{{asset (print .Look "-sad.svg")}}" alt="" width="164" height="164">
   <p>{{.Text}}</p>
+  {{with .All}}<a class="button button-plain" href="{{.}}">{{t "results_all"}}</a>{{end}}
 </div>
 {{end}}
 
@@ -83,5 +92,10 @@
 </div>
 {{end}}
 
-{{/* The dog-ear: every recipe has one, with its rating or a dash. */}}
-{{define "flap"}}<span class="flap">{{if .}}{{.}}{{else}}–{{end}}</span>{{end}}
+{{/* The dog-ear: a corner of the picture, curled over, with the rating on its
+     back. ".folded" cuts the corner off the picture, and this lies on top. The
+     drawing is in "head", so that every corner on a page uses the same one. */}}
+{{define "fold"}}<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#fold{{if .Top}}-top{{end}}"></use></svg><b>{{if .Rating}}{{.Rating}}{{else}}+{{end}}</b>{{end}}
+
+{{/* A recipe without a picture has a corgi instead. */}}
+{{define "no-pic"}}<span class="pic no-pic"><img class="corgi" src="{{asset (print . ".svg")}}" alt="" width="152" height="172"></span>{{end}}
