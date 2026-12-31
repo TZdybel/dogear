@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.0
+
+**No action needed for this update.** The database keeps its format.
+
+New:
+
+- **The corgi fetches your recipe:** share a link, and under *To review* she runs after a
+  ball while Dogear reads the post or watches its video. She comes back with the recipe in
+  her mouth, or stands sadly in front of a fence if it didn't work. She keeps still on
+  phones and computers that are set to show less motion.
+- **Tori has a body:** she is drawn from nose to tail after photos of the real Tori. Dango
+  comes in the same shape and in other colours.
+
 ## 1.6.0
 
 **No action needed for this update.** The database keeps its format.

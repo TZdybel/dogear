@@ -39,7 +39,10 @@ You have to be in your home network, unless you use
   under **+**. It can be in any language: the draft is in the one that is set under
   [Settings](#settings). You can close Dogear, the import goes on.
 - **To review** shows how it went. Check a finished draft against the original
-  text and save it. Only then is it in the cookbook.
+  text and save it. Only then is it in the cookbook. While Dogear reads a link, the
+  corgi runs after a ball, a blue one with a play sign when it watches the video. She
+  comes back with the recipe in her mouth. If it didn't work, she stands sadly in front
+  of a fence. If your phone or computer is set to show less motion, she keeps still.
 - If a post's description is not the whole recipe, Dogear watches the video too.
   That takes about half a minute longer.
 - A dashed line and the word "guessed" mark amounts that nobody stated. A dotted
