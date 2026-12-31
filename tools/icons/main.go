@@ -7,7 +7,8 @@
 //
 // For each corgi it writes a head for the pages, a sad one for searches that
 // find nothing, happier ones for recipes rated 9 and 10, and a postman for
-// sharing a shopping list. It also writes Tori as the app icons in
+// sharing a shopping list, and the whole dog from the side in
+// web/templates/dogs.html. It also writes Tori as the app icons in
 // web/static/icons and as the Home Assistant icon, dogear/icon.png. The
 // output is committed, so this only needs to run again when a design changes.
 //
@@ -430,6 +431,8 @@ func main() {
 	writeSVG(filepath.Join(static, "tori-happy.svg"), "26 6 152 172", toriHappy)
 	writeSVG(filepath.Join(static, "tori-starry.svg"), "26 6 152 172", toriStarry)
 	writeSVG(filepath.Join(static, "tori-postman.svg"), "26 6 152 182", toriPostman)
+
+	writeSideDogs(filepath.Join("web", "templates", "dogs.html"))
 }
 
 func writeSVG(path, viewBox string, shapes []shape) {
