@@ -1,8 +1,10 @@
 {{/* A recipe's ingredients as a shopping list. Untick what you have, then
      share or send the rest. app.js builds the text from data-text. */}}
 {{define "shopping"}}{{template "head" .}}
-<main class="wrap narrow">
-  <header class="page-head"><h1>{{t "shopping_title"}}</h1><a class="round" href="{{.Back}}" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
+<div class="page">
+{{template "bar" .}}
+<main class="narrow">
+  {{template "page-head" (dict "Title" (t "shopping_title") "Back" .Back "OnTab" false)}}
   <p class="shopping-recipe"><strong>{{.RecipeTitle}}</strong>{{with .Scale}} <span class="muted">· {{.}}</span>{{end}}</p>
   <form class="shopping" id="shopping" method="post" action="/recipes/{{.ID}}/shopping" hx-post="/recipes/{{.ID}}/shopping" hx-target="#shopping-status" hx-swap="outerHTML" data-title="{{.RecipeTitle}}" data-copy="{{t "shopping_copy"}}" data-copied="{{t "shopping_copied"}}" data-nothing="{{t "shopping_nothing"}}">
     {{with .Servings}}<input type="hidden" name="servings" value="{{.}}">{{end}}
@@ -20,6 +22,7 @@
     {{template "shopping-status" .Status}}
   </form>
 </main>
+</div>
 {{template "foot" .}}{{end}}
 
 {{/* The answer after sending, which htmx puts in place of the last one. */}}

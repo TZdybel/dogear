@@ -134,7 +134,7 @@ func fingerprint(items []shoppingItem) string {
 func (s *server) shoppingPage(r *http.Request, recipe *store.Recipe, sc scale, units string, items []shoppingItem) shoppingPage {
 	t := s.tr()
 	p := shoppingPage{
-		page:          s.page(r, "", t.T("shopping_title")),
+		page:          s.page(r, "recipes", t.T("shopping_title")),
 		ID:            recipe.ID,
 		RecipeTitle:   recipe.Title,
 		Back:          recipeAddress(recipe.ID) + sc.query(),

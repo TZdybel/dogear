@@ -1,4 +1,6 @@
 {{define "recipe"}}{{template "head" .}}
+<div class="page">
+{{template "bar" .}}
 <main class="recipe" data-recipe="{{.ID}}">
   <div class="hero tone-{{.Tone}}">
     <div class="hero-page">
@@ -46,6 +48,7 @@
     </form>
   </article>
 </main>
+</div>
 {{template "foot" .}}{{end}}
 
 {{define "facts"}}{{with .Facts}}

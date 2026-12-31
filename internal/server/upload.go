@@ -43,7 +43,7 @@ func (s *server) handleVideoPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) videoPage(r *http.Request, i *store.Import) videoPage {
-	return videoPage{page: s.page(r, "", s.tr().T("video_title")), uploadView: uploadView{Action: importAddress(i.ID) + "/video", Limit: video.Limit},
+	return videoPage{page: s.page(r, "review", s.tr().T("video_title")), uploadView: uploadView{Action: importAddress(i.ID) + "/video", Limit: video.Limit},
 		ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, ImportsOff: s.Wake == nil}
 }
 

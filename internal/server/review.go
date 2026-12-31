@@ -477,7 +477,7 @@ func (s *server) handleText(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) textPage(r *http.Request, i *store.Import) textPage {
-	p := textPage{page: s.page(r, "", s.tr().T("text_title")), ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, ImportsOff: s.Wake == nil}
+	p := textPage{page: s.page(r, "review", s.tr().T("text_title")), ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, ImportsOff: s.Wake == nil}
 	if i.Status == store.NeedsVideo && i.Draft != nil {
 		p.Hint = s.missing(i.Draft)
 	}
@@ -530,7 +530,7 @@ func draftRecipe(i *store.Import) *store.Recipe {
 
 func (s *server) draftPage(r *http.Request, i *store.Import, recipe *store.Recipe) formPage {
 	p := s.formPage(r, recipe)
-	p.PageTitle = s.tr().T("form_review")
+	p.PageTitle, p.Tab = s.tr().T("form_review"), "review"
 	p.Action, p.Cancel = importAddress(i.ID), "/review?highlight="+strconv.FormatInt(i.ID, 10)
 	if i.Draft != nil && i.Status != store.NoRecipe {
 		p.Note = s.missing(i.Draft)

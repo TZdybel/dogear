@@ -1,5 +1,7 @@
 {{define "form"}}{{template "head" .}}
-<main class="wrap narrow form-page">
+<div class="page page-form">
+{{template "bar" .}}
+<main class="narrow">
   <header class="page-head">
     <h1>{{.PageTitle}}</h1>
     <a class="round" href="{{.Cancel}}" data-discard aria-label="{{t "cancel"}}">{{template "icon" "close"}}</a>
@@ -83,6 +85,7 @@
   <template id="new-section">{{template "row-section" .Blank}}</template>
   <template id="new-step">{{template "row-step" .Blank}}</template>
 </main>
+</div>
 {{template "foot" .}}{{end}}
 
 {{define "row-buttons"}}<span class="row-buttons">

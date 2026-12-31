@@ -102,6 +102,24 @@ function setUpTheme() {
   });
 }
 
+// Typing in the search field at the bottom of a phone. Chrome and Firefox make
+// the page shorter for the keyboard, as "interactive-widget" in its head asks for,
+// so the field stays above it. Safari and older browsers lay the keyboard over the
+// page. There the bar moves to the top while someone types, with the results below.
+function setUpSearch() {
+  const root = document.documentElement, view = window.visualViewport, dock = $(".dock"), field = $("#q");
+  if (!field || !view) return;
+  const place = () => {
+    const covered = root.clientHeight - view.height * view.scale > 120;
+    const typing = covered && (document.activeElement === field || root.classList.contains("typing"));
+    if (typing && !root.classList.contains("typing") && $("#results")) window.scrollTo(0, 0);
+    root.classList.toggle("typing", typing);
+    dock.style.top = typing ? view.offsetTop + 8 + "px" : ""; // Safari may have moved the page up
+  };
+  view.addEventListener("resize", place);
+  view.addEventListener("scroll", place);
+}
+
 // The back arrow returns to the same search and, when the cookbook was the
 // previous page, to the same scroll position. The browser hides earlier
 // addresses because of our strict referrer policy, so this tab remembers.
@@ -597,6 +615,7 @@ function tidyAddress() {
 if ($("[data-recipe]")) finishSave();
 tidyAddress();
 setUpTheme();
+setUpSearch();
 setUpChoices();
 setUpWakeLock();
 setUpBackLink();

@@ -25,7 +25,9 @@ type page struct {
 	Theme       string // "light", "dark" or "" to follow the device
 	Look        string // the corgi drawn on pages: "tori" or "dango"
 	PageTitle   string
-	Tab         string // the current tab of the bottom bar: "home" or "review"
+	Tab         string // what the bar marks as current: "recipes", "add", "review" or ""
+	Home        bool   // the cookbook itself, whose form also holds the categories
+	Query       string // what the search field says
 	ReviewCount int
 	Flash       *flash
 }
@@ -46,7 +48,6 @@ type option struct {
 type homePage struct {
 	page
 	resultsView
-	Query         string
 	Categories    []categoryView
 	RatingOptions []option
 	Note          bool // about browser-only mode

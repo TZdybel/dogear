@@ -9,7 +9,9 @@ app_description = "Your household's recipes, saved from a link or written by han
 nav_label = "Main"
 nav_recipes = "Recipes"
 nav_add = "Add a recipe"
+nav_add_short = "Add"
 nav_review = "To review"
+nav_more = "More"
 back = "Back"
 cancel = "Cancel"
 done = "Done"
@@ -351,7 +353,8 @@ versions_title = "Versions"
 licences_link = "Licences of what Dogear uses"
 
 # Appearance and trash
-theme_toggle = "Light or dark"
+theme_light = "Light theme"
+theme_dark = "Dark theme"
 trash_title = "Trash"
 trash_empty = "The trash is empty."
 

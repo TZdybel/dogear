@@ -1,6 +1,8 @@
 {{define "trash"}}{{template "head" .}}
-<main class="wrap narrow">
-  <header class="page-head"><h1>{{t "trash_title"}}</h1><a class="round" href="/" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
+<div class="page">
+{{template "bar" .}}
+<main class="narrow">
+  {{template "page-head" (dict "Title" (t "trash_title") "Back" "/" "OnTab" false)}}
   {{template "flash" .}}
   {{if .Items}}
   <p class="muted">{{.Hint}}</p>
@@ -11,11 +13,14 @@
   {{else}}{{template "empty" (dict "Look" .Look "Text" (t "trash_empty"))}}{{end}}
   <p class="muted center">Dogear {{.Version}}</p>
 </main>
+</div>
 {{template "foot" .}}{{end}}
 
 {{define "settings"}}{{template "head" .}}
-<main class="wrap narrow">
-  <header class="page-head"><h1>{{t "settings_title"}}</h1><a class="round" href="/" aria-label="{{t "back"}}">{{template "icon" "close"}}</a></header>
+<div class="page">
+{{template "bar" .}}
+<main class="narrow">
+  {{template "page-head" (dict "Title" (t "settings_title") "Back" "/" "OnTab" false)}}
   {{template "flash" .}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
   {{if .BrowserOnly}}<section class="card-box" id="https">
@@ -119,6 +124,7 @@
     <p><a href="https://github.com/TZdybel/dogear/blob/master/THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener noreferrer">{{t "licences_link"}}</a></p>
   </section>
 </main>
+</div>
 {{template "foot" .}}{{end}}
 
 {{define "setting-saved"}}<p class="setting-saved" role="status">{{template "icon" "check"}}{{t "setting_saved"}}</p>{{end}}
@@ -129,8 +135,11 @@
   <p class="hint{{if .Error}} danger{{end}}" id="about-{{.Name}}"{{if .Error}} role="alert"{{end}}>{{if .Error}}{{.Error}}{{else}}{{.Hint}}{{end}}</p>{{end}}</div>{{end}}
 
 {{define "message"}}{{template "head" .}}
-<main class="wrap">
+<div class="page">
+{{template "bar" .}}
+<main>
   {{template "empty-sad" (dict "Look" .Look "Text" .Text)}}
   <p class="center"><a class="button" href="/">{{t "nav_recipes"}}</a></p>
 </main>
+</div>
 {{template "foot" .}}{{end}}

@@ -67,6 +67,7 @@ func cake() *store.Draft {
 // fields reads the form as a browser would send it.
 func fields(page string) url.Values {
 	f := url.Values{}
+	_, page, _ = strings.Cut(page, `<form class="edit"`) // not the search in the bar
 	page, _, _ = strings.Cut(page, "</form>")
 	for _, m := range regexp.MustCompile(`<input type="hidden" name="(\w+)" value="([^"]*)"|<textarea name="(\w+)"[^>]*>([^<]*)</textarea>|<input name="(\w+)"[^>]*? value="([^"]*)"`).FindAllStringSubmatch(page, -1) {
 		for n := 1; n < 6; n += 2 {

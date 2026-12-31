@@ -95,7 +95,7 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	}
 	t := s.tr()
 	p := recipePage{
-		page:        s.page(r, "", recipe.Title),
+		page:        s.page(r, "recipes", recipe.Title),
 		ID:          recipe.ID,
 		RecipeTitle: recipe.Title,
 		Cover:       cover(recipe.Cover),

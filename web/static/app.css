@@ -160,8 +160,70 @@ legend { padding: 0; }
 .logo { display: inline-flex; align-items: center; flex: none; font: 600 30px/1 var(--title); letter-spacing: -.01em; text-decoration: none; }
 .logo .corgi { width: 38px; margin: -13px 0 0 1px; }
 
-.wrap { max-width: 66rem; margin: 0 auto; padding: max(1.1rem, env(safe-area-inset-top)) 1rem 7.5rem; }
-.narrow { max-width: 42rem; }
+/* ---------- The page and its bar ---------- */
+
+.page { position: relative; padding: 0 16px 116px; overflow-x: clip; }
+.bar .logo { display: none; }
+.top .logo { display: inline-flex; }
+.top { padding: 16px 0 2px; }
+
+.page-head { display: flex; align-items: center; gap: 4px; padding-top: 18px; margin-bottom: 14px; }
+.page-head .round { margin-left: -12px; }
+
+/* Chrome on Android has a strip behind the gesture bar that comes and goes. The
+   sum keeps the dock in place then. With viewport-fit=cover in the page's
+   head, Chrome would take the strip away after each page load. */
+.dock {
+  position: fixed; z-index: 10; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); left: 10px; max-width: 520px; margin: 0 auto;
+  display: flex; align-items: center; gap: 2px; padding: 6px;
+  border-radius: 32px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgb(0 0 0 / .16);
+}
+/* The keyboard covers the bottom: see setUpSearch in app.js. */
+.typing .dock { bottom: auto; }
+.typing .page { padding-top: 76px; }
+.page-form .dock { display: none; } /* the buttons of the form are there */
+.page-form { padding-bottom: 0; }
+
+.search { flex: 1; min-width: 0; border-radius: 24px; color: var(--muted); }
+.search label { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; }
+.search input { width: 100%; min-width: 0; min-height: 46px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); }
+.search:focus-within { outline: 3px solid var(--focus); }
+
+.nav { display: flex; gap: 2px; }
+.nav > * { position: relative; display: grid; flex: none; place-items: center; width: 50px; height: 50px; border-radius: 50%; }
+.nav .nav-home, .nav span { display: none; }
+.nav .nav-add { background: var(--act); color: var(--on-act); }
+.nav .corgi { width: 36px; }
+.nav .badge { position: absolute; top: 0; right: -1px; }
+
+.menu { display: grid; margin-top: 8px; text-align: left; }
+.menu > *, .menu span { display: flex; align-items: center; gap: 14px; min-height: 54px; text-decoration: none; }
+
+@media (min-width: 900px) {
+  h1 { font-size: 42px; }
+  h2 { font-size: 24px; }
+  .page { max-width: 1360px; margin: 0 auto; padding: 0 32px 60px; }
+  .narrow { max-width: 760px; }
+  .top { padding: 0; }
+  .bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 28px; padding: 20px 0 6px; }
+  .bar .logo { display: inline-flex; font-size: 35px; }
+  .logo .corgi { width: 45px; margin-top: -16px; }
+  .on-tab .round { display: none; }
+  .dock, .page-form .dock { position: static; display: flex; flex: 1; gap: 28px; max-width: none; padding: 0; background: none; box-shadow: none; }
+  .search { max-width: 520px; background: var(--field); }
+  .nav { margin-left: auto; }
+  .nav > *, .nav .nav-home { display: flex; gap: 8px; width: auto; height: auto; min-height: 46px; padding: 0 14px; border-radius: 17px; color: var(--muted); font-size: 16px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .nav span { display: block; }
+  .nav .nav-add { background: none; color: var(--link); }
+  .nav [aria-current], .nav .nav-add[aria-current] { background: var(--soft); color: var(--ink); }
+  .nav .corgi { width: 31px; }
+  .nav .badge { position: static; }
+  .toast { bottom: 32px; }
+  .panel { inset: 0; margin: auto; height: fit-content; border-radius: 20px; }
+}
+
+/* The search needs the room more, and the name leads to the recipes too. */
+@media (min-width: 900px) and (max-width: 1100px) { .nav .nav-home { display: none; } }
 
 /* ---------- The dog-ear ---------- */
 
@@ -187,55 +249,11 @@ legend { padding: 0; }
 .tone-baking { --k1: #a87034; --k2: #56300d; }
 .tone-drinks { --k1: #6d56c9; --k2: #2f1d78; }
 
-/* ---------- Bottom bar ---------- */
-
-/* Chrome on Android has a strip behind the gesture bar that comes and goes. The
-   sum keeps the tabs in place then. With viewport-fit=cover in the page's
-   head, Chrome would take the strip away after each page load. */
-.tabs {
-  position: fixed; z-index: 10; left: 1rem; right: 1rem; bottom: calc(env(safe-area-inset-bottom, 0px) + .9rem);
-  max-width: 26rem; height: 4rem; margin: 0 auto; padding: 0 .4rem;
-  display: grid; grid-template-columns: 1fr 3.25rem 1fr; align-items: center;
-  background: var(--card); border-radius: 2rem; box-shadow: 0 .5rem 2rem #0004;
-}
-.tabs a {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: .4rem;
-  height: 100%; color: var(--muted); font-weight: 600; font-size: .95rem; text-decoration: none;
-}
-.tabs a > .i { display: none; }
-.tabs a[aria-current] { color: var(--ink); font-weight: 750; }
-.tabs a.tabs-add { width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--act); color: var(--on-act); font-size: 1.15rem; }
-.tabs .tabs-add .i { display: block; }
-
 /* ---------- Cookbook ---------- */
 
-.home-head, .page-head { display: flex; align-items: center; gap: .6rem; min-height: 3rem; margin-bottom: 1.1rem; }
-.home-head h1, .page-head h1 { margin-right: auto; }
-.home-head { margin-bottom: 2.4rem; }
-.home-head h1 { font-size: 2.15rem; }
-
-/* Room for the corgi between a message and the search field. */
-.home-head + .flash { margin: -1.2rem 0 3.2rem; }
-/* The corgi looks over the search field below, so it needs room. */
-.mode-note {
-  display: flex; align-items: flex-start; gap: .7rem; margin: -.8rem 0 3.6rem; padding: .3rem .3rem .3rem 1rem;
-  border-radius: 1.2rem; background: light-dark(#ffe3c6, #4d3014); font-size: .95rem;
-}
-.mode-note > .i { margin-top: .6rem; color: light-dark(#b34a00, var(--guess)); }
-.mode-note p { flex: 1; margin: 0; padding: .6rem 0; }
-.mode-note .close { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
-.home-head + .flash + .mode-note { margin-top: -1.4rem; }
-.search-row { position: relative; display: flex; gap: .6rem; }
-/* The corgi looks over the top of the search field. */
-.peek { position: absolute; right: 10.5rem; top: -3.2rem; width: 4.6rem; height: auto; pointer-events: none; }
-.search {
-  position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: .6rem; padding-left: 1.1rem;
-  border-radius: 2rem; background: var(--card); color: var(--muted);
-}
-.search input { flex: 1; min-width: 0; height: 3.1rem; padding: 0 1rem 0 0; border: 0; border-radius: 2rem; background: none; color: var(--ink); outline: none; }
-.search:focus-within { outline: 3px solid var(--focus); }
-.search-row .round { width: 3.1rem; height: 3.1rem; }
-.find:has(#filters input:checked:not([value=""])) .search-row .round { background: var(--guess); color: var(--on-act); }
+.mode-note { display: flex; align-items: flex-start; gap: 12px; margin: 12px 0; padding: 4px 4px 4px 16px; border-radius: 16px; background: var(--soft); font-size: 15px; }
+.mode-note > .i { margin-top: 11px; }
+.mode-note p { flex: 1; padding: 11px 0; }
 
 /* The padding leaves room for the ring around a category, which scrolling would cut off. */
 .cats { display: flex; gap: .7rem; margin: .85rem -1rem 0; padding: .4rem 1rem 1rem; overflow-x: auto; scrollbar-width: none; }
@@ -352,7 +370,6 @@ img.plate { border: .36rem solid #fffcf3; background: #fffcf3; outline: 1px soli
 
 /* ---------- Form ---------- */
 
-.form-page { padding-bottom: 1rem; }
 .field { display: block; margin: 0 0 1.4rem; }
 .field > span, .field > legend, .paste label { display: block; margin-bottom: .4rem; font: 750 1.1rem var(--title); }
 .field input:not([type="checkbox"]):not([type="hidden"]), .row textarea {

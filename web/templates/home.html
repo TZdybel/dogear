@@ -1,25 +1,9 @@
 {{define "home"}}{{template "head" .}}
-<main class="wrap">
-  <header class="home-head">
-    <h1>{{template "logo" .}}</h1>
-    <button class="round theme" type="button" data-theme-toggle aria-label="{{t "theme_toggle"}}">{{template "icon" "sun"}}{{template "icon" "moon"}}</button>
-    <a class="round" href="/trash" aria-label="{{t "trash_title"}}">{{template "icon" "trash"}}</a>
-    <a class="round" href="/settings" aria-label="{{t "settings_title"}}">{{template "icon" "settings"}}</a>
-  </header>
-  {{template "flash" .}}
-  {{if .Note}}<div class="mode-note">{{template "icon" "warning"}}<p>{{t "browser_only_note"}} <a href="/settings#https">{{t "browser_only_more"}}</a></p>
-    <form method="post" action="/settings"><input type="hidden" name="browser_only_note" value="false"><button class="close" type="submit" aria-label="{{t "browser_only_close"}}" title="{{t "browser_only_close"}}">{{template "icon" "close"}}</button></form></div>{{end}}
-  <form class="find" action="/" method="get" role="search"
-        hx-get="/" hx-target="#results" hx-trigger="input delay:250ms from:#q, change, submit">
-    <div class="search-row">
-      <img class="peek" src="{{asset (print .Look ".svg")}}" alt="" width="70" height="79">
-      <label class="search">
-        {{template "icon" "search"}}
-        <span class="sr-only">{{t "search_label"}}</span>
-        <input id="q" name="q" type="search" value="{{.Query}}" placeholder="{{t "search_placeholder"}}" autocomplete="off" enterkeyhint="search" maxlength="200">
-      </label>
-      <button class="round" type="button" popovertarget="filters" aria-label="{{t "filter_rating"}}">{{template "icon" "filter"}}</button>
-    </div>
+<div class="page">
+<div class="top">
+{{template "bar" .}}
+<form class="find" id="find" action="/" method="get" role="search"
+      hx-get="/" hx-target="#results" hx-trigger="input delay:250ms from:#q, change, submit">
     <div class="cats" role="group" aria-label="{{t "categories"}}">
       {{range .Categories}}
       <label class="cat">
@@ -29,6 +13,7 @@
       </label>
       {{end}}
     </div>
+    <button class="round" type="button" popovertarget="filters" aria-label="{{t "filter_rating"}}">{{template "icon" "filter"}}</button>
     <div class="panel" id="filters" popover>
       <fieldset>
         <legend>{{t "filter_rating"}}</legend>
@@ -41,10 +26,16 @@
       <button class="button" type="button" popovertarget="filters" popovertargetaction="hide">{{t "done"}}</button>
     </div>
     <noscript><button class="button" type="submit">{{t "search_label"}}</button></noscript>
-  </form>
+</form>
+</div>
+<main>
+  <h1 class="sr-only">{{t "nav_recipes"}}</h1>
+  {{template "flash" .}}
+  {{if .Note}}<div class="mode-note">{{template "icon" "warning"}}<p>{{t "browser_only_note"}} <a href="/settings#https">{{t "browser_only_more"}}</a></p>
+    <form method="post" action="/settings"><input type="hidden" name="browser_only_note" value="false"><button class="round" type="submit" aria-label="{{t "browser_only_close"}}" title="{{t "browser_only_close"}}">{{template "icon" "close"}}</button></form></div>{{end}}
   <section id="results" aria-live="polite">{{template "results" .}}</section>
 </main>
-{{template "tabs" .}}
+</div>
 {{template "foot" .}}{{end}}
 
 {{define "results"}}

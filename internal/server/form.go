@@ -46,7 +46,7 @@ func (s *server) handleEdit(w http.ResponseWriter, r *http.Request) {
 func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 	t := s.tr()
 	p := formPage{
-		page:        s.page(r, "", t.T("form_new")),
+		page:        s.page(r, "add", t.T("form_new")),
 		Action:      "/recipes",
 		Cancel:      "/",
 		Revision:    recipe.Revision,
@@ -61,7 +61,7 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 		Language:    recipe.Language,
 	}
 	if recipe.ID != 0 {
-		p.PageTitle = t.T("form_edit")
+		p.PageTitle, p.Tab = t.T("form_edit"), "recipes"
 		p.Action = recipeAddress(recipe.ID)
 		p.Cancel = p.Action
 	}

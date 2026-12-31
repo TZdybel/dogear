@@ -1,12 +1,14 @@
 {{define "review"}}{{template "head" .}}
-<main class="wrap narrow">
-  <header class="page-head"><h1>{{t "nav_review"}}</h1></header>
+<div class="page">
+{{template "bar" .}}
+<main class="narrow">
+  {{template "page-head" (dict "Title" (t "nav_review") "Back" "/" "OnTab" true)}}
   {{template "flash" .}}
   {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{end}}
   {{if gt .Waiting 1}}<form class="waiting box" method="post" action="/review/videos"><span>{{t "videos_waiting" "Count" .Waiting}}</span><button class="button button-small" type="submit">{{t "videos_start_all"}}</button></form>{{end}}
   <div id="links" hx-get="/review?highlight={{.Highlight}}" hx-trigger="every 5s" hx-swap="innerMorph">{{template "links" .}}</div>
 </main>
-{{template "tabs" .}}
+</div>
 {{template "foot" .}}{{end}}
 
 {{define "links"}}
@@ -50,8 +52,10 @@
 {{define "link-remove"}}<form class="link-remove" method="post" action="/review/{{.ID}}/remove"><button class="text-button danger" type="submit">{{t "remove"}}</button></form>{{end}}
 
 {{define "add"}}{{template "head" .}}
-<main class="wrap narrow">
-  <header class="page-head"><h1>{{t "nav_add"}}</h1></header>
+<div class="page">
+{{template "bar" .}}
+<main class="narrow">
+  {{template "page-head" (dict "Title" (t "nav_add") "Back" "/" "OnTab" true)}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
   {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{end}}
   <form class="paste" method="post" action="/links">
@@ -64,7 +68,7 @@
   {{if not .ImportsOff}}{{template "upload" .}}{{end}}
   <a class="button button-plain button-wide" href="/recipes/new">{{template "icon" "edit"}}{{t "write_by_hand"}}</a>
 </main>
-{{template "tabs" .}}
+</div>
 {{template "foot" .}}{{end}}
 
 {{define "upload"}}<form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-next="/review" data-limit="{{.Limit}}" data-large="{{t "reason_video_large"}}" data-failed="{{t "error_video_failed"}}">
@@ -77,19 +81,24 @@
 {{define "upload-state"}}<div class="upload-state" hidden><progress max="100" value="0" aria-label="{{t "video_sending"}}"></progress><span role="status" data-sending="{{t "video_sending"}}" data-sent="{{.}}"></span><button class="text-button danger" type="button">{{t "cancel"}}</button></div>{{end}}
 
 {{define "video"}}{{template "head" .}}
-<main class="wrap narrow">
-  <header class="page-head"><h1>{{.PageTitle}}</h1><a class="round" href="/review?highlight={{.ID}}" aria-label="{{t "cancel"}}">{{template "icon" "close"}}</a></header>
+<div class="page">
+{{template "bar" .}}
+<main class="narrow">
+  {{template "page-head" (dict "Title" .PageTitle "Back" (print "/review?highlight=" .ID) "OnTab" false)}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
   {{with .Title}}<p><strong>{{.}}</strong></p>{{end}}
   <p>{{t "video_how"}}</p>
   {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{else}}{{template "upload" .}}{{end}}
   {{with .SourceURL}}<p class="source muted"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "open_source"}}</a></p>{{end}}
 </main>
+</div>
 {{template "foot" .}}{{end}}
 
 {{define "text"}}{{template "head" .}}
-<main class="wrap narrow">
-  <header class="page-head"><h1>{{.PageTitle}}</h1><a class="round" href="/review?highlight={{.ID}}" aria-label="{{t "cancel"}}">{{template "icon" "close"}}</a></header>
+<div class="page">
+{{template "bar" .}}
+<main class="narrow">
+  {{template "page-head" (dict "Title" .PageTitle "Back" (print "/review?highlight=" .ID) "OnTab" false)}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
   {{with .Title}}<p><strong>{{.}}</strong></p>{{end}}
   {{with .Hint}}<p class="notice">{{.}} {{t "text_add_missing"}}</p>{{end}}
@@ -101,4 +110,5 @@
   </form>
   {{with .SourceURL}}<p class="source muted"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "open_source"}}</a></p>{{end}}
 </main>
+</div>
 {{template "foot" .}}{{end}}

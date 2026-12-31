@@ -2,7 +2,7 @@
 <html lang="{{.Lang}}"{{with .Theme}} data-theme="{{.}}"{{end}}>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>{{with .PageTitle}}{{.}} · {{end}}Dogear</title>
 <meta name="description" content="{{t "app_description"}}">
 {{if eq .Theme "light"}}<meta name="theme-color" content="#f6f4f4">
@@ -40,13 +40,34 @@
 </div>
 {{end}}{{end}}
 
-{{define "tabs"}}
-<nav class="tabs" aria-label="{{t "nav_label"}}">
-  <a href="/"{{if eq .Tab "home"}} aria-current="page"{{end}}>{{template "icon" "book"}}<span>{{t "nav_recipes"}}</span></a>
-  <a class="tabs-add" href="/add" aria-label="{{t "nav_add"}}"{{if eq .Tab "add"}} aria-current="page"{{end}}>{{template "icon" "plus"}}</a>
-  <a href="/review"{{if eq .Tab "review"}} aria-current="page"{{end}}>{{template "icon" "inbox"}}<span>{{t "nav_review"}}</span>{{if .ReviewCount}}<b class="badge">{{.ReviewCount}}</b>{{end}}</a>
-</nav>
-{{end}}
+{{/* The name, the search and the ways to other pages. On a phone the "dock"
+     stands at the bottom of the screen, and only the first page shows the name.
+     There, the form "find" is that of the categories. */}}
+{{define "bar"}}<header class="bar">
+  {{template "logo" .}}
+  <div class="dock">
+    {{if not .Home}}<form id="find" action="/" method="get" hidden></form>{{end}}
+    <search class="search"><label>{{template "icon" "search"}}<span class="sr-only">{{t "search_label"}}</span>
+      <input id="q" name="q" form="find" type="search" value="{{.Query}}" placeholder="{{t "search_placeholder"}}" autocomplete="off" enterkeyhint="search" maxlength="200"></label></search>
+    <nav class="nav" aria-label="{{t "nav_label"}}">
+      <a class="nav-home" href="/"{{if eq .Tab "recipes"}} aria-current="true"{{end}}>{{template "icon" "book"}}<span>{{t "nav_recipes"}}</span></a>
+      <a class="nav-add" href="/add" aria-label="{{t "nav_add"}}"{{if eq .Tab "add"}} aria-current="true"{{end}}>{{template "icon" "plus"}}<span>{{t "nav_add_short"}}</span></a>
+      <a href="/review" aria-label="{{t "nav_review"}}{{if .ReviewCount}}: {{.ReviewCount}}{{end}}"{{if eq .Tab "review"}} aria-current="true"{{end}}><img class="corgi" src="{{asset (print .Look "-postman.svg")}}" alt="" width="152" height="182"><span>{{t "nav_review"}}</span>{{if .ReviewCount}}<b class="badge">{{.ReviewCount}}</b>{{end}}</a>
+      <button type="button" popovertarget="more" aria-label="{{t "nav_more"}}">{{template "icon" "settings"}}<span>{{t "nav_more"}}</span></button>
+    </nav>
+  </div>
+</header>
+<div class="panel" id="more" popover>
+  <h2>{{t "nav_more"}}</h2>
+  <div class="menu">
+    <button class="theme" type="button" data-theme-toggle popovertarget="more" popovertargetaction="hide"><span>{{template "icon" "sun"}}{{t "theme_light"}}</span><span>{{template "icon" "moon"}}{{t "theme_dark"}}</span></button>
+    <a href="/trash">{{template "icon" "trash"}}{{t "trash_title"}}</a>
+    <a href="/settings">{{template "icon" "settings"}}{{t "settings_title"}}</a>
+  </div>
+</div>{{end}}
+
+{{/* The heading of a page, with the way back. */}}
+{{define "page-head"}}<header class="page-head{{if .OnTab}} on-tab{{end}}"><a class="round" href="{{.Back}}" aria-label="{{t "back"}}">{{template "icon" "back"}}</a><h1>{{.Title}}</h1></header>{{end}}
 
 {{define "empty-sad"}}
 <div class="empty">
