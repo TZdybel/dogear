@@ -1,18 +1,5 @@
 # Changelog
 
-## 1.7.0
-
-**No action needed for this update.** The database keeps its format.
-
-New:
-
-- **The corgi fetches your recipe:** share a link, and under *To review* she runs after a
-  ball while Dogear reads the post or watches its video. She comes back with the recipe in
-  her mouth, or stands sadly in front of a fence if it didn't work. She keeps still on
-  phones and computers that are set to show less motion.
-- **Tori has a body:** she is drawn from nose to tail after photos of the real Tori. Dango
-  comes in the same shape and in other colours.
-
 ## 1.6.0
 
 **No action needed for this update.** The database keeps its format.
@@ -23,6 +10,10 @@ New:
   typeface for titles. A recipe page glows in the colours of its picture, and the corgi
   looks over it. The app icon has an orange background. On an installed phone it can take
   a few days until the new icon shows.
+- **The corgi fetches your recipe:** share a link, and under *To review* she runs after a
+  ball while Dogear reads the post or watches its video. She comes back with the recipe in
+  her mouth, or stands sadly in front of a fence if it didn't work. She keeps still on
+  phones and computers that are set to show less motion.
 - **One bar for everything:** search, *Add*, *To review* and *More* are at the bottom of
   every page on a phone, and at the top on a computer. The theme, the trash and the
   settings are under *More*.
@@ -34,6 +25,8 @@ New:
   that says what is missing. The other rings show how much of the calories comes from
   protein, fat and carbohydrates.
 - **Times and temperatures in the steps** are in colour.
+- **The corgi explains a draft:** she says what the dotted and dashed lines mean, how many
+  are left to check and what is missing.
 - The shopping list says how many items are ticked.
 
 Changed:
@@ -41,6 +34,7 @@ Changed:
 - The filter for ratings is the small icon next to the categories.
 - In the form, the arrows and the cross of a line show only while you are in it. The
   picture and the original text are at the end of the form.
+- Where you paste a recipe, Dogear now says that the text goes to Google.
 
 Good to know:
 
