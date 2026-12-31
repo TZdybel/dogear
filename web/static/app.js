@@ -185,7 +185,7 @@ function setUpForm() {
   }
 
   // The corgi above a draft says how many lines are left to check, and is happy once
-  // there are none.
+  // there are none, unless the draft lacks something: then the page has no such sentence.
   const says = $("#says");
   function countMarks() {
     if (!says || !$("[data-while=unsure]", says)) return;
@@ -197,7 +197,8 @@ function setUpForm() {
       number.closest("li").hidden = n === 0;
     }
     $("[data-while=unsure]", says).hidden = left === 0;
-    $("[data-while=sure]", says).hidden = left > 0;
+    const sure = $("[data-while=sure]", says);
+    if (sure) sure.hidden = left > 0;
     const corgi = $("img", says), face = left ? corgi.dataset.unsure : corgi.dataset.sure;
     if (corgi.getAttribute("src") !== face) corgi.src = face;
   }
@@ -223,7 +224,9 @@ function setUpForm() {
 
   // The buttons of a line show while someone is in it. A press must not take the
   // cursor out of the line, or they would go before the tap counts.
-  form.addEventListener("mousedown", (e) => { if (e.target.closest(".row-buttons")) e.preventDefault(); });
+  // The line would also get lower without them, and what is below it would move away
+  // from under the finger.
+  form.addEventListener("mousedown", (e) => { if (e.target.closest(".row-buttons, .mark label, .adders")) e.preventDefault(); });
   // Moving a line on the page would take the cursor out of it as well.
   function moveRow(row, move) {
     const at = row.contains(document.activeElement) && document.activeElement;

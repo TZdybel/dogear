@@ -105,18 +105,19 @@
   <textarea name="step" rows="2" maxlength="{{.Limit 3000}}" aria-label="{{t "step"}}" placeholder="{{t "step_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}{{if .Mark}}<div class="mark"><span>{{if eq .Mark "video"}}{{t "from_video_mark"}}{{with .Quote}} <q class="quote">{{.}}</q>{{end}}{{else}}{{t "guessed_mark"}}{{end}}</span><label><input class="sr-only" type="checkbox" name="agreed_step" value="{{.ID}}"><span>{{template "icon" "check"}}{{t "guess_agree"}}</span></label></div>{{end}}</li>{{end}}
 
 {{/* The corgi explains the marks of a draft. app.js counts them again while someone
-     checks the lines, and shows the other sentence once none is left. */}}
+     checks the lines, and shows the other sentence once none is left. A draft with a
+     note lacks something, so there only the note stays: not everything is right. */}}
 {{define "says"}}{{if or .Heard .Guesses .Note .Checked}}<div class="says" id="says">
-  <img class="corgi" src="{{if .Checked}}{{asset (print .Look "-happy.svg")}}{{else}}{{asset (print .Look ".svg")}}{{end}}" alt="" width="152" height="172" data-unsure="{{asset (print .Look ".svg")}}" data-sure="{{asset (print .Look "-happy.svg")}}">
+  <img class="corgi" src="{{if .Checked}}{{asset (print .Look "-happy.svg")}}{{else}}{{asset (print .Look ".svg")}}{{end}}" alt="" width="152" height="172" data-unsure="{{asset (print .Look ".svg")}}" data-sure="{{if .Note}}{{asset (print .Look ".svg")}}{{else}}{{asset (print .Look "-happy.svg")}}{{end}}">
   <div class="bubble" role="status">
     <svg class="tail" viewBox="0 0 30 36" aria-hidden="true"><path stroke="none" d="M30 2H26.750C23 16 14 28 2 34C14 35 23 30 26.750 22H30Z"/><path fill="none" d="M26.750 2C23 16 14 28 2 34C14 35 23 30 26.750 22"/></svg>
-    {{if or .Heard .Guesses}}<div data-while="unsure"><p><strong>{{t "draft_unsure"}}</strong></p>
+    {{if or .Heard .Guesses}}<div data-while="unsure"><p><strong>{{if eq .Look "dango"}}{{t "draft_unsure_dango"}}{{else}}{{t "draft_unsure_tori"}}{{end}}</strong></p>
       <ul class="key">
         <li{{if not .Heard}} hidden{{end}}><i class="video"></i><span>{{t "draft_key_video"}} (<span data-count="video">{{.Heard}}</span>)</span></li>
         <li{{if not .Guesses}} hidden{{end}}><i></i><span>{{t "draft_key_guessed"}} (<span data-count="guessed">{{.Guesses}}</span>)</span></li>
       </ul>
       <p>{{t "draft_check"}}</p></div>{{end}}
-    {{if or .Heard .Guesses .Checked}}<p data-while="sure"{{if not .Checked}} hidden{{end}}><strong>{{t "draft_sure"}}</strong> {{t "draft_sure_save"}}</p>{{end}}
+    {{if and (not .Note) (or .Heard .Guesses .Checked)}}<p data-while="sure"{{if not .Checked}} hidden{{end}}><strong>{{t "draft_sure"}}</strong> {{t "draft_sure_save"}}</p>{{end}}
     {{with .Note}}<p>{{.}}</p>{{end}}
   </div>
 </div>{{end}}{{end}}

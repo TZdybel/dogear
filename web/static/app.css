@@ -420,10 +420,12 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ---------- Form ---------- */
 
-/* A speech bubble as in a comic: an outline, and a tail that leads to the corgi. */
+/* A speech bubble as in a comic: an outline, and a tail that leads to the corgi. The
+   tail needs a straight piece of the side, between the round corners. So a bubble with
+   one line of text is as high as the corgi too. */
 .says { display: flex; align-items: flex-end; gap: 24px; }
 .says .corgi { flex: none; width: 80px; }
-.bubble { position: relative; flex: 1; min-width: 0; margin-bottom: 8px; padding: 14px 18px; border: 2.5px solid var(--ink); border-radius: 30px 26px 32px 24px / 26px 30px 26px 30px; background: var(--card); line-height: 1.4; }
+.bubble { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; flex: 1; min-width: 0; min-height: 82px; margin-bottom: 8px; padding: 14px 18px; border: 2.5px solid var(--ink); border-radius: 30px 26px 32px 24px / 26px 30px 26px 30px; background: var(--card); line-height: 1.4; }
 .bubble strong { font: 600 18px/1.25 var(--title); }
 /* It covers the outline where the bubble opens into it. */
 .tail { position: absolute; bottom: 17px; left: -28px; width: 30px; height: 36px; overflow: visible; }

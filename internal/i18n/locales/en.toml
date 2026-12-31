@@ -253,8 +253,10 @@ guessed_mark = "Guessed"
 from_video = "from the video, check"
 from_video_mark = "From the video, check"
 # The corgi says these next to a draft. The dots and dashes are the lines round what
-# nobody has checked.
-draft_unsure = "I'm not sure about these values."
+# nobody has checked. Tori is a she and Dango is a he, which some languages can hear in
+# "I'm not sure".
+draft_unsure_tori = "I'm not sure about these values."
+draft_unsure_dango = "I'm not sure about these values."
 draft_key_video = "Dots: heard in the video"
 draft_key_guessed = "Dashes: guessed"
 draft_check = "The AI can mishear, so check above all the numbers. Change a line or confirm it."

@@ -5,6 +5,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/TZdybel/dogear/internal/ingredient"
+	"github.com/TZdybel/dogear/internal/store"
 )
 
 // The corgi on pages is Tori unless the cookie picks Dango, and the settings
@@ -43,4 +46,20 @@ func TestSearchNothingShowsSadCorgi(t *testing.T) {
 	}
 	wantText(t, found.Body.String(), "tori-sad.svg")
 	wantText(t, do(h, "GET", "/?q=zzzz", nil, map[string]string{"Cookie": "corgi=dango"}).Body.String(), "dango-sad.svg")
+}
+
+// Tori is a she and Dango is a he, which Polish hears in "I'm not sure".
+func TestCorgiUnsureOfDraft(t *testing.T) {
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	if rec := do(h, "POST", "/settings", url.Values{"language": {"pl"}}, nil); rec.Code != http.StatusSeeOther {
+		t.Fatalf("setting the language: %d", rec.Code)
+	}
+	at := importAddress(finished(t, st, store.NewImport{SourceURL: "https://e.com/1"}, "text", store.Result{Status: store.Ready, Draft: &store.Draft{
+		Recipe: store.Recipe{Title: "Herbata", Language: "pl", Sections: []store.Section{{Ingredients: []store.Ingredient{
+			{ID: 1, Source: store.Guessed, Parts: ingredient.Parts{Amount: ptr(1.0), Unit: "l", Name: "woda", Original: "1 l wody"}},
+		}}}},
+	}}))
+	wantText(t, body(t, h, at, nil), "nie jestem pewna.")
+	wantText(t, body(t, h, at, map[string]string{"Cookie": "corgi=dango"}), "nie jestem pewien.")
 }

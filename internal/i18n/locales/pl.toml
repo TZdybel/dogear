@@ -254,8 +254,10 @@ guessed_mark = "Zgadnięte"
 from_video = "z filmu, sprawdź"
 from_video_mark = "Z filmu, sprawdź"
 # The corgi says these next to a draft. The dots and dashes are the lines round what
-# nobody has checked.
-draft_unsure = "Tych wartości nie jestem pewna."
+# nobody has checked. Tori is a she and Dango is a he, which some languages can hear in
+# "I'm not sure".
+draft_unsure_tori = "Tych wartości nie jestem pewna."
+draft_unsure_dango = "Tych wartości nie jestem pewien."
 draft_key_video = "Kropki: usłyszane na filmie"
 draft_key_guessed = "Kreski: zgadnięte"
 draft_check = "AI może się przesłyszeć, więc sprawdź zwłaszcza liczby. Popraw linię albo ją potwierdź."

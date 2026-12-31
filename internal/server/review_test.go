@@ -530,18 +530,20 @@ func TestDraftBubble(t *testing.T) {
 		}}}}}
 	}
 	const unsure, sure = `<div data-while="unsure">`, `<p data-while="sure"><strong>Everything is right.`
-	page := draft("https://e.com/1", store.Ready, "", of(store.Guessed, "time"))
-	wantText(t, page, unsure, `<span data-count="guessed">1</span>`, `<p data-while="sure" hidden>`, "Missing: time.")
+	page := draft("https://e.com/1", store.Ready, "", of(store.Guessed))
+	wantText(t, page, unsure, `<span data-count="guessed">1</span>`, `<p data-while="sure" hidden>`, `data-sure="/static/tori-happy.svg`)
 	page = draft("https://e.com/2", store.Ready, "", of(store.Stated))
 	wantText(t, page, sure, `src="/static/tori-happy.svg`)
 	if strings.Contains(page, unsure) {
 		t.Error("unsure about a draft without marks")
 	}
-	// Something is missing, so not everything is right.
-	page = draft("https://e.com/3", store.Ready, "", of(store.Stated, "time"))
-	wantText(t, page, "Missing: time.")
-	if strings.Contains(page, "Everything is right") {
-		t.Error("praises a draft that lacks something")
+	// Something is missing, so not everything is right, also once all lines are checked.
+	for n, source := range []store.AmountSource{store.Stated, store.Guessed} {
+		page = draft("https://e.com/missing/"+strconv.Itoa(n), store.Ready, "", of(source, "time"))
+		wantText(t, page, "Missing: time.", `data-sure="/static/tori.svg`)
+		if strings.Contains(page, "Everything is right") || strings.Contains(page, "tori-happy.svg") {
+			t.Errorf("%q: praises a draft that lacks something", source)
+		}
 	}
 	for _, page := range []string{body(t, h, "/recipes/new", nil), draft("https://e.com/4", store.NoRecipe, "", nil)} {
 		if strings.Contains(page, `id="says"`) {
