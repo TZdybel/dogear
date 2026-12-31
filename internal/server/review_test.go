@@ -305,6 +305,148 @@ func TestMoods(t *testing.T) {
 	}
 }
 
+// scenes are the links on the page that show the corgi fetching the recipe, with
+// what she does.
+func scenes(page string) map[string]string {
+	found := map[string]string{}
+	for _, item := range strings.Split(page, `<li class="box link`)[1:] {
+		_, id, _ := strings.Cut(item, `id="import-`)
+		id, _, _ = strings.Cut(id, `"`)
+		if m := regexp.MustCompile(`<svg class="scene scene-(\w+)( scene-run)?"`).FindAllStringSubmatch(item, -1); m != nil {
+			found[id] += m[0][1]
+			if len(m) > 1 {
+				found[id] += " twice"
+			}
+		}
+	}
+	return found
+}
+
+func TestSceneOfEachState(t *testing.T) {
+	for _, c := range []struct {
+		v    linkView
+		want string
+	}{
+		{linkView{State: string(store.Queued)}, "queued"},
+		{linkView{State: string(store.Queued), Watching: true}, "queued"},
+		{linkView{State: string(store.Working)}, "reading"},
+		{linkView{State: string(store.Working), Watching: true}, "watching"},
+		{linkView{State: string(store.Ready)}, "ready"},
+		{linkView{State: string(store.Failed)}, "failed"},
+		{linkView{State: string(store.NoRecipe)}, "failed"},
+		{linkView{State: string(store.Received)}, ""},
+		{linkView{State: string(store.NeedsVideo)}, ""},
+		{linkView{State: string(store.Duplicate)}, ""},
+		{linkView{State: string(store.Ready), RecipeID: 1}, ""},
+		{linkView{State: string(store.Failed), TrashedID: 1}, ""},
+	} {
+		if got := c.v.scene(); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.v, got, c.want)
+		}
+	}
+}
+
+// The corgi fetches the link that is being read, or else the one that was just
+// added, and never two at once.
+func TestOneScene(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	ready := finished(t, st, store.NewImport{SourceURL: "https://e.com/1"}, "text", store.Result{Status: store.Ready, Draft: cake()})
+	first, _, err := st.AddImport(ctx, store.NewImport{SourceURL: "https://e.com/2"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last, _, err := st.AddImport(ctx, store.NewImport{SourceURL: "https://e.com/3"}, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(address string, id int64, scene string) {
+		t.Helper()
+		found := scenes(body(t, h, address, nil))
+		if id == 0 && len(found) == 0 {
+			return
+		}
+		if len(found) != 1 || found[strconv.FormatInt(id, 10)] != scene {
+			t.Errorf("%s: %v, want %q for %d", address, found, scene, id)
+		}
+	}
+	added := func(id int64) string { return "/review?added=" + strconv.FormatInt(id, 10) }
+
+	want("/review", 0, "")
+	want("/review?added=999", 0, "")
+	want(added(last), last, "queued")
+	want(added(ready), ready, "ready")
+
+	if i, err := st.ClaimImport(ctx, now.Add(time.Hour)); err != nil || i == nil || i.ID != first {
+		t.Fatalf("claim: %+v %v", i, err)
+	}
+	want("/review", first, "reading")
+	want(added(last), first, "reading") // not the new one: that one still waits
+	want(added(first), first, "reading")
+
+	// The list is loaded again every few seconds. If anything in the scene were
+	// different then, the motion could start anew.
+	scene := func(headers map[string]string) string {
+		_, rest, _ := strings.Cut(do(h, "GET", "/review?highlight=1", nil, headers).Body.String(), "<svg class=\"scene ")
+		rest, _, _ = strings.Cut(rest, "</svg>")
+		return rest
+	}
+	if whole, part := scene(nil), scene(htmx); whole == "" || whole != part || part != scene(htmx) {
+		t.Error("the scene changes when the list is loaded again")
+	}
+
+	if err := st.FinishImport(ctx, first, store.Result{Status: store.Failed, Reason: "private"}); err != nil {
+		t.Fatal(err)
+	}
+	want("/review", 0, "")
+	want(added(first), first, "failed")
+}
+
+// The scene has the chosen corgi, says nothing to screen readers, and shows the
+// picture of the post on the recipe in her mouth.
+func TestSceneCorgiAndPicture(t *testing.T) {
+	const drawn = `fill="#fff3e0"` // the plate that stands in for a missing picture
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	plain := finished(t, st, store.NewImport{SourceURL: "https://e.com/1"}, "text", store.Result{Status: store.Ready, Draft: cake()})
+	at := "/review?highlight=" + strconv.FormatInt(plain, 10)
+
+	page := body(t, h, at, nil)
+	wantText(t, page, `aria-hidden="true"`, `<p role="status">`, toriBlack, drawn)
+	if strings.Contains(page, "<image") {
+		t.Error("a picture that the post does not have")
+	}
+	if dango := body(t, h, at, map[string]string{"Cookie": "corgi=dango"}); strings.Contains(dango, toriBlack) || !strings.Contains(dango, `<svg class="scene scene-ready`) {
+		t.Error("the scene does not show Dango")
+	}
+
+	ctx := context.Background()
+	id, _, err := st.AddImport(ctx, store.NewImport{SourceURL: "https://e.com/2"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i, err := st.ClaimImport(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i.SourceText, i.Cover = "text", "0123456789abcdef.jpg"
+	if err := st.SaveImportSource(ctx, i); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.FinishImport(ctx, id, store.Result{Status: store.Ready, Draft: cake()}); err != nil {
+		t.Fatal(err)
+	}
+	page = body(t, h, "/review?highlight="+strconv.FormatInt(id, 10), nil)
+	wantText(t, page, `<image href="`+smallCover(i.Cover)+`"`)
+	if strings.Contains(page, drawn) || strings.Contains(page, `class="link-pic"`) {
+		t.Error("the picture is on the recipe and somewhere else too")
+	}
+}
+
+// toriBlack is the colour of Tori's back, which Dango does not have.
+const toriBlack = `"#3a3736"`
+
 // TestDraftBubble: the corgi explains what is left to check, or says that nothing is.
 // A form without marks has no corgi.
 func TestDraftBubble(t *testing.T) {

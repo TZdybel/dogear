@@ -15,8 +15,9 @@
 {{if .Links}}
 <ol class="links">
   {{range .Links}}
-  <li class="box link link-{{.State}}{{if eq .ID $.Highlight}} new{{end}}" id="import-{{.ID}}">
-    <img class="corgi" src="{{asset (print $.Look .Mood ".svg")}}" alt="" width="152" height="172">
+  <li class="box link link-{{.State}}{{if .Scene}} link-scene{{else if eq .ID $.Highlight}} new{{end}}" id="import-{{.ID}}">
+    {{if .Scene}}{{template "scene" (dict "Scene" .Scene "Running" (eq .Scene "reading" "watching") "Look" $.Look "Cover" .Cover)}}
+    {{else}}<img class="corgi" src="{{asset (print $.Look .Mood ".svg")}}" alt="" width="152" height="172">{{end}}
     <div class="link-text">
     <strong class="link-title">{{if .Title}}{{.Title}}{{else if .SourceURL}}{{.SourceURL}}{{else}}{{.Place}}{{end}}</strong>
     {{if .RecipeID}}<p>{{t "import_has_recipe"}}</p>
@@ -24,7 +25,7 @@
     {{else if .Text}}<p role="status">{{.Text}}{{with .Hint}} <span class="muted">{{.}}</span>{{end}}</p>{{end}}
     <small class="muted">{{if .SourceURL}}<a href="{{.SourceURL}}" rel="noopener noreferrer" target="_blank">{{.Place}}</a>, {{else if .Title}}{{.Place}}, {{end}}<time datetime="{{.CreatedAtISO}}">{{.CreatedAtLocal}}</time></small>
     </div>
-    {{with .Cover}}<img class="link-pic" src="{{.}}" alt="" width="520" height="520" loading="lazy">{{end}}
+    {{if and .Cover (not .Scene)}}<img class="link-pic" src="{{.Cover}}" alt="" width="520" height="520" loading="lazy">{{end}}
     <div class="link-do">
       {{if .RecipeID}}<a class="button button-small" href="/recipes/{{.RecipeID}}">{{t "link_open_recipe"}}</a>
       {{else if .TrashedID}}<form method="post" action="/recipes/{{.TrashedID}}/restore"><button class="button button-small" type="submit">{{t "restore"}}</button></form>

@@ -1,0 +1,19 @@
+{{/* The corgi fetches a recipe: she waits by the ball, runs after it, and comes back
+with the recipe or stands in front of a fence. The list is loaded again every few
+seconds, so nothing here may change while the scene stays the same: a change could
+start the motion anew. app.css moves the parts. */}}
+{{define "scene"}}<svg class="scene scene-{{.Scene}}{{if .Running}} scene-run{{end}}" viewBox="0 0 360 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<circle class="scene-sun" cx="44" cy="42" r="19"/>
+<path class="scene-hill" d="M-460 200V132Q-300 100-120 128T80 134T360 122T640 140T860 130V200Z"/>
+{{if eq .Scene "failed"}}<g transform="translate(296 88)">{{template "scene-ball"}}</g>{{end}}
+<path class="scene-ground" d="M-460 166H860V260H-460Z"/>
+<path class="scene-grass" d="M-135 170q-2-9-7-12M-135 170q0-11 1-16M-135 170q3-9 8-11M-60 170q-2-6.3-7-8.4M-60 170q0-7.7 1-11.2M-60 170q3-6.3 8-7.7M20 170q-2-6.3-7-8.4M20 170q0-7.7 1-11.2M20 170q3-6.3 8-7.7M70 170q-2-9-7-12M70 170q0-11 1-16M70 170q3-9 8-11M160 170q-2-6.3-7-8.4M160 170q0-7.7 1-11.2M160 170q3-6.3 8-7.7M225 170q-2-9-7-12M225 170q0-11 1-16M225 170q3-9 8-11M300 170q-2-6.3-7-8.4M300 170q0-7.7 1-11.2M300 170q3-6.3 8-7.7M380 170q-2-6.3-7-8.4M380 170q0-7.7 1-11.2M380 170q3-6.3 8-7.7M430 170q-2-9-7-12M430 170q0-11 1-16M430 170q3-9 8-11M520 170q-2-6.3-7-8.4M520 170q0-7.7 1-11.2M520 170q3-6.3 8-7.7M585 170q-2-9-7-12M585 170q0-11 1-16M585 170q3-9 8-11M660 170q-2-6.3-7-8.4M660 170q0-7.7 1-11.2M660 170q3-6.3 8-7.7M740 170q-2-6.3-7-8.4M740 170q0-7.7 1-11.2M740 170q3-6.3 8-7.7M790 170q-2-9-7-12M790 170q0-11 1-16M790 170q3-9 8-11"/>
+{{if eq .Scene "failed"}}<path class="scene-fence" d="M238 168V104l9-9 9 9V168ZM262 168V104l9-9 9 9V168ZM286 168V104l9-9 9 9V168ZM310 168V104l9-9 9 9V168ZM334 168V104l9-9 9 9V168ZM358 168V104l9-9 9 9V168ZM382 168V104l9-9 9 9V168ZM406 168V104l9-9 9 9V168ZM430 168V104l9-9 9 9V168ZM454 168V104l9-9 9 9V168ZM478 168V104l9-9 9 9V168ZM230 118H510v8H230ZM230 146H510v8H230Z"/>{{end}}
+{{if .Running}}<g class="scene-dust"><circle cx="62" cy="160" r="6"/><circle cx="48" cy="156" r="9"/><circle cx="34" cy="161" r="5"/></g>{{end}}
+{{if or .Running (eq .Scene "queued")}}<g class="scene-ball">{{if eq .Scene "watching"}}<g class="scene-spin"><circle r="15" fill="#2f55d4"/><path d="M-4-7L8 0-4 7Z" fill="#fff"/></g>{{else}}{{template "scene-ball"}}{{end}}</g>{{end}}
+<g transform="{{if eq .Scene "ready"}}matrix(-.74 0 0 .74 300 38.3){{else}}translate({{if .Running}}22{{else if eq .Scene "failed"}}8{{else}}36{{end}} 38.3) scale(.74){{end}}"><g class="scene-dog">
+{{if eq .Look "dango"}}{{template "dog-dango" .}}{{else}}{{template "dog-tori" .}}{{end}}
+</g></g>
+</svg>{{end}}
+
+{{define "scene-ball"}}<g class="scene-spin"><circle r="15" fill="#c9dc3f"/><path d="M-13-7C-4-5-4 6-13 8M13-7C4-5 4 6 13 8" fill="none" stroke="#fff" stroke-width="2.5"/></g>{{end}}

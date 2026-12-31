@@ -366,6 +366,8 @@ type linkView struct {
 	Place          string // "tiktok.com", or what it is instead
 	Cover          string
 	State          string // the status, for the look
+	Watching       bool   // its video is being watched, or will be next
+	Scene          string // the corgi fetches this one, see showScene
 	Text           string // what is going on
 	Hint           string // more about it, such as what is missing
 	CreatedAtISO   string

@@ -71,6 +71,7 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 		}
 		return working(a) - working(b)
 	})
+	showScene(p.Links, p.Highlight)
 	if fromHTMX(r) {
 		s.render(w, http.StatusOK, "links", p)
 		return
@@ -85,6 +86,7 @@ func (s *server) linkView(i *store.Import) linkView {
 		ID: i.ID, Title: i.Title, SourceURL: i.SourceURL, Cover: smallCover(i.Cover), State: string(i.Status), RecipeID: i.RecipeID, TrashedID: i.TrashedID,
 		CreatedAtISO:   i.CreatedAt.Format(time.RFC3339),
 		CreatedAtLocal: i.CreatedAt.In(s.zone()).Format("2006-01-02 15:04"),
+		Watching:       i.Stage == store.StageWatch,
 		CanPaste:       s.Wake != nil, CanWrite: true,
 	}
 	if u, err := url.Parse(i.URL()); err == nil && u.Hostname() != "" {
@@ -173,6 +175,41 @@ func (v linkView) Mood() string {
 		return "-happy"
 	case store.Failed, store.NoRecipe:
 		return "-sad"
+	}
+	return ""
+}
+
+// showScene picks the one link next to which the corgi fetches the recipe: the
+// one that is being read, which is the first of the list, or else the one that
+// someone just added.
+func showScene(links []linkView, highlight int64) {
+	n := slices.IndexFunc(links, func(v linkView) bool { return v.State == string(store.Working) })
+	if n < 0 {
+		n = slices.IndexFunc(links, func(v linkView) bool { return v.ID == highlight })
+	}
+	if n >= 0 {
+		links[n].Scene = links[n].scene()
+	}
+}
+
+// scene is what the corgi does for the state of an import: "" for a state
+// without a scene.
+func (v linkView) scene() string {
+	if v.RecipeID != 0 || v.TrashedID != 0 {
+		return ""
+	}
+	switch store.Status(v.State) {
+	case store.Queued:
+		return "queued"
+	case store.Working:
+		if v.Watching {
+			return "watching"
+		}
+		return "reading"
+	case store.Ready:
+		return "ready"
+	case store.Failed, store.NoRecipe:
+		return "failed"
 	}
 	return ""
 }

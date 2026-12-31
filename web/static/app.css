@@ -543,6 +543,67 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
   @keyframes nod { 50% { transform: rotate(7deg); } }
 }
 
+/* The corgi fetches a recipe: at most one link has the scene. Its parts turn around
+   points of the drawing in tools/icons/scene.go. What stands outside the animations
+   is the picture for people who switched motion off. */
+.link-scene { grid-template-columns: minmax(0, 1fr); padding: 0; overflow: hidden; }
+.link-scene .link-text { padding: 14px 16px 0; }
+.link-scene .link-do { grid-column: 1; padding: 0 16px 14px; }
+.scene { display: block; width: 100%; height: 200px; background: light-dark(#dcecf3, #1d2836); }
+.scene-sun { fill: light-dark(#ffd37a, #f3ead2); }
+.scene-hill { fill: light-dark(#bcd59a, #2f4630); }
+.scene-ground { fill: light-dark(#8fb765, #3e5c34); }
+.scene-grass { fill: none; stroke: light-dark(#5f8a3a, #6d9950); stroke-width: 2.5; stroke-linecap: round; }
+.scene-fence { fill: #fffaf2; stroke: #cbbfae; }
+.scene-dust { fill: #fffaf2; opacity: .8; }
+.scene-ball { transform: translate(306px, 151px); }
+.scene-run .scene-ball { transform: translate(296px, 126px); }
+.scene-dog { transform-origin: 140px 130px; }
+.dog-fore { transform-origin: 198px 126px; }
+.dog-hind { transform-origin: 78px 122px; }
+.dog-tail { transform-origin: 64px 103px; }
+.dog-head { transform-origin: 214px 92px; }
+.scene-run .scene-dog { transform: translateY(-12px) rotate(-4deg); }
+.scene-run .dog-fore { transform: rotate(-58deg); }
+.scene-run .dog-hind { transform: rotate(52deg); }
+.scene-run .dog-fore.dog-far { transform: rotate(-40deg); }
+.scene-run .dog-hind.dog-far { transform: rotate(66deg); }
+.scene-run .dog-tail { transform: rotate(-34deg); }
+.scene-failed .dog-tail { transform: rotate(-128deg); }
+.scene-failed .dog-head { transform: rotate(7deg); }
+@media (min-width: 900px) { .scene { height: 240px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-run .scene-grass { animation: meadow .9s linear infinite; }
+  .scene-run .scene-dog { animation: gallop .42s ease-in-out infinite alternate; }
+  .scene-run .dog-fore { animation: fore .42s ease-in-out infinite alternate; }
+  .scene-run .dog-hind { animation: hind .42s ease-in-out infinite alternate; }
+  .scene-run .dog-far { animation-delay: -.07s; }
+  .scene-run .dog-head { animation: head .42s ease-in-out infinite alternate; }
+  .scene-run .dog-tail { animation: tail-run .42s ease-in-out infinite alternate; }
+  .scene-run .scene-ball { animation: bounce .62s cubic-bezier(.3, 0, .7, 1) infinite alternate; }
+  .scene-run .scene-spin { animation: spin 1s linear infinite; }
+  .scene-dust circle { transform-box: fill-box; transform-origin: 50% 50%; animation: dust .6s ease-out infinite; }
+  .scene-dust circle:nth-child(2) { animation-delay: -.2s; }
+  .scene-dust circle:nth-child(3) { animation-delay: -.4s; }
+  :is(.scene-queued, .scene-ready) .dog-tail { animation: wag .28s ease-in-out infinite alternate; }
+  /* She comes running with the recipe, and stops. */
+  .scene-ready .scene-dog { animation: arrive 1.5s linear; }
+  .scene-ready .dog-fore { animation: fore .2s ease-in-out 6 alternate; }
+  .scene-ready .dog-hind { animation: hind .2s ease-in-out 6 alternate; }
+  @keyframes meadow { to { transform: translateX(-360px); } }
+  @keyframes gallop { from { transform: translateY(3px) rotate(3deg); } to { transform: translateY(-14px) rotate(-4deg); } }
+  @keyframes fore { from { transform: rotate(38deg); } to { transform: rotate(-58deg); } }
+  @keyframes hind { from { transform: rotate(-36deg); } to { transform: rotate(54deg); } }
+  @keyframes head { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+  @keyframes tail-run { from { transform: rotate(-18deg); } to { transform: rotate(-42deg); } }
+  @keyframes wag { from { transform: rotate(-13deg); } to { transform: rotate(11deg); } }
+  @keyframes bounce { from { transform: translate(300px, 150px); } to { transform: translate(292px, 96px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes dust { from { transform: scale(.3); opacity: .9; } to { transform: translate(-26px, -10px) scale(1.5); opacity: 0; } }
+  @keyframes arrive { from { transform: translateX(-520px); } 75% { transform: translateX(-60px); animation-timing-function: ease-out; } }
+}
+
 .trash li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .trash li > span { min-width: 0; overflow-wrap: anywhere; }
 .trash small { display: block; }
