@@ -410,6 +410,68 @@ func TestOneScene(t *testing.T) {
 	want(added(first), first, "failed")
 }
 
+// She comes back with what she ran for, also on a page that does not know which
+// link was added: someone opened it again, or shared from another phone.
+func TestSceneComesBack(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	var ids []int64
+	for n := range 3 {
+		id, _, err := st.AddImport(ctx, store.NewImport{SourceURL: "https://e.com/" + strconv.Itoa(n)}, now.Add(time.Duration(n)*time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	// refresh loads the list as the open page does, with what the page has now.
+	shown := ""
+	refresh := func(id int64, scene string) {
+		t.Helper()
+		page := do(h, "GET", "/review?highlight=0&scene="+shown, nil, htmx).Body.String()
+		m := regexp.MustCompile(`name="scene" value="([^"]*)"`).FindStringSubmatch(page)
+		if m == nil {
+			t.Fatal("the list does not say which scene it has")
+		}
+		shown = m[1]
+		if found := scenes(page); len(found) != 1 || found[strconv.FormatInt(id, 10)] != scene || shown != strconv.FormatInt(id, 10)+"-"+scene {
+			t.Errorf("%v, shown %q, want %q for %d", found, shown, scene, id)
+		}
+		if first := regexp.MustCompile(`id="import-(\d+)"`).FindStringSubmatch(page); first[1] != strconv.FormatInt(id, 10) {
+			t.Errorf("link %s is above the scene", first[1])
+		}
+	}
+	claim := func(id int64) {
+		t.Helper()
+		if i, err := st.ClaimImport(ctx, now.Add(time.Hour)); err != nil || i == nil || i.ID != id {
+			t.Fatalf("claim: %+v %v", i, err)
+		}
+	}
+	finish := func(id int64, r store.Result) {
+		t.Helper()
+		if err := st.FinishImport(ctx, id, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	claim(ids[0])
+	refresh(ids[0], "reading")
+	finish(ids[0], store.Result{Status: store.Ready, Draft: cake()})
+	claim(ids[1]) // the worker goes on at once
+	refresh(ids[0], "ready")
+	refresh(ids[1], "reading")
+	finish(ids[1], store.Result{Status: store.Failed, Reason: "private"})
+	refresh(ids[1], "failed")
+	refresh(ids[1], "failed") // nothing else is going on, so she stays
+
+	// A page that shows nonsense, or a link that is gone, has no scene.
+	for _, bad := range []string{"", "x", "999-reading", "-"} {
+		if found := scenes(do(h, "GET", "/review?scene="+bad, nil, htmx).Body.String()); len(found) != 0 {
+			t.Errorf("scene=%q: %v", bad, found)
+		}
+	}
+}
+
 // The scene has the chosen corgi, says nothing to screen readers, and shows the
 // picture of the post on the recipe in her mouth.
 func TestSceneCorgiAndPicture(t *testing.T) {

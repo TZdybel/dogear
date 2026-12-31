@@ -7,12 +7,13 @@
   {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{end}}
   {{if gt .Waiting 1}}<form class="box waiting" method="post" action="/review/videos"><span>{{t "videos_waiting" "Count" .Waiting}}</span><button class="button button-small" type="submit">{{t "videos_start_all"}}</button></form>{{end}}
   {{template "scene-paint" .}}
-  <div id="links" hx-get="/review?highlight={{.Highlight}}" hx-trigger="every 5s" hx-swap="innerMorph">{{template "links" .}}</div>
+  <div id="links" hx-get="/review?highlight={{.Highlight}}" hx-trigger="every 5s" hx-include="#scene-now" hx-swap="innerMorph">{{template "links" .}}</div>
 </main>
 </div>
 {{template "foot" .}}{{end}}
 
 {{define "links"}}
+<input type="hidden" id="scene-now" name="scene" value="{{.SceneNow}}" autocomplete="off">
 {{if .Links}}
 <ol class="links">
   {{range .Links}}

@@ -367,7 +367,7 @@ type linkView struct {
 	Cover          string
 	State          string // the status, for the look
 	Watching       bool   // its video is being watched, or will be next
-	Scene          string // the corgi fetches this one, see showScene
+	Scene          string // the corgi fetches this one; only the first link can have it, see showScene
 	Text           string // what is going on
 	Hint           string // more about it, such as what is missing
 	CreatedAtISO   string

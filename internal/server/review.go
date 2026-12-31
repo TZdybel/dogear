@@ -71,7 +71,7 @@ func (s *server) handleReview(w http.ResponseWriter, r *http.Request) {
 		}
 		return working(a) - working(b)
 	})
-	showScene(p.Links, p.Highlight)
+	showScene(p.Links, p.Highlight, q.Get("scene"))
 	if fromHTMX(r) {
 		s.render(w, http.StatusOK, "links", p)
 		return
@@ -179,17 +179,45 @@ func (v linkView) Mood() string {
 	return ""
 }
 
-// showScene picks the one link next to which the corgi fetches the recipe: the
-// one that is being read, which is the first of the list, or else the one that
-// someone just added.
-func showScene(links []linkView, highlight int64) {
-	n := slices.IndexFunc(links, func(v linkView) bool { return v.State == string(store.Working) })
-	if n < 0 {
-		n = slices.IndexFunc(links, func(v linkView) bool { return v.ID == highlight })
+// showScene picks the one link next to which the corgi fetches the recipe, and
+// puts it first, so that nobody has to look for it. shown is the scene that the
+// open page has now, see SceneNow. The first of these that fits wins:
+//
+//   - The link she ran for is done. She has to come back with it, also if the
+//     next link is being read already: that one has its turn at the next refresh.
+//   - The link that is being read.
+//   - The link that the page shows now, so that she doesn't vanish.
+//   - The link that someone just added.
+func showScene(links []linkView, highlight int64, shown string) {
+	id, before, _ := strings.Cut(shown, "-")
+	at := func(fits func(v linkView) bool) int {
+		return slices.IndexFunc(links, func(v linkView) bool { return v.scene() != "" && fits(v) })
 	}
-	if n >= 0 {
-		links[n].Scene = links[n].scene()
+	isShown := func(v linkView) bool { return strconv.FormatInt(v.ID, 10) == id }
+	over := func(scene string) bool { return scene == "ready" || scene == "failed" }
+	for _, n := range []int{
+		at(func(v linkView) bool { return isShown(v) && before != "" && !over(before) && over(v.scene()) }),
+		at(func(v linkView) bool { return v.State == string(store.Working) }),
+		at(isShown),
+		at(func(v linkView) bool { return v.ID == highlight }),
+	} {
+		if n >= 0 {
+			v := links[n]
+			v.Scene = v.scene()
+			copy(links[1:n+1], links[:n])
+			links[0] = v
+			return
+		}
 	}
+}
+
+// SceneNow names the scene on the page, such as "12-reading". The page sends it
+// along when it loads the list again.
+func (p reviewPage) SceneNow() string {
+	if len(p.Links) == 0 || p.Links[0].Scene == "" {
+		return ""
+	}
+	return strconv.FormatInt(p.Links[0].ID, 10) + "-" + p.Links[0].Scene
 }
 
 // scene is what the corgi does for the state of an import: "" for a state
