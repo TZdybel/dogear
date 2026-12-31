@@ -30,6 +30,11 @@ You have to be in your home network, unless you use
 
 ## Everyday use
 
+- **The bar** has the search, **+** to add a recipe, *To review* with a corgi as postman,
+  and *More* with the theme, the trash and the settings. It is at the bottom of a phone
+  and at the top of a computer. The search covers titles and needs no accents.
+- **The cookbook** can be narrowed down to a category, in the line at the top, and to a
+  rating, with the icon at its end. A dot on the icon tells that a rating is picked.
 - **Share** a link to Dogear, or paste a link or the whole text of a recipe
   under **+**. It can be in any language: the draft is in the one that is set under
   [Settings](#settings). You can close Dogear, the import goes on.
@@ -40,39 +45,43 @@ You have to be in your home network, unless you use
 - A dashed line and the word "guessed" mark amounts that nobody stated. A dotted
   line and "from the video, check" mark what was said or shown in the video, with
   the words. The AI can mishear, so compare them. Change or confirm a marked line.
-  The mark stays until someone does.
+  The mark stays until someone does. The corgi above a draft counts what is left.
 - Links and posts that were saved with an older version wait for a tap on
   *Import* or *Watch the video*.
 - *Upload a video* takes a saved video or a screen recording of up to 200 MB, for
   a link that could not be imported or under **+**.
 - *Write it by hand* under **+** opens an empty recipe. Only the name is required.
   Type one ingredient per line, such as "2 tbsp butter", or paste a whole list. A line
-  that Dogear doesn't understand stays as you typed it.
+  that Dogear doesn't understand stays as you typed it. The arrows and the cross of a
+  line show when you are in it.
 - **Nutrition** on a recipe page is an estimate of calories, protein, fat and
   carbohydrates, for one serving or, without a number of servings, for the whole
-  recipe. It says what is not counted and whether amounts are guessed. *How this
-  was calculated* shows every ingredient. Foods that Dogear doesn't know are
-  looked up by the AI, usually within a minute. Without a key for the AI they are not
-  counted. It is no dietary advice.
+  recipe. The rings show how much of the calories comes from each of the three. *How this
+  was calculated* shows every ingredient. It is no dietary advice.
+- If something is missing from this estimate, its ring is dashed, the word *Incomplete*
+  stands in place of *Calories*, and a box says what is missing. Foods that Dogear doesn't
+  know are looked up by the AI, usually within a minute. Without a key for the AI they
+  are not counted.
 - Next to *Ingredients* on a recipe page, **−** and **+** change the number of
   servings, and the amounts change with it. A recipe without a number of
   servings offers ×½ to ×3 there. Nothing is saved, and amounts inside the steps
   stay as written.
   Names that change with the number, such as "1 egg" and "2 eggs", are looked up by
   the AI, usually within a minute; until then the line reads "egg: 2".
-- **Add to shopping list**, under the heading of the ingredients, lists them at
+- **Add to shopping list**, below the ingredients, lists them at
   the same number of servings. Water, salt, pepper and what is "to taste" start
   unticked. Untick what you have, then share the rest to any app (the share menu
   can also copy it), or send it to Home Assistant. See
   [Shopping lists](#shopping-lists).
-- The folded corner shows the rating. Tap it on a recipe page to rate, or rate
-  a draft before you save it. From 8 up a corgi looks over the corner, happier
-  for a 9 and a 10.
+- The folded corner of a picture shows the rating. Tap it on a recipe page to rate, or
+  rate a draft before you save it. From 8 up the corner is orange. The corgi that looks
+  over the picture is sad up to 4 and has stars in its eyes for a 10.
+- Times and temperatures in the steps are in colour, to find them quickly while cooking.
 - Deleted recipes stay in the trash for 30 days.
 - The same link can't be imported twice. If its recipe is in the trash, Dogear
   offers to restore it. Once it is gone from there, the link can be imported again.
-- Drag and zoom a picture on its plate in the form. The cookbook shows exactly
-  that part.
+- Drag and zoom a picture in its square in the form. The cookbook shows exactly
+  that part. A recipe without a picture has a corgi instead.
 - Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
   camera to JPEG. Dogear stores a smaller copy without the photo's location.
 
@@ -116,7 +125,7 @@ follow it:
 
 ## Settings
 
-The gear on the first page opens the settings. Unless it says otherwise, a change
+The gear in the bar opens *More*, and there are the *Settings*. Unless it says otherwise, a change
 counts at once and **for everyone at home**.
 
 - **Language**: English or Polish, for the interface and for new recipes, whatever the
@@ -128,7 +137,7 @@ counts at once and **for everyone at home**.
 - **Imports**: another Gemini model. Leave it empty for the one that Dogear was
   tested with. Dogear asks Google whether the model exists before it saves the name.
 - **Corgi**: *Tori*, the newer drawing, or *Dango*, the first one, looks over the
-  pages. Each phone keeps its own choice.
+  pages and is the "o" in the name. Each phone keeps its own choice.
 - **A copy of everything**: *Download ZIP* gives one file with all recipes, links
   and pictures. *Load a file* adds what is missing from such a file. It also takes
   [recipes from another app](#bring-recipes-from-another-app).

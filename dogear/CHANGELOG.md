@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.6.0
+
+**No action needed for this update.** The database keeps its format.
+
+New:
+
+- **A new look:** orange instead of green, square pictures instead of plates, and a new
+  typeface for titles. A recipe page glows in the colours of its picture, and the corgi
+  looks over it. The app icon has an orange background. On an installed phone it can take
+  a few days until the new icon shows.
+- **One bar for everything:** search, *Add*, *To review* and *More* are at the bottom of
+  every page on a phone, and at the top on a computer. The theme, the trash and the
+  settings are under *More*.
+- **More recipes on a screen:** three in a row on phones and up to seven on computers, with
+  the time that each one takes.
+- **Room on computers:** picture, ingredients and steps are next to each other, and so are
+  the form and the original text.
+- **Incomplete calories are easy to see:** a dashed ring, the word *Incomplete* and a box
+  that says what is missing. The other rings show how much of the calories comes from
+  protein, fat and carbohydrates.
+- **Times and temperatures in the steps** are in colour.
+- The shopping list says how many items are ticked.
+
+Changed:
+
+- The filter for ratings is the small icon at the end of the categories.
+- In the form, the arrows and the cross of a line show only while you are in it. The
+  picture and the original text are at the end of the form.
+
+Good to know:
+
+- The cookbook now shows the whole square of a picture. Until now a round plate hid its
+  corners, so on older recipes a bit of text can show there. To change it, edit the recipe
+  and move or zoom the picture.
+
 ## 1.5.0
 
 **No action needed for this update.** The database keeps its format.

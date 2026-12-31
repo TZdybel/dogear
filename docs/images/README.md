@@ -1,7 +1,6 @@
 # Photos in these screenshots
 
-The recipes are made up. The video in `import.gif` was made for it from the photo of
-the pumpkin soup, with a computer voice.
+The recipes are made up.
 
 The photos come from Wikimedia Commons, where their authors released them under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
