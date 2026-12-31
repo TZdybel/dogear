@@ -287,14 +287,23 @@ function setUpForm() {
       focusEnd(added);
       $("textarea", added).setSelectionRange(0, 0);
       keepDraft();
-    } else if (e.inputType === "deleteContentBackward" && e.target.value === "" && row.previousElementSibling) {
-      e.preventDefault();
-      focusEnd(row.previousElementSibling);
-      row.remove();
-      countMarks();
-      keepDraft();
-    }
+    } else if (e.inputType === "deleteContentBackward") leaveEmpty(e, row);
   });
+  // Safari sends no "beforeinput" where there is nothing to delete.
+  form.addEventListener("keydown", (e) => {
+    const row = e.key === "Backspace" && e.target.matches("textarea") && e.target.closest(".row");
+    if (row) leaveEmpty(e, row);
+  });
+
+  // Backspace in an empty line removes it and goes to the end of the one above.
+  function leaveEmpty(e, row) {
+    if (e.target.value !== "" || !row.previousElementSibling) return;
+    e.preventDefault();
+    focusEnd(row.previousElementSibling);
+    row.remove();
+    countMarks();
+    keepDraft();
+  }
 
   // A pasted list becomes one line per item, without its bullets.
   form.addEventListener("paste", (e) => {
