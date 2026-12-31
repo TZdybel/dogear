@@ -111,10 +111,9 @@ const (
 	sideSkull = "50,8 44,2.5 35,-0.5 29,-4 24,-14 12,-25 -4,-28 -20,-22 -29,-8 -32,6 -32,18 -27,22 -27,31! -19,30 -15,38! -7,34 2,36 14,31 26,27 39,25 47,21 52,15"
 )
 
-// sideDog is the template of the whole corgi. Its data names the scene, which
-// decides about her face, and the picture for the recipe in her mouth.
-func sideDog() string {
-	defs := "<defs>\n" +
+// sidePaint is the colours and outlines that sideDog refers to by their ids.
+func sidePaint() string {
+	return "<defs>\n" +
 		legFade("dog-fore", 110, 174) + legFade("dog-hind", 102, 172) +
 		// Black at the back and white at the belly, so no light edge shows
 		// where the saddle ends at the outline.
@@ -123,8 +122,13 @@ func sideDog() string {
 		radial{cx: 20, cy: 2, r: 16, solid: 0.2, color: toriGinger}.svg("dog-eye") +
 		fmt.Sprintf("<clipPath id=\"dog-body\"><path d=%q/></clipPath>\n", smooth(sideBody)) +
 		fmt.Sprintf("<clipPath id=\"dog-skull\"><path d=%q/></clipPath>\n", smooth(sideSkull)) +
+		"<clipPath id=\"dog-dish\"><path d=\"M-21 5H9L21 18V40H-21Z\"/></clipPath>\n" +
 		"</defs>\n"
+}
 
+// sideDog is the template of the whole corgi. Its data names the scene, which
+// decides about her face, and the picture for the recipe in her mouth.
+func sideDog() string {
 	tail := group(`class="dog-tail"`,
 		area(toriWhite, "72,113 56,115 40,109 28,93 23,75 25,61! 27,64 28,45! 33,49 39,31! 44,38 54,23! 56,33 66,30! 63,41 61,57 60,73 64,91 72,103"),
 		area(toriDark, "72,111 58,108 45,99 36,84 32,67 35,53 40,57! 42,42 48,46! 55,34 60,41 62,55 61,71 64,89 72,102"))
@@ -172,7 +176,6 @@ func sideDog() string {
 	// picture is that of the post; without one there is a bowl of soup.
 	recipe := group(`class="dog-recipe" transform="translate(36 15) rotate(-5)"`,
 		"<path fill=\"#fff\" stroke=\"#231610\" stroke-opacity=\".25\" d=\"M-26 4Q-26 0 -22 0H10L26 16V60Q26 64 22 64H-22Q-26 64 -26 60Z\"/>\n",
-		"<clipPath id=\"dog-dish\"><path d=\"M-21 5H9L21 18V40H-21Z\"/></clipPath>\n",
 		"{{if .Cover}}<image href=\"{{.Cover}}\" x=\"-21\" y=\"1\" width=\"42\" height=\"42\" preserveAspectRatio=\"xMidYMid slice\" clip-path=\"url(#dog-dish)\"/>\n",
 		"{{else}}<g clip-path=\"url(#dog-dish)\"><path fill=\"#c04f0a\" d=\"M-26 0H26V44H-26Z\"/>\n"+oval("#fff3e0", 0, 25, 15, 10)+oval("#ff9a55", 0, 24.5, 11.5, 7)+"</g>\n{{end}}",
 		"<path fill=\"#ff8a3c\" d=\"M10 0L26 16H14Q10 16 10 12Z\"/>\n",
@@ -188,20 +191,20 @@ func sideDog() string {
 		area("#5e2a33", "22,16! 27,21 39,22 47,17! 42,27 33,29 25,25"), area("#d0687d", "29,22 41,21.5 44,30 43,40 36,43.5 30,40 28,30"), area("#ac4a64", "35,26 36.4,26 37,36 36,36"), smile,
 		"{{end}}", nose))
 
-	return defs + tail + far("hind", sideHind) + far("fore", sideFore) + body + near("hind", sideHind, 81) + near("fore", sideFore, 205) + head
+	return tail + far("hind", sideHind) + far("fore", sideFore) + body + near("hind", sideHind, 81) + near("fore", sideFore, 205) + head
 }
 
 // writeSideDogs writes both corgis as templates, because only a drawing that is
-// a part of the page can be moved by its styles.
+// a part of the page can be moved by its styles. The paint is a template of its
+// own: htmx breaks drawings with ids when it updates a list (see scene.html).
 func writeSideDogs(path string) {
-	tori := sideDog()
+	tori := "{{define \"dog-tori-paint\"}}" + sidePaint() + "{{end}}\n{{define \"dog-tori\"}}" + sideDog() + "{{end}}\n"
 	var pairs []string
 	for from, to := range dangoSide {
 		pairs = append(pairs, from, to)
 	}
 	text := "{{/* Written by tools/icons. Change the drawing there. */}}\n" +
-		"{{define \"dog-tori\"}}" + tori + "{{end}}\n" +
-		"{{define \"dog-dango\"}}" + strings.NewReplacer(pairs...).Replace(tori) + "{{end}}\n"
+		tori + strings.NewReplacer(append(pairs, "\"dog-tori", "\"dog-dango")...).Replace(tori)
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 		log.Fatal(err)
 	}

@@ -550,6 +550,8 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
 .link-scene .link-text { padding: 14px 16px 0; }
 .link-scene .link-do { grid-column: 1; padding: 0 16px 14px; }
 .scene { display: block; width: 100%; height: 200px; background: light-dark(#dcecf3, #1d2836); }
+/* Without display: none, which would take the colours away in some browsers. */
+.scene-paint { position: absolute; }
 .scene-sun { fill: light-dark(#ffd37a, #f3ead2); }
 .scene-hill { fill: light-dark(#bcd59a, #2f4630); }
 .scene-ground { fill: light-dark(#8fb765, #3e5c34); }

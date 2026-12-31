@@ -1,5 +1,5 @@
 {{/* Written by tools/icons. Change the drawing there. */}}
-{{define "dog-tori"}}<defs>
+{{define "dog-tori-paint"}}<defs>
 <linearGradient id="dog-fore" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="174"><stop stop-color="#3a3736"/><stop offset=".3" stop-color="#a98a6c"/><stop offset=".6" stop-color="#f3dfc4"/><stop offset=".87" stop-color="#fffaf2"/></linearGradient>
 <linearGradient id="dog-hind" gradientUnits="userSpaceOnUse" x1="0" y1="102" x2="0" y2="172"><stop stop-color="#3a3736"/><stop offset=".3" stop-color="#a98a6c"/><stop offset=".6" stop-color="#f3dfc4"/><stop offset=".87" stop-color="#fffaf2"/></linearGradient>
 <linearGradient id="dog-coat" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="200"><stop offset=".5" stop-color="#3a3736"/><stop offset=".5" stop-color="#fffaf2"/></linearGradient>
@@ -7,8 +7,10 @@
 <radialGradient id="dog-eye" gradientUnits="userSpaceOnUse" cx="20" cy="2" r="16"><stop offset="0.2" stop-color="#d99a5b"/><stop offset="1" stop-color="#d99a5b" stop-opacity="0"/></radialGradient>
 <clipPath id="dog-body"><path d="M204 62C198 60 195 69.3 190 74C185 78.7 180.7 86.2 174 90C167.3 93.8 159.3 96 150 97C140.7 98 127.7 96.8 118 96C108.3 95.2 99.7 92.2 92 92C84.3 91.8 77.3 92.7 72 95C66.7 97.3 63 101.5 60 106C57 110.5 54.7 116.7 54 122C53.3 127.3 54 133.3 56 138C58 142.7 60.3 147.2 66 150C71.7 152.8 80.7 153.7 90 155C99.3 156.3 111 156.8 122 158C133 159.2 145.3 161 156 162C166.7 163 177.7 164.7 186 164C194.3 163.3 200.5 161 206 158C211.5 155 215.7 151 219 146C222.3 141 224.2 134.3 226 128C227.8 121.7 230 115 230 108C230 101 230.3 93.7 226 86C221.7 78.3 210 64 204 62Z"/></clipPath>
 <clipPath id="dog-skull"><path d="M50 8C48.7 5.9 46.5 3.9 44 2.5C41.5 1.1 37.5 0.6 35 -0.5C32.5 -1.6 30.8 -1.8 29 -4C27.2 -6.2 26.8 -10.5 24 -14C21.2 -17.5 16.7 -22.7 12 -25C7.3 -27.3 1.3 -28.5 -4 -28C-9.3 -27.5 -15.8 -25.3 -20 -22C-24.2 -18.7 -27 -12.7 -29 -8C-31 -3.3 -31.5 1.7 -32 6C-32.5 10.3 -32.8 15.3 -32 18C-31.2 20.7 -27.8 19.8 -27 22C-26.2 24.2 -27 28 -27 31C-24.3 30.7 -21 28.8 -19 30C-17 31.2 -16.3 35.3 -15 38C-12.3 36.7 -9.8 34.3 -7 34C-4.2 33.7 -1.5 36.5 2 36C5.5 35.5 10 32.5 14 31C18 29.5 21.8 28 26 27C30.2 26 35.5 26 39 25C42.5 24 44.8 22.7 47 21C49.2 19.3 51.5 17.2 52 15C52.5 12.8 51.3 10.1 50 8Z"/></clipPath>
+<clipPath id="dog-dish"><path d="M-21 5H9L21 18V40H-21Z"/></clipPath>
 </defs>
-<g class="dog-tail">
+{{end}}
+{{define "dog-tori"}}<g class="dog-tail">
 <path fill="#fffaf2" d="M72 113C69.3 115 61.3 115.7 56 115C50.7 114.3 44.7 112.7 40 109C35.3 105.3 30.8 98.7 28 93C25.2 87.3 23.5 80.3 23 75C22.5 69.7 24.3 65.7 25 61C25.7 62 26.5 66.7 27 64C27.5 61.3 27.7 51.3 28 45C29.7 46.3 31.2 51.3 33 49C34.8 46.7 37 37 39 31C40.7 33.3 41.5 39.3 44 38C46.5 36.7 50.7 28 54 23C54.7 26.3 54 31.8 56 33C58 34.2 62.7 31 66 30C65 33.7 63.8 36.5 63 41C62.2 45.5 61.5 51.7 61 57C60.5 62.3 59.5 67.3 60 73C60.5 78.7 62 86 64 91C66 96 70.7 99.3 72 103C73.3 106.7 74.7 111 72 113Z"/>
 <path fill="#3a3736" d="M72 111C69.7 112 62.5 110 58 108C53.5 106 48.7 103 45 99C41.3 95 38.2 89.3 36 84C33.8 78.7 32.2 72.2 32 67C31.8 61.8 33.7 54.7 35 53C36.3 51.3 38.3 55.7 40 57C40.7 52 40.7 43.8 42 42C43.3 40.2 46 44.7 48 46C50.3 42 53 34.8 55 34C57 33.2 58.8 37.5 60 41C61.2 44.5 61.8 50 62 55C62.2 60 60.7 65.3 61 71C61.3 76.7 62.2 83.8 64 89C65.8 94.2 70.7 98.3 72 102C73.3 105.7 74.3 110 72 111Z"/>
 </g>
@@ -45,7 +47,6 @@
 </g>
 {{if eq .Scene "ready"}}<g class="dog-recipe" transform="translate(36 15) rotate(-5)">
 <path fill="#fff" stroke="#231610" stroke-opacity=".25" d="M-26 4Q-26 0 -22 0H10L26 16V60Q26 64 22 64H-22Q-26 64 -26 60Z"/>
-<clipPath id="dog-dish"><path d="M-21 5H9L21 18V40H-21Z"/></clipPath>
 {{if .Cover}}<image href="{{.Cover}}" x="-21" y="1" width="42" height="42" preserveAspectRatio="xMidYMid slice" clip-path="url(#dog-dish)"/>
 {{else}}<g clip-path="url(#dog-dish)"><path fill="#c04f0a" d="M-26 0H26V44H-26Z"/>
 <ellipse fill="#fff3e0" cx="0" cy="25" rx="15" ry="10"/>
@@ -112,7 +113,7 @@
 </g>
 </g>
 {{end}}
-{{define "dog-dango"}}<defs>
+{{define "dog-dango-paint"}}<defs>
 <linearGradient id="dog-fore" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="174"><stop stop-color="#d9853b"/><stop offset=".3" stop-color="#e6a565"/><stop offset=".6" stop-color="#f8e3c6"/><stop offset=".87" stop-color="#fffaf2"/></linearGradient>
 <linearGradient id="dog-hind" gradientUnits="userSpaceOnUse" x1="0" y1="102" x2="0" y2="172"><stop stop-color="#d9853b"/><stop offset=".3" stop-color="#e6a565"/><stop offset=".6" stop-color="#f8e3c6"/><stop offset=".87" stop-color="#fffaf2"/></linearGradient>
 <linearGradient id="dog-coat" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="200"><stop offset=".5" stop-color="#d9853b"/><stop offset=".5" stop-color="#fffaf2"/></linearGradient>
@@ -120,8 +121,10 @@
 <radialGradient id="dog-eye" gradientUnits="userSpaceOnUse" cx="20" cy="2" r="16"><stop offset="0.2" stop-color="#e29a55"/><stop offset="1" stop-color="#e29a55" stop-opacity="0"/></radialGradient>
 <clipPath id="dog-body"><path d="M204 62C198 60 195 69.3 190 74C185 78.7 180.7 86.2 174 90C167.3 93.8 159.3 96 150 97C140.7 98 127.7 96.8 118 96C108.3 95.2 99.7 92.2 92 92C84.3 91.8 77.3 92.7 72 95C66.7 97.3 63 101.5 60 106C57 110.5 54.7 116.7 54 122C53.3 127.3 54 133.3 56 138C58 142.7 60.3 147.2 66 150C71.7 152.8 80.7 153.7 90 155C99.3 156.3 111 156.8 122 158C133 159.2 145.3 161 156 162C166.7 163 177.7 164.7 186 164C194.3 163.3 200.5 161 206 158C211.5 155 215.7 151 219 146C222.3 141 224.2 134.3 226 128C227.8 121.7 230 115 230 108C230 101 230.3 93.7 226 86C221.7 78.3 210 64 204 62Z"/></clipPath>
 <clipPath id="dog-skull"><path d="M50 8C48.7 5.9 46.5 3.9 44 2.5C41.5 1.1 37.5 0.6 35 -0.5C32.5 -1.6 30.8 -1.8 29 -4C27.2 -6.2 26.8 -10.5 24 -14C21.2 -17.5 16.7 -22.7 12 -25C7.3 -27.3 1.3 -28.5 -4 -28C-9.3 -27.5 -15.8 -25.3 -20 -22C-24.2 -18.7 -27 -12.7 -29 -8C-31 -3.3 -31.5 1.7 -32 6C-32.5 10.3 -32.8 15.3 -32 18C-31.2 20.7 -27.8 19.8 -27 22C-26.2 24.2 -27 28 -27 31C-24.3 30.7 -21 28.8 -19 30C-17 31.2 -16.3 35.3 -15 38C-12.3 36.7 -9.8 34.3 -7 34C-4.2 33.7 -1.5 36.5 2 36C5.5 35.5 10 32.5 14 31C18 29.5 21.8 28 26 27C30.2 26 35.5 26 39 25C42.5 24 44.8 22.7 47 21C49.2 19.3 51.5 17.2 52 15C52.5 12.8 51.3 10.1 50 8Z"/></clipPath>
+<clipPath id="dog-dish"><path d="M-21 5H9L21 18V40H-21Z"/></clipPath>
 </defs>
-<g class="dog-tail">
+{{end}}
+{{define "dog-dango"}}<g class="dog-tail">
 <path fill="#fffaf2" d="M72 113C69.3 115 61.3 115.7 56 115C50.7 114.3 44.7 112.7 40 109C35.3 105.3 30.8 98.7 28 93C25.2 87.3 23.5 80.3 23 75C22.5 69.7 24.3 65.7 25 61C25.7 62 26.5 66.7 27 64C27.5 61.3 27.7 51.3 28 45C29.7 46.3 31.2 51.3 33 49C34.8 46.7 37 37 39 31C40.7 33.3 41.5 39.3 44 38C46.5 36.7 50.7 28 54 23C54.7 26.3 54 31.8 56 33C58 34.2 62.7 31 66 30C65 33.7 63.8 36.5 63 41C62.2 45.5 61.5 51.7 61 57C60.5 62.3 59.5 67.3 60 73C60.5 78.7 62 86 64 91C66 96 70.7 99.3 72 103C73.3 106.7 74.7 111 72 113Z"/>
 <path fill="#d9853b" d="M72 111C69.7 112 62.5 110 58 108C53.5 106 48.7 103 45 99C41.3 95 38.2 89.3 36 84C33.8 78.7 32.2 72.2 32 67C31.8 61.8 33.7 54.7 35 53C36.3 51.3 38.3 55.7 40 57C40.7 52 40.7 43.8 42 42C43.3 40.2 46 44.7 48 46C50.3 42 53 34.8 55 34C57 33.2 58.8 37.5 60 41C61.2 44.5 61.8 50 62 55C62.2 60 60.7 65.3 61 71C61.3 76.7 62.2 83.8 64 89C65.8 94.2 70.7 98.3 72 102C73.3 105.7 74.3 110 72 111Z"/>
 </g>
@@ -158,7 +161,6 @@
 </g>
 {{if eq .Scene "ready"}}<g class="dog-recipe" transform="translate(36 15) rotate(-5)">
 <path fill="#fff" stroke="#231610" stroke-opacity=".25" d="M-26 4Q-26 0 -22 0H10L26 16V60Q26 64 22 64H-22Q-26 64 -26 60Z"/>
-<clipPath id="dog-dish"><path d="M-21 5H9L21 18V40H-21Z"/></clipPath>
 {{if .Cover}}<image href="{{.Cover}}" x="-21" y="1" width="42" height="42" preserveAspectRatio="xMidYMid slice" clip-path="url(#dog-dish)"/>
 {{else}}<g clip-path="url(#dog-dish)"><path fill="#c04f0a" d="M-26 0H26V44H-26Z"/>
 <ellipse fill="#fff3e0" cx="0" cy="25" rx="15" ry="10"/>

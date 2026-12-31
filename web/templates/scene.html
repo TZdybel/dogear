@@ -1,7 +1,13 @@
 {{/* The corgi fetches a recipe: she waits by the ball, runs after it, and comes back
 with the recipe or stands in front of a fence. The list is loaded again every few
 seconds, so nothing here may change while the scene stays the same: a change could
-start the motion anew. app.css moves the parts. */}}
+start the motion anew. app.css moves the parts.
+
+Nothing in the scene may have an id. When htmx updates the list, it makes elements
+with a known id inside anew, as HTML and not as SVG, and the scene is empty. So the
+colours, which need ids, are in "scene-paint", outside the list. */}}
+{{define "scene-paint"}}<svg class="scene-paint" width="0" height="0" aria-hidden="true">{{if eq .Look "dango"}}{{template "dog-dango-paint"}}{{else}}{{template "dog-tori-paint"}}{{end}}</svg>{{end}}
+
 {{define "scene"}}<svg class="scene scene-{{.Scene}}{{if .Running}} scene-run{{end}}" viewBox="0 0 360 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
 <circle class="scene-sun" cx="44" cy="42" r="19"/>
 <path class="scene-hill" d="M-460 200V132Q-300 100-120 128T80 134T360 122T640 140T860 130V200Z"/>

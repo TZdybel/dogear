@@ -395,6 +395,13 @@ func TestOneScene(t *testing.T) {
 	if whole, part := scene(nil), scene(htmx); whole == "" || whole != part || part != scene(htmx) {
 		t.Error("the scene changes when the list is loaded again")
 	}
+	// htmx would break it, see scene.html.
+	if part := scene(htmx); strings.Contains(part, " id=") || !strings.Contains(part, `url(#dog-body)`) {
+		t.Error("the scene has an id, or no colours from outside")
+	}
+	if page := body(t, h, "/review", nil); strings.Count(page, `id="dog-body"`) != 1 || strings.Contains(do(h, "GET", "/review", nil, htmx).Body.String(), `id="dog-`) {
+		t.Error("the colours of the scene are not on the page once, outside the list")
+	}
 
 	if err := st.FinishImport(ctx, first, store.Result{Status: store.Failed, Reason: "private"}); err != nil {
 		t.Fatal(err)
