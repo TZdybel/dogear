@@ -13,8 +13,8 @@ New:
 - **One bar for everything:** search, *Add*, *To review* and *More* are at the bottom of
   every page on a phone, and at the top on a computer. The theme, the trash and the
   settings are under *More*.
-- **More recipes on a screen:** three in a row on phones and up to seven on computers, with
-  the time that each one takes.
+- **More recipes on a screen:** three in a row on phones, and on computers as many as
+  the window has room for, with the time that each one takes.
 - **Room on computers:** picture, ingredients and steps are next to each other, and so are
   the form and the original text.
 - **Incomplete calories are easy to see:** a dashed ring, the word *Incomplete* and a box
@@ -25,7 +25,7 @@ New:
 
 Changed:
 
-- The filter for ratings is the small icon at the end of the categories.
+- The filter for ratings is the small icon next to the categories.
 - In the form, the arrows and the cross of a line show only while you are in it. The
   picture and the original text are at the end of the form.
 

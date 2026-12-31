@@ -5,7 +5,7 @@
   {{if .Glow}}<img class="glow" src="{{.Glow}}" alt="">{{else}}<div class="glow"></div>{{end}}
   <div class="recipe-top">
     <a class="round" href="/" data-back aria-label="{{t "back"}}">{{template "icon" "back"}}</a>
-    <a class="round" href="/recipes/{{.ID}}/edit" aria-label="{{t "edit"}}">{{template "icon" "edit"}}</a>
+    <a class="button edit-button" href="/recipes/{{.ID}}/edit">{{template "icon" "edit"}}{{t "edit"}}</a>
   </div>
   {{template "flash" .}}
   <h1>{{.RecipeTitle}}</h1>

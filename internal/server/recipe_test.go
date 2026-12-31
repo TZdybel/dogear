@@ -91,6 +91,8 @@ func TestRecipeShownAndEdited(t *testing.T) {
 		"<b>600\u00a0g</b> pork", "salt <b>to taste</b>", "<h3>Sauce</h3>", "<b>2\u00a0tbsp</b> paprika",
 		"<li><p>Brown the meat.</p></li><li><p>Simmer.</p></li>", "example.com</a>")
 
+	wantText(t, page, `href="`+at+`/edit">`, "</svg>Edit</a>")
+
 	// Saving the edit form untouched, in a new order, keeps every part,
 	// including the wording that was typed first.
 	form := body(t, h, at+"/edit", nil)

@@ -203,8 +203,8 @@ legend { padding: 0; }
 @media (min-width: 900px) {
   h1 { font-size: 42px; }
   h2 { font-size: 24px; }
-  .page { max-width: 1360px; margin: 0 auto; padding: 0 32px 60px; }
-  .narrow { max-width: 760px; }
+  .page { padding: 0 32px 60px; }
+  .narrow { max-width: 760px; margin: 0 auto; }
   .home-top { padding: 0; }
   .bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 28px; padding: 20px 0 6px; }
   .bar .logo { display: inline-flex; font-size: 35px; }
@@ -248,10 +248,11 @@ legend { padding: 0; }
 
 /* ---------- Cookbook ---------- */
 
-.home-top { display: flex; align-items: center; gap: 16px; }
-.find { display: flex; flex: 1; align-items: center; min-width: 0; }
+/* On a phone the categories have a line of their own, from edge to edge. */
+.home-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.find { display: contents; }
 .cats {
-  position: relative; display: flex; flex: 1; gap: 20px; min-width: 0; padding: 0 24px 0 0; overflow-x: auto; scrollbar-width: none;
+  position: relative; grid-column: 1 / -1; grid-row: 2; display: flex; gap: 22px; min-width: 0; margin: 4px -16px 0; padding: 0 24px 0 16px; overflow-x: auto; scrollbar-width: none;
   --fade: linear-gradient(90deg, #000 calc(100% - 24px), #0000); -webkit-mask: var(--fade); mask: var(--fade);
 }
 .cat { position: relative; flex: none; cursor: pointer; }
@@ -281,7 +282,8 @@ legend { padding: 0; }
 @media (min-width: 600px) { .cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
 @media (min-width: 900px) {
   .home-top { display: block; }
-  .cats { flex: none; gap: 28px; max-width: calc(100% - 60px); padding: 0; -webkit-mask: none; mask: none; }
+  .find { display: flex; align-items: center; }
+  .cats { flex: none; gap: 28px; margin: 0; max-width: calc(100% - 60px); padding: 0; -webkit-mask: none; mask: none; }
   .filter { margin: 0 0 0 16px; }
   .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
   .card { --fold-usual: 50px; }
@@ -289,6 +291,7 @@ legend { padding: 0; }
   .card strong { font-size: 16px; }
   .card small { font-size: 14px; }
 }
+@media (min-width: 1500px) { .cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } }
 
 /* ---------- Recipe page ---------- */
 
@@ -299,7 +302,8 @@ legend { padding: 0; }
 }
 div.glow { background: var(--soft); }
 .recipe > :not(.glow) { position: relative; }
-.recipe-top { display: flex; justify-content: space-between; margin: 0 -8px; padding-top: 6px; }
+.recipe-top { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px -8px; padding-top: 10px; }
+.edit-button { min-height: 44px; padding: 0 18px 0 14px; background: var(--card); color: var(--ink); }
 .recipe h1 { margin: 2px 0 14px; text-align: center; overflow-wrap: anywhere; }
 
 /* A corgi looks over the top of the picture and holds on to its edge. */
@@ -396,10 +400,10 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
 
 @media (min-width: 900px) {
   .glow { inset: -140px -200px auto; width: calc(100% + 400px); height: 620px; }
-  .recipe-top { justify-content: flex-start; padding-top: 14px; }
+  .recipe-top { justify-content: flex-start; gap: 8px; margin-bottom: 8px; padding-top: 14px; }
   .recipe h1 { text-align: left; }
-  .columns { display: grid; grid-template-columns: 270px minmax(300px, 370px) minmax(0, 1fr); gap: 24px; align-items: start; }
-  .columns:not(:has(.ingredients-box)) { grid-template-columns: 270px minmax(0, 1fr); }
+  .columns { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(300px, 1.3fr) minmax(0, 2.4fr); gap: 24px; align-items: start; }
+  .columns:not(:has(.ingredients-box)) { grid-template-columns: minmax(270px, 1fr) minmax(0, 3.7fr); }
   .photo { width: auto; max-width: none; }
   .columns > * + * { margin-top: 0; }
   .columns:has(.peek) > * + * { margin-top: 78px; } /* level with the picture */
@@ -411,14 +415,20 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
   .facts div { max-width: none; }
   .facts dt { flex-direction: row; gap: 6px; font-size: 14px; }
   .facts dd { font-size: 17px; }
-  .after { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 40px; margin-top: 36px; }
+  .after { grid-template-columns: minmax(400px, 1fr) minmax(0, 1.8fr); gap: 40px; margin-top: 36px; }
 }
 
 /* ---------- Form ---------- */
 
-.says { display: flex; align-items: flex-end; gap: 12px; }
+/* A speech bubble as in a comic: an outline, and a tail that leads to the corgi. */
+.says { display: flex; align-items: flex-end; gap: 24px; }
 .says .corgi { flex: none; width: 80px; }
-.bubble { flex: 1; min-width: 0; padding: 12px 16px; border-radius: 18px 18px 18px 4px; background: var(--card); line-height: 1.4; }
+.bubble { position: relative; flex: 1; min-width: 0; margin-bottom: 8px; padding: 14px 18px; border: 2.5px solid var(--ink); border-radius: 30px 26px 32px 24px / 26px 30px 26px 30px; background: var(--card); line-height: 1.4; }
+.bubble strong { font: 600 18px/1.25 var(--title); }
+/* It covers the outline where the bubble opens into it. */
+.tail { position: absolute; bottom: 17px; left: -28px; width: 30px; height: 36px; overflow: visible; }
+.tail path:first-child { fill: var(--card); }
+.tail path:last-child { stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
 .key { margin: 4px 0; }
 .key li { display: flex; align-items: center; gap: 9px; }
 .key i { flex: none; width: 24px; border-top: 3px dashed var(--guess); }
@@ -495,7 +505,8 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
 :root:has(.page-form) { scroll-padding-bottom: 90px; } /* a line that someone goes to is not under them */
 
 @media (min-width: 900px) {
-  .form, .shop { max-width: 1000px; }
+  .form { max-width: 1200px; margin: 0 auto; }
+  .shop { max-width: 1000px; margin: 0 auto; }
   .two { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 56px; }
   .extras { margin-top: 0; }
   .actions { margin-inline: 0; padding: 14px 0; }
