@@ -26,7 +26,7 @@ Assistant itself has to be open at its home address.
 If port 443 is taken, or if you want a port that looks more usual for `http`,
 choose another one under *Network*, such as 8080.
 
-Then open *Settings* in Dogear (the gear) and choose the language, also for new
+Then tap the gear in Dogear, open *Settings* and choose the language, also for new
 recipes, and the units. Two things are still missing, and both are optional:
 
 - **Imports** need a Gemini API key.

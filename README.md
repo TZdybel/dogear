@@ -100,7 +100,7 @@ You need a computer that is always on, with [Docker](https://docs.docker.com/get
 3. On the same computer, open `http://localhost:8080`. On other devices, use the
    computer's address in your network, such as `http://192.168.1.10:8080`. You find
    it in the computer's network settings or in your router's list of devices.
-4. Open *Settings* (the gear) and choose the language. New recipes are in it too.
+4. Tap the gear, open *Settings* and choose the language. New recipes are in it too.
    English starts with ounces and °F, Polish with grams and °C. *Units* on the same
    page changes that.
 

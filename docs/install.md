@@ -127,7 +127,7 @@ recipes and keys. Here it runs as you do.
 
 ## Next steps
 
-1. Open *Settings* (the gear) and choose the language and the units.
+1. Tap the gear, open *Settings* and choose the language and the units.
 2. [Make a Gemini key](gemini.md) for imports.
 3. For Android phones, [set up HTTPS](https.md) and install Dogear on them. On iPhones,
    [add Dogear to the Home Screen and the share menu](iphone.md).

@@ -1,7 +1,7 @@
 # Configuration
 
-Most things are set in the app, under *Settings* (the gear): language, units, shopping
-list and Gemini model. A change there counts at once for everyone at home.
+Most things are set in the app. Tap the gear and open *Settings* for the language, units,
+shopping list and Gemini model. A change there counts at once for everyone at home.
 Outside the app is only what Dogear needs to start, and the keys.
 
 ## Set outside the app
