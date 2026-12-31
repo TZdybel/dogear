@@ -52,7 +52,9 @@ go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run
   reach less than 85% of the program.
 - After changing `go.mod`, run `go run ./tools/licenses`. New dependencies need a good
   reason.
-- Try changed pages at the size of a phone, in light and in dark.
+- Try changed pages at the size of a phone, in light and in dark. If you have
+  [Node](https://nodejs.org), run the [end-to-end tests](e2e/README.md) too: they use
+  Dogear in real browsers. CI doesn't, only the maintainer before a release.
 - Texts and comments are in plain, short English sentences. Comments say why, not what.
 - Changed something that people notice? Then change the documentation as well. The
   maintainer writes the changelog.

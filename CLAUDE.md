@@ -14,11 +14,16 @@ go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run   # th
 sh .github/coverage.sh 85                               # all tests, and fails if they reach less of the program, as in CI
 go test ./internal/draft -run '^$' -fuzz FuzzAnswer -fuzztime 1m   # random input; weekly.yml runs all fuzz tests
 
-# After changing a workflow, a shell script or app.js. CI fails on all of them.
+# In a browser: every way through the app, on an Android phone, an iPhone and a computer. Needs Node.
+cd e2e && npm ci && npx playwright install chromium webkit      # once
+npx playwright test                                             # in e2e; add "recipe" or -g "words of a name" for some of them
+
+# After changing a workflow, a shell script, app.js or e2e. CI fails on all of them.
 go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 uvx zizmor@1.33.1 .github
 shellcheck .github/*.sh .claude/scripts/*.sh
-npx @biomejs/biome@2.6.12 lint --error-on-warnings web/static/app.js
+npx @biomejs/biome@2.6.12 lint --error-on-warnings web/static/app.js e2e
+npm --prefix e2e run check
 
 # After changing internal/store/queries.sql or a migration. CI runs the same with "diff".
 go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
@@ -88,6 +93,8 @@ The prompts and the checks in `internal/draft` belong together. `internal/ai/rul
 
 Server-rendered `html/template` files with a vendored htmx and plain CSS and JavaScript in `web/`; there is no build step. The Content-Security-Policy allows no inline scripts or styles, so everything goes into `web/static/app.js` and `app.css`.
 
+The tests in `e2e` use the app like a person: `e2e/README.md` explains how. **After a change to `web/`, to interface text, or to what a page shows or a form does, run them, and add one if people can do something new.** On GitHub they run only before a release, so nobody else finds the mistake earlier. They start the real program with a made-up Gemini, yt-dlp and Home Assistant. Only for links to websites does the program need a difference: the build tag `e2e`, with which `internal/fetch/adapt_e2e.go` leads every name to a made-up website. Nothing else may have this tag, and the image is built without it.
+
 Try changed pages in a browser at the size of a phone, in light and in dark. Use the network address too, not only `localhost`, where browsers allow more. Sharing and "keep screen on" need HTTPS.
 
 ### Security rules that shape the code
@@ -101,7 +108,7 @@ Try changed pages in a browser at the size of a phone, in light and in dark. Use
 
 ## Releases
 
-- `version` in `dogear/config.yaml` must match the tag `vX.Y.Z`, and `dogear/CHANGELOG.md` needs a `## X.Y.Z` section: it becomes the text of the GitHub release. Pushing the tag runs all of `ci.yml`, and then builds and publishes the image.
+- `version` in `dogear/config.yaml` must match the tag `vX.Y.Z`, and `dogear/CHANGELOG.md` needs a `## X.Y.Z` section: it becomes the text of the GitHub release. Pushing the tag runs all of `ci.yml` and the end-to-end tests (`e2e.yml`), and then builds and publishes the image.
 - Merging the automatic `update/yt-dlp` pull request releases a patch version with everything on master since the last release.
 - `README.md` is for people who see Dogear for the first time, so keep it short. `docs/install.md` has the ways to install it, `docs/configuration.md` all variables, `docs/data.md` backups and restoring, and `docs/how-it-works.md` the way from a link to a recipe. `docs/manual.md` is the user manual, `docs/https.md` the guide to certificates, `docs/iphone.md` the one to sharing from an iPhone, `docs/gemini.md` the one to the AI key and `docs/languages.md` the one for contributors who add a language. `dogear/` is the Home Assistant app definition, and `dogear/DOCS.md` has only what is special to Home Assistant, with full links, because Home Assistant shows it by itself. Changes that users notice usually belong in one of these or in `README.md`, and in the changelog.
 - The app links to `docs/https.md`, `docs/iphone.md` and `THIRD_PARTY_LICENSES.txt` on GitHub (`web/templates/trash.html`), so don't rename them. The page for Home Assistant in released versions links to `#your-data` in `README.md`: keep that heading.

@@ -1,0 +1,60 @@
+# The end-to-end tests: Dogear in real browsers at the size of phones, see
+# e2e/README.md. release.yml runs them before it builds an image. They take longer
+# than the rest, so a push to master doesn't start them. By hand they run for any
+# branch: gh workflow run e2e.yml --ref <branch>
+name: End-to-end tests
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Android and computer, browser: chromium, projects: --project=pixel --project=desktop }
+          - { name: iPhone, browser: webkit, projects: --project=iphone }
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Nothing here is kept for later runs: a release must not use what another
+      # run has left behind.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install Playwright
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: npx playwright install --with-deps "$BROWSER"
+      - name: Test
+        env:
+          PROJECTS: ${{ matrix.projects }}
+        run: |
+          read -ra projects <<< "$PROJECTS"
+          npx playwright test "${projects[@]}"
+      - name: Keep what a failed test has recorded
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.browser }}
+          path: e2e/playwright-report
+          retention-days: 7

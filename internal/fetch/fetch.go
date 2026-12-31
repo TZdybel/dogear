@@ -86,6 +86,7 @@ func New() *Client {
 			return checkURL(r.URL)
 		},
 	}
+	adapt(c)
 	return c
 }
 

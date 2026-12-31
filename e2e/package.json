@@ -1,0 +1,16 @@
+{
+  "name": "dogear-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests of Dogear. Nothing of this is in the app or its image.",
+  "scripts": {
+    "test": "playwright test",
+    "check": "tsc",
+    "coverage": "node support/coverage.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24",
+    "typescript": "7.1.2"
+  }
+}

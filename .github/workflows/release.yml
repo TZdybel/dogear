@@ -1,7 +1,8 @@
 # Builds and pushes the multi-arch image when a version tag (v1.2.3) is
 # pushed, and then publishes a GitHub release with the changelog. All tests and
-# scans of ci.yml come first. The tag must match "version" in dogear/config.yaml,
-# because Home Assistant pulls the image tag named there.
+# scans of ci.yml come first, and the end-to-end tests of e2e.yml. The tag must
+# match "version" in dogear/config.yaml, because Home Assistant pulls the image tag
+# named there.
 #
 # release-ytdlp.yml calls it as well, with the version. There the image comes
 # first, and the version and tag follow when it is there.
@@ -25,9 +26,13 @@ jobs:
     name: Test
     uses: ./.github/workflows/ci.yml
 
+  e2e:
+    name: End-to-end tests
+    uses: ./.github/workflows/e2e.yml
+
   image:
     name: Build and push image
-    needs: test
+    needs: [test, e2e]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
