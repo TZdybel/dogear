@@ -9,7 +9,7 @@ In the program, besides the Go modules below
 htmx
   https://htmx.org. Its licence is below.
 
-Figtree and Bricolage Grotesque
+Figtree and DynaPuff
   The fonts, under the SIL Open Font License 1.1. Their licences are below.
 
 The Home Assistant logo from Material Design Icons

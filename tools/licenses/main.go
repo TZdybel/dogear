@@ -27,9 +27,9 @@ var others string
 
 // bundled are files of others in this repository.
 var bundled = map[string]string{
-	"htmx":                       "web/static/htmx-LICENSE.txt",
-	"Figtree (font)":             "web/static/fonts/figtree-OFL.txt",
-	"Bricolage Grotesque (font)": "web/static/fonts/bricolage-OFL.txt",
+	"htmx":            "web/static/htmx-LICENSE.txt",
+	"Figtree (font)":  "web/static/fonts/figtree-OFL.txt",
+	"DynaPuff (font)": "web/static/fonts/dynapuff-OFL.txt",
 }
 
 // sameAsGo is a module by the authors of Go with the licence of Go itself. Not

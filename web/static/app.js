@@ -97,7 +97,7 @@ function setUpTheme() {
     }
     for (const meta of document.querySelectorAll("meta[name=theme-color]")) {
       meta.removeAttribute("media");
-      meta.content = next === "dark" ? "#233012" : "#e6efce";
+      meta.content = next === "dark" ? "#1a1716" : "#f6f4f4";
     }
   });
 }

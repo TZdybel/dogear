@@ -9,7 +9,7 @@ In the program, besides the Go modules below
 htmx
   https://htmx.org. Its licence is below.
 
-Figtree and Bricolage Grotesque
+Figtree and DynaPuff
   The fonts, under the SIL Open Font License 1.1. Their licences are below.
 
 The Home Assistant logo from Material Design Icons
@@ -40,10 +40,10 @@ Debian
 
 
 ================================================================================
-Bricolage Grotesque (font)
+DynaPuff (font)
 ================================================================================
 
-Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+Copyright 2021 The DynaPuff Project Authors (https://github.com/googlefonts/dynapuff)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -136,6 +136,18 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+© 2022 GitHub, Inc.
+Terms
+Privacy
+Security
+Status
+Docs
+Contact GitHub
+Pricing
+API
+Training
+Blog
+About
 
 
 ================================================================================

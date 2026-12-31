@@ -31,9 +31,9 @@ import (
 	"golang.org/x/image/vector"
 )
 
-const iconName = "corgi-v2"
+const iconName = "corgi-v3"
 
-var green = color.RGBA{0x56, 0x80, 0x0a, 0xff}
+var orange = color.RGBA{0xff, 0x8a, 0x3c, 0xff}
 
 // shape is one filled area. The path uses absolute M, C, L and Z commands
 // in a 200 × 200 square.
@@ -460,10 +460,10 @@ func fileName(kind string, size int) string {
 	return kind + "-" + strconv.Itoa(size) + ".png"
 }
 
-// icon draws shapes on a green square, scaled around the centre.
+// icon draws shapes on an orange square, scaled around the centre.
 func icon(shapes []shape, size int, scale float64) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
-	draw.Draw(img, img.Bounds(), image.NewUniform(green), image.Point{}, draw.Src)
+	draw.Draw(img, img.Bounds(), image.NewUniform(orange), image.Point{}, draw.Src)
 	// The drawing's own centre is (102, 93) in its 200 × 200 square.
 	unit := float64(size) / 200 * scale * 200 / 172
 	tx := func(x float64) float32 { return float32(float64(size)/2 + (x-102)*unit) }

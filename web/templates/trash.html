@@ -54,7 +54,7 @@
     {{if eq .Saved "shopping-list"}}{{template "setting-saved"}}{{end}}
     <form method="post" action="/settings#shopping-list" autocomplete="off" data-choice>
       <input type="hidden" name="shopping_list_button" value="false">
-      <label class="switch"><span>{{t "shopping_button_label"}}</span><input type="checkbox" name="shopping_list_button" value="true"{{if .ShoppingButton}} checked{{end}}></label>
+      <label class="switch"><input type="checkbox" role="switch" name="shopping_list_button" value="true"{{if .ShoppingButton}} checked{{end}}><span>{{t "shopping_button_label"}}</span></label>
       <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
     </form>
     <form method="post" action="/settings#shopping-list" autocomplete="off">

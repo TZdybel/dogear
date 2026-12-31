@@ -19,8 +19,8 @@
     {{template "flash" .}}
     {{template "facts" .}}
     <label class="switch" id="wake-row" hidden>
-      <span>{{t "keep_screen_on"}}</span>
       <input type="checkbox" id="wake" role="switch">
+      <span>{{t "keep_screen_on"}}</span>
     </label>
     {{if .Sections}}{{template "ingredients" .}}{{end}}
     {{if .Steps}}
