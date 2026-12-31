@@ -99,11 +99,18 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 	return p
 }
 
-// count notes which kinds of marks the form shows, to explain them.
+// count counts the marks that the form shows, to explain them.
 func (p *formPage) count(row rowView) {
-	p.Guesses = p.Guesses || row.Mark == markGuessed
-	p.Heard = p.Heard || row.Mark == markVideo
+	switch row.Mark {
+	case markGuessed:
+		p.Guesses++
+	case markVideo:
+		p.Heard++
+	}
 }
+
+// Checked reports whether nothing is left to look at in a draft.
+func (p formPage) Checked() bool { return p.Whole && p.Guesses == 0 && p.Heard == 0 }
 
 func numberText(n *int) string {
 	if n == nil {

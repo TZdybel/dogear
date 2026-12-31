@@ -3,23 +3,25 @@
 {{define "shopping"}}{{template "head" .}}
 <div class="page">
 {{template "bar" .}}
-<main class="narrow">
+<main class="shop">
   {{template "page-head" (dict "Title" (t "shopping_title") "Back" .Back "OnTab" false)}}
-  <p class="shopping-recipe"><strong>{{.RecipeTitle}}</strong>{{with .Scale}} <span class="muted">· {{.}}</span>{{end}}</p>
-  <form class="shopping" id="shopping" method="post" action="/recipes/{{.ID}}/shopping" hx-post="/recipes/{{.ID}}/shopping" hx-target="#shopping-status" hx-swap="outerHTML" data-title="{{.RecipeTitle}}" data-copy="{{t "shopping_copy"}}" data-copied="{{t "shopping_copied"}}" data-nothing="{{t "shopping_nothing"}}">
+  <form class="two" id="shopping" method="post" action="/recipes/{{.ID}}/shopping" hx-post="/recipes/{{.ID}}/shopping" hx-target="#shopping-status" hx-swap="outerHTML" data-title="{{.RecipeTitle}}" data-copy="{{t "shopping_copy"}}" data-copied="{{t "shopping_copied"}}" data-nothing="{{t "shopping_nothing"}}">
     {{with .Servings}}<input type="hidden" name="servings" value="{{.}}">{{end}}
     <input type="hidden" name="units" value="{{.Units}}">
     <input type="hidden" name="list" value="{{.List}}">
     {{with .Times}}<input type="hidden" name="times" value="{{.}}">{{end}}
-    <p class="muted">{{t "shopping_hint"}}</p>
-    <ul class="shopping-items">{{range .Items}}
-      <li><label><input type="checkbox" name="item" value="{{.Index}}" data-text="{{.Text}}"{{if .Checked}} checked{{end}}><span>{{.Text}}</span></label></li>{{end}}
-    </ul>
-    <div class="shopping-actions">
-      <button class="button button-share" type="button" data-share hidden><img src="{{asset (print .Look "-postman.svg")}}" alt="" width="152" height="182">{{t "shopping_share"}}</button>
-      {{if .HomeAssistant}}<button class="button button-ha" type="submit">{{template "icon" "home-assistant"}}{{t "shopping_send"}}</button>{{end}}
+    <div>
+      <div class="box-head"><p class="shop-recipe">{{with .Cover}}<img src="{{.}}" alt="" width="520" height="520">{{end}}<strong>{{.RecipeTitle}}</strong></p>{{with .Scale}}<span class="muted">{{.}}</span>{{end}}</div>
+      <ul class="box shop-items">{{range .Items}}
+        <li><label><input class="sr-only" type="checkbox" name="item" value="{{.Index}}" data-text="{{.Text}}"{{if .Checked}} checked{{end}}><span class="tick">{{template "icon" "check"}}</span><span>{{with .Before}}{{.}} {{end}}{{with .Amount}}<b>{{.}}</b> {{end}}{{.After}}</span></label></li>{{end}}
+      </ul>
     </div>
-    {{template "shopping-status" .Status}}
+    <aside class="send">
+      <p><span id="shopping-count" data-of="{{len .Items}}" hidden>{{t "shopping_count"}} <strong></strong>.</span> {{t "shopping_hint"}}</p>
+      <button class="button button-share" type="button" data-share hidden><img class="corgi" src="{{asset (print .Look "-postman.svg")}}" alt="" width="152" height="182">{{t "shopping_share"}}</button>
+      {{if .HomeAssistant}}<button class="button button-ha" type="submit">{{template "icon" "home-assistant"}}{{t "shopping_send"}}</button>{{end}}
+      {{template "shopping-status" .Status}}
+    </aside>
   </form>
 </main>
 </div>

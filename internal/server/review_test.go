@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -182,8 +183,8 @@ func TestVideoMarks(t *testing.T) {
 	id := finished(t, st, store.NewImport{SourceURL: "https://www.tiktok.com/@a/video/1"}, "curry", store.Result{Status: store.Ready, Draft: d})
 	wantText(t, body(t, h, "/review", nil), "5 values from the video.")
 	page := body(t, h, importAddress(id), nil)
-	wantText(t, page, "Lines with a dotted frame", `<q class="quote">one tablespoon of &lt;b&gt;ginger</q>`, `class="row unchecked video"`, `class="row row-step unchecked video"`)
-	if strings.Contains(page, "dashed frame") {
+	wantText(t, page, `Dots: heard in the video (<span data-count="video">5</span>)`, `<q class="quote">one tablespoon of &lt;b&gt;ginger</q>`, `class="row unchecked video"`, `class="row row-step unchecked video"`)
+	if !strings.Contains(page, "<li hidden><i></i>") || strings.Contains(page, `<li hidden><i class="video">`) {
 		t.Error("explains guesses, but there are none")
 	}
 
@@ -261,6 +262,79 @@ func TestPastingNamesGoogle(t *testing.T) {
 		wantText(t, body(t, on, path, nil), notice)
 		if strings.Contains(body(t, off, path, nil), notice) {
 			t.Errorf("%s names Google, but there is no key", path)
+		}
+	}
+}
+
+// TestMoods: the corgi beside each import shows where it stands, whichever corgi it is.
+func TestMoods(t *testing.T) {
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	want := map[int64]string{}
+	add := func(mood string, r store.Result) {
+		t.Helper()
+		id := finished(t, st, store.NewImport{SourceURL: "https://www.tiktok.com/@a/video/" + strconv.Itoa(len(want)+1)}, "text", r)
+		want[id] = mood
+	}
+	add("-happy", store.Result{Status: store.Ready, Draft: cake()})
+	add("-happy", store.Result{Status: store.Ready, Reason: "video_long", Draft: cake()})
+	add("", store.Result{Status: store.NeedsVideo, Draft: cake()})
+	add("-sad", store.Result{Status: store.NoRecipe})
+	add("-sad", store.Result{Status: store.Failed, Reason: "private"})
+	for look, cookie := range map[string]string{"tori": "", "dango": "corgi=dango"} {
+		page := body(t, h, "/review", map[string]string{"Cookie": cookie})
+		for id, mood := range want {
+			_, item, _ := strings.Cut(page, `id="import-`+strconv.FormatInt(id, 10)+`"`)
+			item, _, _ = strings.Cut(item, "</li>")
+			if !strings.Contains(item, `src="/static/`+look+mood+`.svg`) {
+				t.Errorf("import %d with %s: want %q", id, look, mood)
+			}
+		}
+	}
+	// The two states that only a running worker makes, and links that have a recipe.
+	for _, c := range []struct {
+		v    linkView
+		want string
+	}{
+		{linkView{State: string(store.Working)}, "-postman"}, {linkView{State: string(store.Queued)}, ""}, {linkView{State: string(store.Received)}, ""},
+		{linkView{State: string(store.Duplicate)}, ""}, {linkView{State: string(store.Ready), RecipeID: 1}, ""}, {linkView{State: string(store.Failed), TrashedID: 1}, ""},
+	} {
+		if got := c.v.Mood(); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.v, got, c.want)
+		}
+	}
+}
+
+// TestDraftBubble: the corgi explains what is left to check, or says that nothing is.
+// A form without marks has no corgi.
+func TestDraftBubble(t *testing.T) {
+	st := openStore(t)
+	h := newTestServerWith(t, st)
+	draft := func(url string, status store.Status, reason string, d *store.Draft) string {
+		return body(t, h, importAddress(finished(t, st, store.NewImport{SourceURL: url}, "text", store.Result{Status: status, Reason: reason, Draft: d})), nil)
+	}
+	of := func(source store.AmountSource, missing ...string) *store.Draft {
+		return &store.Draft{Missing: missing, Recipe: store.Recipe{Title: "Tea", Language: "en", Sections: []store.Section{{Ingredients: []store.Ingredient{
+			{ID: 1, Source: source, Parts: ingredient.Parts{Amount: ptr(1.0), Unit: "l", Name: "water", Original: "1 l water"}},
+		}}}}}
+	}
+	const unsure, sure = `<div data-while="unsure">`, `<p data-while="sure"><strong>Everything is right.`
+	page := draft("https://e.com/1", store.Ready, "", of(store.Guessed, "time"))
+	wantText(t, page, unsure, `<span data-count="guessed">1</span>`, `<p data-while="sure" hidden>`, "Missing: time.")
+	page = draft("https://e.com/2", store.Ready, "", of(store.Stated))
+	wantText(t, page, sure, `src="/static/tori-happy.svg`)
+	if strings.Contains(page, unsure) {
+		t.Error("unsure about a draft without marks")
+	}
+	// Something is missing, so not everything is right.
+	page = draft("https://e.com/3", store.Ready, "", of(store.Stated, "time"))
+	wantText(t, page, "Missing: time.")
+	if strings.Contains(page, "Everything is right") {
+		t.Error("praises a draft that lacks something")
+	}
+	for _, page := range []string{body(t, h, "/recipes/new", nil), draft("https://e.com/4", store.NoRecipe, "", nil)} {
+		if strings.Contains(page, `id="says"`) {
+			t.Error("a form without marks has a corgi that explains them")
 		}
 	}
 }

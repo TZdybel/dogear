@@ -13,7 +13,6 @@
 <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5.500M6 11l6-6 6 6"/></symbol>
 <symbol id="down" viewBox="0 0 24 24"><path d="M12 5v13.500M6 13l6 6 6-6"/></symbol>
 <symbol id="book" viewBox="0 0 24 24"><path d="M5 4.500h9.500L19 9v10.500H5z M14.500 4.500V9H19 M8.500 13h7M8.500 16h5"/></symbol>
-<symbol id="inbox" viewBox="0 0 24 24"><path d="M4 13.500L6.500 5h11L20 13.500V19H4z M4 13.500h4.500l1.500 2.500h4l1.500-2.500H20"/></symbol>
 <symbol id="camera" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/></symbol>
 <symbol id="trash" viewBox="0 0 24 24"><path d="M5 7h14M9.500 7V4.500h5V7M7 7l.8 12.500h8.400L17 7M10.500 10.500v5.500M13.500 10.500v5.500"/></symbol>
 <symbol id="link" viewBox="0 0 24 24"><path d="M10 14l8.500-8.500M13.500 5.500h5v5M16 13.500V19H5V8h5.500"/></symbol>

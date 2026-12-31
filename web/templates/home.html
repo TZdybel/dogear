@@ -47,6 +47,6 @@
   </li>
   {{end}}
 </ul>
-{{else if .Filtered}}{{template "empty-sad" (dict "Look" .Corgi "Text" (t "results_none") "All" "/")}}
+{{else if .Filtered}}{{template "empty-sad" (dict "Look" .Corgi "Text" (t "results_none") "Do" (t "results_all"))}}
 {{else}}{{template "empty" (dict "Look" .Corgi "Text" (t "cookbook_empty"))}}{{end}}
 {{end}}

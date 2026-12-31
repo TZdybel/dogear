@@ -1,14 +1,10 @@
 {{define "form"}}{{template "head" .}}
 <div class="page page-form">
 {{template "bar" .}}
-<main class="narrow">
-  <header class="page-head">
-    <h1>{{.PageTitle}}</h1>
-    <a class="round" href="{{.Cancel}}" data-discard aria-label="{{t "cancel"}}">{{template "icon" "close"}}</a>
-  </header>
+<main class="form">
+  <header class="page-head"><h1>{{.PageTitle}}</h1></header>
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
-  {{if or .Note .Guesses .Heard}}<div class="notice">{{with .Note}}<p>{{.}}</p>{{end}}{{if .Heard}}<p>{{t "video_hint"}}</p>{{end}}{{if .Guesses}}<p>{{t "guesses_hint"}}</p>{{end}}</div>{{end}}
-  <div class="flash flash-ok" id="draft-restored" role="status" hidden>
+  <div class="flash" id="draft-restored" role="status" hidden>
     <span>{{t "draft_restored"}}</span>
     <button class="text-button" type="button" data-draft-discard>{{t "draft_discard"}}</button>
   </div>
@@ -18,12 +14,9 @@
     <input type="hidden" name="language" value="{{.Language}}">
     {{range .Agreed}}<input type="hidden" name="agreed" value="{{.}}">{{end}}
     {{range .AgreedSteps}}<input type="hidden" name="agreed_step" value="{{.}}">{{end}}
-    <figure class="placer" id="cover-preview"{{if not .CoverURL}} hidden{{end}}>
-      <div class="placer-plate" id="placer" tabindex="0" role="img" aria-label="{{t "cover_place"}}"><img{{with .CoverURL}} src="{{.}}"{{end}} alt="" draggable="false"></div>
-      <input id="placer-zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="{{t "cover_zoom"}}">
-      <figcaption class="hint">{{t "cover_place"}}</figcaption>
-      <button class="text-button danger" type="button" data-cover-remove>{{template "icon" "trash"}}{{t "cover_remove"}}</button>
-    </figure>
+    <div class="two">
+    <div>
+    {{template "says" .}}
 
     <label class="field"><span>{{t "title_label"}}</span>
       <input name="title" type="text" value="{{.RecipeTitle}}" required maxlength="200" enterkeyhint="next"></label>
@@ -62,9 +55,21 @@
       </div>
     </fieldset>{{end}}
 
-    <div class="actions{{if .Original}} actions-3{{end}}">
-      <button class="button button-plain" id="cover-button" type="button" popovertarget="cover-sources">{{template "icon" "camera"}}<span>{{t "cover_button"}}</span></button>
-      {{if .Original}}<button class="button button-plain" type="button" popovertarget="original">{{t "original_button"}}</button>{{end}}
+    </div>
+    <aside class="extras">
+      <figure class="placer" id="cover-preview"{{if not .CoverURL}} hidden{{end}}>
+        <div class="placer-pic" id="placer" tabindex="0" role="img" aria-label="{{t "cover_place"}}"><img{{with .CoverURL}} src="{{.}}"{{end}} alt="" draggable="false"></div>
+        <input id="placer-zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="{{t "cover_zoom"}}">
+        <figcaption class="hint">{{t "cover_place"}}</figcaption>
+        <button class="text-button danger" type="button" data-cover-remove>{{template "icon" "trash"}}{{t "cover_remove"}}</button>
+      </figure>
+      {{template "no-pic" .Look}}
+      <button class="button button-plain" id="cover-button" type="button" popovertarget="cover-sources" data-add-text="{{t "cover_add"}}" data-change-text="{{t "cover_change"}}">{{template "icon" "camera"}}<span>{{if .CoverURL}}{{t "cover_change"}}{{else}}{{t "cover_add"}}{{end}}</span></button>
+      {{with .Original}}<details id="original"><summary>{{t "original_text"}}</summary><p>{{.}}</p></details>{{end}}
+    </aside>
+    </div>
+    <div class="actions">
+      <a class="button button-plain" href="{{.Cancel}}" data-discard>{{t "cancel"}}</a>
       <button class="button" type="submit">{{t "save"}}</button>
     </div>
   </form>
@@ -72,15 +77,11 @@
        picture field. Each way to a picture therefore has its own field. The
        PDF in the last one makes Android offer other apps as well. */}}
   <div class="panel sources" id="cover-sources" popover data-busy="{{t "cover_busy"}}" data-failed="{{t "cover_failed"}}">
-    <h2>{{t "cover_button"}}</h2>
+    <h2>{{t "cover_title"}}</h2>
     <label class="source-camera">{{template "icon" "camera"}}<span>{{t "cover_take"}}</span><input class="sr-only" type="file" accept="image/*" capture="environment"></label>
     <label>{{template "icon" "grid"}}<span>{{t "cover_gallery"}}</span><input class="sr-only" type="file" accept="image/*"></label>
     <label>{{template "icon" "link"}}<span>{{t "cover_files"}}</span><input class="sr-only" type="file" accept="image/*,application/pdf"></label>
   </div>
-  {{with .Original}}<section class="panel original-panel" id="original" popover aria-labelledby="original-title">
-    <header><h2 id="original-title">{{t "original_text"}}</h2><button class="round" type="button" popovertarget="original" popovertargetaction="hide" aria-label="{{t "done"}}">{{template "icon" "close"}}</button></header>
-    <p tabindex="0">{{.}}</p>
-  </section>{{end}}
   <template id="new-ingredient">{{template "row-ingredient" .Blank}}</template>
   <template id="new-section">{{template "row-section" .Blank}}</template>
   <template id="new-step">{{template "row-step" .Blank}}</template>
@@ -102,3 +103,19 @@
 {{define "row-step"}}<li class="row row-step{{with .Mark}} unchecked {{.}}{{end}}" data-kind="step">
   <input type="hidden" name="step_id" value="{{.ID}}">
   <textarea name="step" rows="2" maxlength="{{.Limit 3000}}" aria-label="{{t "step"}}" placeholder="{{t "step_placeholder"}}" enterkeyhint="next">{{.Text}}</textarea>{{template "row-buttons"}}{{if .Mark}}<div class="mark"><span>{{if eq .Mark "video"}}{{t "from_video_mark"}}{{with .Quote}} <q class="quote">{{.}}</q>{{end}}{{else}}{{t "guessed_mark"}}{{end}}</span><label><input class="sr-only" type="checkbox" name="agreed_step" value="{{.ID}}"><span>{{template "icon" "check"}}{{t "guess_agree"}}</span></label></div>{{end}}</li>{{end}}
+
+{{/* The corgi explains the marks of a draft. app.js counts them again while someone
+     checks the lines, and shows the other sentence once none is left. */}}
+{{define "says"}}{{if or .Heard .Guesses .Note .Checked}}<div class="says" id="says">
+  <img class="corgi" src="{{if .Checked}}{{asset (print .Look "-happy.svg")}}{{else}}{{asset (print .Look ".svg")}}{{end}}" alt="" width="152" height="172" data-unsure="{{asset (print .Look ".svg")}}" data-sure="{{asset (print .Look "-happy.svg")}}">
+  <div class="bubble" role="status">
+    {{if or .Heard .Guesses}}<div data-while="unsure"><p><strong>{{t "draft_unsure"}}</strong></p>
+      <ul class="key">
+        <li{{if not .Heard}} hidden{{end}}><i class="video"></i><span>{{t "draft_key_video"}} (<span data-count="video">{{.Heard}}</span>)</span></li>
+        <li{{if not .Guesses}} hidden{{end}}><i></i><span>{{t "draft_key_guessed"}} (<span data-count="guessed">{{.Guesses}}</span>)</span></li>
+      </ul>
+      <p>{{t "draft_check"}}</p></div>{{end}}
+    {{if or .Heard .Guesses .Checked}}<p data-while="sure"{{if not .Checked}} hidden{{end}}><strong>{{t "draft_sure"}}</strong> {{t "draft_sure_save"}}</p>{{end}}
+    {{with .Note}}<p>{{.}}</p>{{end}}
+  </div>
+</div>{{end}}{{end}}

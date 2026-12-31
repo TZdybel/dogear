@@ -181,6 +181,25 @@ function setUpForm() {
   function showMark(row) {
     const known = marks.get(row.dataset.kind + idOf(row)?.value);
     if (known) row.classList.toggle("edited", $("textarea", row).value.trim() !== known.text.trim());
+    countMarks();
+  }
+
+  // The corgi above a draft says how many lines are left to check, and is happy once
+  // there are none.
+  const says = $("#says");
+  function countMarks() {
+    if (!says || !$("[data-while=unsure]", says)) return;
+    let left = 0;
+    for (const number of says.querySelectorAll("[data-count]")) {
+      const n = [...form.querySelectorAll(".row.unchecked." + number.dataset.count + ":not(.edited)")].filter((row) => !$(".mark :checked", row)).length;
+      left += n;
+      number.textContent = n;
+      number.closest("li").hidden = n === 0;
+    }
+    $("[data-while=unsure]", says).hidden = left === 0;
+    $("[data-while=sure]", says).hidden = left > 0;
+    const corgi = $("img", says), face = left ? corgi.dataset.unsure : corgi.dataset.sure;
+    if (corgi.getAttribute("src") !== face) corgi.src = face;
   }
 
   function newRow(kind, text = "", id = "") {
@@ -191,7 +210,7 @@ function setUpForm() {
     if (known) {
       row.append(known.mark.cloneNode(true));
       row.classList.add("unchecked", known.kind);
-      showMark(row);
+      showMark(row); // it isn't on the page yet: whoever adds it counts again
     }
     return row;
   }
@@ -199,7 +218,19 @@ function setUpForm() {
   form.addEventListener("input", (e) => {
     const row = e.target.closest(".row");
     if (row && e.target.matches("textarea")) showMark(row);
+    else if (e.target.closest(".mark")) countMarks();
   });
+
+  // The buttons of a line show while someone is in it. A press must not take the
+  // cursor out of the line, or they would go before the tap counts.
+  form.addEventListener("mousedown", (e) => { if (e.target.closest(".row-buttons")) e.preventDefault(); });
+  // Moving a line on the page would take the cursor out of it as well.
+  function moveRow(row, move) {
+    const at = row.contains(document.activeElement) && document.activeElement;
+    move();
+    if (at) at.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest" });
+  }
 
   function focusEnd(row) {
     const area = $("textarea", row);
@@ -216,9 +247,9 @@ function setUpForm() {
       (button.dataset.add === "step" ? steps : ingredients).append(added);
       focusEnd(added);
     } else if (button.dataset.move === "up") {
-      row.previousElementSibling?.before(row);
+      moveRow(row, () => row.previousElementSibling?.before(row));
     } else if (button.dataset.move === "down") {
-      row.nextElementSibling?.after(row);
+      moveRow(row, () => row.nextElementSibling?.after(row));
     } else if ("remove" in button.dataset) {
       row.remove();
     } else if ("coverRemove" in button.dataset) {
@@ -226,6 +257,7 @@ function setUpForm() {
     } else {
       return;
     }
+    countMarks();
     keepDraft();
   });
 
@@ -256,6 +288,7 @@ function setUpForm() {
       e.preventDefault();
       focusEnd(row.previousElementSibling);
       row.remove();
+      countMarks();
       keepDraft();
     }
   });
@@ -330,6 +363,7 @@ function setUpForm() {
     for (const [name, value] of agreed) {
       for (const box of form.querySelectorAll(".mark input")) if (box.name === name && box.value === value) box.checked = true;
     }
+    countMarks();
     $("#draft-restored").hidden = false;
   }
 
@@ -353,9 +387,12 @@ function setUpForm() {
 
   const sources = $("#cover-sources");
   const label = $("#cover-button span");
-  const labelText = label.textContent;
-  const plate = $("#placer");
-  const photo = $("img", plate);
+  const nameButton = () => {
+    const { addText, changeText } = $("#cover-button").dataset;
+    label.textContent = form.elements.cover.value ? changeText : addText;
+  };
+  const square = $("#placer");
+  const photo = $("img", square);
   const zoom = $("#placer-zoom");
 
   // Where the photo sits: the middle of the visible square as a part of
@@ -367,6 +404,7 @@ function setUpForm() {
     const [, id, x, y, size] = name.match(/^([0-9a-f]{32})(?:-(\d+)-(\d+)-(\d+))?\.jpg$/) ?? [];
     form.elements.cover.value = id ? name : "";
     $("#cover-preview").hidden = !id;
+    nameButton();
     if (!id) { photo.removeAttribute("src"); return; }
     place = size ? { x: x / 1000, y: y / 1000, zoom: 1000 / size } : { x: 0.5, y: 0.5, zoom: 1 };
     zoom.value = place.zoom;
@@ -374,10 +412,10 @@ function setUpForm() {
     drawPlace();
   }
 
-  // Draws the photo in the plate and keeps the plate filled.
+  // Draws the photo in its square and keeps the square filled.
   function drawPlace() {
     const { naturalWidth: w, naturalHeight: h } = photo;
-    const window = plate.clientWidth;
+    const window = square.clientWidth;
     if (!w || !window) return;
     const side = Math.min(w, h) / place.zoom; // visible square, in photo pixels
     place.x = Math.min(Math.max(place.x, side / 2 / w), 1 - side / 2 / w);
@@ -390,7 +428,7 @@ function setUpForm() {
   function changePlace(dx, dy, newZoom = place.zoom) {
     const { naturalWidth: w, naturalHeight: h } = photo;
     if (!w) return;
-    const scale = plate.clientWidth / (Math.min(w, h) / place.zoom);
+    const scale = square.clientWidth / (Math.min(w, h) / place.zoom);
     place.x -= dx / (w * scale);
     place.y -= dy / (h * scale);
     place.zoom = Math.min(Math.max(newZoom, 1), 4);
@@ -416,19 +454,19 @@ function setUpForm() {
     const y = all.reduce((sum, f) => sum + f.y, 0) / all.length;
     return { x, y, spread: all.length > 1 ? Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) : 0 };
   };
-  plate.addEventListener("pointerdown", (e) => {
+  square.addEventListener("pointerdown", (e) => {
     if (fingers.size < 2) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    plate.setPointerCapture(e.pointerId);
+    square.setPointerCapture(e.pointerId);
   });
-  plate.addEventListener("pointermove", (e) => {
+  square.addEventListener("pointermove", (e) => {
     if (!fingers.has(e.pointerId)) return;
     const before = middle();
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const now = middle();
     changePlace(now.x - before.x, now.y - before.y, before.spread ? place.zoom * now.spread / before.spread : place.zoom);
   });
-  for (const type of ["pointerup", "pointercancel"]) plate.addEventListener(type, (e) => fingers.delete(e.pointerId));
-  plate.addEventListener("keydown", (e) => {
+  for (const type of ["pointerup", "pointercancel"]) square.addEventListener(type, (e) => fingers.delete(e.pointerId));
+  square.addEventListener("keydown", (e) => {
     const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
     if (!step) return;
     e.preventDefault();
@@ -482,10 +520,14 @@ function setUpForm() {
     } catch {
       toast(sources.dataset.failed);
     } finally {
-      label.textContent = labelText;
+      nameButton();
       save.disabled = $("#cover-button").disabled = false;
     }
   });
+
+  // Next to the form on a computer, the original text needs no tap.
+  const original = $("#original");
+  if (original) original.open = matchMedia("(min-width: 900px)").matches;
 
   if ($(".flash-warn[role=alert]")) store.remove(sessionStorage, PENDING); // not saved, text is here
   else restoreDraft();
@@ -602,6 +644,12 @@ function setUpShopping() {
   const form = $("#shopping");
   const share = form && $("[data-share]", form);
   if (!share) return;
+  const count = $("#shopping-count"), number = $("strong", count);
+  const tell = () => { number.textContent = form.querySelectorAll("input[name=item]:checked").length + "/" + count.dataset.of; };
+  form.addEventListener("change", tell);
+  window.addEventListener("pageshow", tell); // coming back, the browser ticks as before
+  tell();
+  count.hidden = false;
   if (!navigator.share) share.lastChild.data = form.dataset.copy;
   const text = () => {
     const lines = [...form.querySelectorAll("input[name=item]:checked")].map((box) => "- " + box.dataset.text);

@@ -160,6 +160,23 @@ func (s *server) linkView(i *store.Import) linkView {
 	return v
 }
 
+// Mood is the end of the name of the corgi's picture for the state of an import: a
+// postman while it runs, happy when it is ready, sad when there is no recipe.
+func (v linkView) Mood() string {
+	if v.RecipeID != 0 || v.TrashedID != 0 {
+		return ""
+	}
+	switch store.Status(v.State) {
+	case store.Working:
+		return "-postman"
+	case store.Ready:
+		return "-happy"
+	case store.Failed, store.NoRecipe:
+		return "-sad"
+	}
+	return ""
+}
+
 // when shows a time of today as "14:05" and any other with its date.
 func (s *server) when(at time.Time) string {
 	at = at.In(s.zone())
@@ -538,6 +555,7 @@ func (s *server) draftPage(r *http.Request, i *store.Import, recipe *store.Recip
 	if i.Status == store.Ready && i.Reason != "" {
 		p.Note = strings.TrimSpace(s.tr().T("import_not_watched", "Reason", s.tr().T("reason_"+i.Reason)) + " " + p.Note)
 	}
+	p.Whole = i.Status == store.Ready && i.Draft != nil && p.Note == ""
 	p.Ratings = ratingOptions(recipe.Rating)
 	return p
 }

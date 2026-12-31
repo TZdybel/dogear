@@ -328,8 +328,9 @@ type formPage struct {
 	Original    string   // the text the recipe was read from
 	Language    string   // of the lines, or "" for a new form
 	Note        string   // what to look at in a draft
-	Guesses     bool     // some lines are guessed
-	Heard       bool     // some lines are from the video
+	Guesses     int      // how many lines are guessed
+	Heard       int      // how many are from the video
+	Whole       bool     // a draft that lacks nothing
 	Agreed      []string // marked lines that were confirmed before an error
 	AgreedSteps []string
 	Ratings     []option // only for a draft, which can be rated before it is saved

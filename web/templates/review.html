@@ -5,7 +5,7 @@
   {{template "page-head" (dict "Title" (t "nav_review") "Back" "/" "OnTab" true)}}
   {{template "flash" .}}
   {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{end}}
-  {{if gt .Waiting 1}}<form class="waiting box" method="post" action="/review/videos"><span>{{t "videos_waiting" "Count" .Waiting}}</span><button class="button button-small" type="submit">{{t "videos_start_all"}}</button></form>{{end}}
+  {{if gt .Waiting 1}}<form class="box waiting" method="post" action="/review/videos"><span>{{t "videos_waiting" "Count" .Waiting}}</span><button class="button button-small" type="submit">{{t "videos_start_all"}}</button></form>{{end}}
   <div id="links" hx-get="/review?highlight={{.Highlight}}" hx-trigger="every 5s" hx-swap="innerMorph">{{template "links" .}}</div>
 </main>
 </div>
@@ -15,11 +15,14 @@
 {{if .Links}}
 <ol class="links">
   {{range .Links}}
-  <li class="link link-{{.State}}{{if eq .ID $.Highlight}} new{{end}}" id="import-{{.ID}}">
-    {{template "link-head" .}}
-    {{if .RecipeID}}<p class="link-state">{{t "import_has_recipe"}}</p>
-    {{else if .TrashedID}}<p class="link-state">{{t "import_in_trash"}}</p>
-    {{else if .Text}}<p class="link-state" role="status">{{if eq .State "working"}}<span class="spinner" aria-hidden="true"></span>{{end}}<span><strong>{{.Text}}</strong>{{with .Hint}} {{.}}{{end}}</span></p>{{end}}
+  <li class="box link link-{{.State}}{{if eq .ID $.Highlight}} new{{end}}" id="import-{{.ID}}">
+    <img class="corgi" src="{{asset (print $.Look .Mood ".svg")}}" alt="" width="152" height="172">
+    <div class="link-text">
+    <strong class="link-title">{{if .Title}}{{.Title}}{{else if .SourceURL}}{{.SourceURL}}{{else}}{{.Place}}{{end}}</strong>
+    {{if .RecipeID}}<p>{{t "import_has_recipe"}}</p>
+    {{else if .TrashedID}}<p>{{t "import_in_trash"}}</p>
+    {{else if .Text}}<p role="status">{{.Text}}{{with .Hint}} <span class="muted">{{.}}</span>{{end}}</p>{{end}}
+    <small class="muted">{{if .SourceURL}}<a href="{{.SourceURL}}" rel="noopener noreferrer" target="_blank">{{.Place}}</a>, {{else if .Title}}{{.Place}}, {{end}}<time datetime="{{.CreatedAtISO}}">{{.CreatedAtLocal}}</time></small>
     <div class="link-do">
       {{if .RecipeID}}<a class="button button-small" href="/recipes/{{.RecipeID}}">{{t "link_open_recipe"}}</a>
       {{else if .TrashedID}}<form method="post" action="/recipes/{{.TrashedID}}/restore"><button class="button button-small" type="submit">{{t "restore"}}</button></form>
@@ -32,24 +35,16 @@
         {{if .CanUpload}}<a class="text-button" href="/review/{{.ID}}/video">{{t "link_upload"}}</a>{{end}}
         {{if .CanPaste}}<a class="text-button" href="/review/{{.ID}}/text">{{t "link_paste_text"}}</a>{{end}}
         {{if .CanWrite}}<a class="text-button" href="/review/{{.ID}}">{{t "link_write_recipe"}}</a>{{end}}
-        {{template "link-remove" .}}
+        <form method="post" action="/review/{{.ID}}/remove"><button class="text-button danger" type="submit">{{t "remove"}}</button></form>
       {{end}}
     </div>
+    </div>
+    {{with .Cover}}<img class="link-pic" src="{{.}}" alt="" width="520" height="520" loading="lazy">{{end}}
   </li>
   {{end}}
 </ol>
 {{else}}{{template "empty" (dict "Look" .Look "Text" (t "links_empty"))}}{{end}}
 {{end}}
-
-{{define "link-head"}}<div class="link-head">
-  {{if .Cover}}<img class="link-plate" src="{{.Cover}}" alt="" width="64" height="64" loading="lazy">{{else}}<span class="link-plate">{{template "icon" "cutlery"}}</span>{{end}}
-  <div>
-    <strong class="link-title">{{if .Title}}{{.Title}}{{else if .SourceURL}}{{.SourceURL}}{{else}}{{.Place}}{{end}}</strong>
-    <small class="muted">{{if .SourceURL}}<a href="{{.SourceURL}}" rel="noopener noreferrer" target="_blank">{{.Place}}</a>{{else if .Title}}{{.Place}}{{end}} · <time datetime="{{.CreatedAtISO}}">{{.CreatedAtLocal}}</time></small>
-  </div>
-</div>{{end}}
-
-{{define "link-remove"}}<form class="link-remove" method="post" action="/review/{{.ID}}/remove"><button class="text-button danger" type="submit">{{t "remove"}}</button></form>{{end}}
 
 {{define "add"}}{{template "head" .}}
 <div class="page">
@@ -58,21 +53,25 @@
   {{template "page-head" (dict "Title" (t "nav_add") "Back" "/" "OnTab" true)}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
   {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{end}}
-  <form class="paste" method="post" action="/links">
-    <label for="link">{{t "paste_label"}}</label>
+  <div class="stack">
+  <form class="box" method="post" action="/links">
+    <label class="heading" for="link">{{t "paste_label"}}</label>
     <textarea id="link" name="link" rows="5" required maxlength="10000" autocomplete="off" placeholder="{{t "paste_placeholder"}}">{{.Text}}</textarea>
     <button class="button" type="submit">{{t "paste_button"}}</button>
     {{if not .ImportsOff}}<p class="hint">{{t "import_privacy"}}</p>{{end}}
   </form>
-  <p class="or"><span>{{t "or"}}</span></p>
-  {{if not .ImportsOff}}{{template "upload" .}}{{end}}
-  <a class="button button-plain button-wide" href="/recipes/new">{{template "icon" "edit"}}{{t "write_by_hand"}}</a>
+  <section class="box">
+    <h2>{{t "add_otherwise"}}</h2>
+    <a class="button button-plain" href="/recipes/new">{{template "icon" "edit"}}{{t "write_by_hand"}}</a>
+    {{if not .ImportsOff}}{{template "upload" .}}{{end}}
+  </section>
+  </div>
 </main>
 </div>
 {{template "foot" .}}{{end}}
 
 {{define "upload"}}<form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-next="/review" data-limit="{{.Limit}}" data-large="{{t "reason_video_large"}}" data-failed="{{t "error_video_failed"}}">
-    <label class="button button-plain button-wide">{{template "icon" "film"}}<span>{{t "video_choose"}}</span><input type="file" name="video" accept="video/*" required></label>
+    <label class="button button-plain">{{template "icon" "film"}}<span>{{t "video_choose"}}</span><input type="file" name="video" accept="video/*" required></label>
     <button class="button" type="submit">{{t "video_send"}}</button>
     {{template "upload-state" (t "video_sent")}}
     <p class="hint">{{t "video_privacy"}}</p>
@@ -86,9 +85,14 @@
 <main class="narrow">
   {{template "page-head" (dict "Title" .PageTitle "Back" (print "/review?highlight=" .ID) "OnTab" false)}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
-  {{with .Title}}<p><strong>{{.}}</strong></p>{{end}}
-  <p>{{t "video_how"}}</p>
-  {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{else}}{{template "upload" .}}{{end}}
+  {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{end}}
+  <div class="stack">
+  <section class="box">
+    {{with .Title}}<h2>{{.}}</h2>{{end}}
+    <p>{{t "video_how"}}</p>
+    {{if not .ImportsOff}}{{template "upload" .}}{{end}}
+  </section>
+  </div>
   {{with .SourceURL}}<p class="source muted"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "open_source"}}</a></p>{{end}}
 </main>
 </div>
@@ -100,14 +104,16 @@
 <main class="narrow">
   {{template "page-head" (dict "Title" .PageTitle "Back" (print "/review?highlight=" .ID) "OnTab" false)}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
-  {{with .Title}}<p><strong>{{.}}</strong></p>{{end}}
   {{with .Hint}}<p class="notice">{{.}} {{t "text_add_missing"}}</p>{{end}}
-  <form class="paste" method="post" action="/review/{{.ID}}/text">
+  <div class="stack">
+  <form class="box" method="post" action="/review/{{.ID}}/text">
+    {{with .Title}}<h2>{{.}}</h2>{{end}}
     <label for="text">{{t "text_label"}}</label>
     <textarea id="text" name="text" rows="12" required maxlength="10000" autocomplete="off">{{.Text}}</textarea>
     <button class="button" type="submit">{{t "text_button"}}</button>
     {{if not .ImportsOff}}<p class="hint">{{t "import_privacy"}}</p>{{end}}
   </form>
+  </div>
   {{with .SourceURL}}<p class="source muted"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "open_source"}}</a></p>{{end}}
 </main>
 </div>

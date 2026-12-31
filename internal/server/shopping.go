@@ -24,14 +24,16 @@ const sendTime = 25 * time.Second
 // shoppingItem is one line of a recipe's shopping list.
 type shoppingItem struct {
 	homeassistant.Item
-	Index   int
-	Checked bool
+	Before, Amount, After string // the same as Text
+	Index                 int
+	Checked               bool
 }
 
 type shoppingPage struct {
 	page
 	ID            int64
 	RecipeTitle   string
+	Cover         string
 	Back          string // the recipe at the same scale
 	Scale         string // "4 servings" or "×2", or ""
 	Servings      string // the scale again, for the form
@@ -115,6 +117,9 @@ func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scal
 		text := strings.Join(strings.Fields(line.Before+" "+line.Amount+" "+line.After), " ")
 		items = append(items, shoppingItem{
 			Item:    homeassistant.Item{Name: name, Quantity: quantity, Text: text},
+			Before:  line.Before,
+			Amount:  line.Amount,
+			After:   line.After,
 			Index:   k,
 			Checked: !e.Staple(),
 		})
@@ -137,6 +142,7 @@ func (s *server) shoppingPage(r *http.Request, recipe *store.Recipe, sc scale, u
 		page:          s.page(r, "recipes", t.T("shopping_title")),
 		ID:            recipe.ID,
 		RecipeTitle:   recipe.Title,
+		Cover:         smallCover(recipe.Cover),
 		Back:          recipeAddress(recipe.ID) + sc.query(),
 		Units:         units,
 		List:          fingerprint(items),

@@ -124,7 +124,7 @@ func TestShareSavesLinkAndRedirects(t *testing.T) {
 	rec = do(h, "GET", "/review?added=1", nil, nil)
 	body := rec.Body.String()
 	for _, want := range []string{
-		`<li class="link link-received new" id="import-1">`,
+		`<li class="box link link-received new" id="import-1">`,
 		`href="https://vm.tiktok.com/ZNdAbC123/"`,
 		"Saved. You can close Dogear, the import goes on.",
 		"2026-12-18 12:30", // shown in the configured time zone

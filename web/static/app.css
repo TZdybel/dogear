@@ -134,6 +134,7 @@ legend { padding: 0; }
 .toast {
   position: fixed; z-index: 20; right: 16px; bottom: 100px; left: 16px; max-width: 420px; margin: 0 auto; padding: 14px 18px;
   border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600;
+  pointer-events: none; /* it may lie over a button that someone needs next */
 }
 
 .empty { padding: 56px 20px; text-align: center; }
@@ -415,51 +416,40 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ---------- Form ---------- */
 
-.field { display: block; margin: 0 0 1.4rem; }
-.field > span, .field > legend, .paste label { display: block; margin-bottom: .4rem; font: 750 1.1rem var(--title); }
-.field input:not([type="checkbox"]):not([type="hidden"]), .row textarea {
-  width: 100%; min-height: 3rem; padding: .65rem 1rem; border: 0; border-radius: 20px; background: var(--card);
+.says { display: flex; align-items: flex-end; gap: 12px; }
+.says .corgi { flex: none; width: 80px; }
+.bubble { flex: 1; min-width: 0; padding: 12px 16px; border-radius: 18px 18px 18px 4px; background: var(--card); line-height: 1.4; }
+.key { margin: 4px 0; }
+.key li { display: flex; align-items: center; gap: 9px; }
+.key i { flex: none; width: 24px; border-top: 3px dashed var(--guess); }
+.key .video { border-top: 3px dotted var(--video); }
+
+.field { display: block; margin-top: 24px; }
+.two > div > .field:first-child { margin-top: 0; }
+.field > span, .field > legend, .field > label { display: block; margin-bottom: 6px; font-weight: 700; }
+.field input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), .row textarea, .box textarea {
+  display: block; width: 100%; min-height: 48px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--field);
 }
-.hint { margin: -.2rem 0 .6rem; color: var(--muted); font-size: .95rem; }
-.rows { margin: 0; padding: 0; list-style: none; }
-.row { display: grid; grid-template-columns: 1fr auto; gap: .35rem; margin-bottom: .45rem; }
-.row textarea { display: block; field-sizing: content; resize: none; line-height: 1.4; }
-.row-section textarea { background: none; box-shadow: inset 0 -2px var(--guess); border-radius: 0; padding-inline: .2rem; font-weight: 750; }
-.row-section:not(:first-child) { margin-top: 1rem; }
-.row-buttons { display: flex; align-items: flex-start; }
-.row-buttons button { display: grid; place-items: center; width: 2.35rem; height: 3rem; padding: 0; border: 0; border-radius: .9rem; background: none; color: var(--muted); }
+.hint { color: var(--muted); font-size: 14px; }
+.field > legend + .hint { margin: 2px 0 12px; }
+.adders { display: flex; gap: 22px; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: end; }
+.trio .field > span { white-space: nowrap; }
+
+.rows { display: grid; gap: 8px; }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.row textarea { field-sizing: content; line-height: 1.5; padding-block: 11px; }
+.row-section textarea { border-radius: 0; background: none; box-shadow: inset 0 -2px var(--outline); padding-inline: 4px; font-weight: 700; }
+.row-section:not(:first-child) { margin-top: 12px; }
+/* Only beside the line that someone is in, to leave room for the text. */
+.row-buttons { display: none; align-items: flex-start; color: var(--muted); }
+.row:focus-within .row-buttons { display: flex; }
+.row-buttons button { display: grid; place-items: center; width: 38px; height: 48px; }
+.row-buttons .i { width: 19px; height: 19px; }
 .rows > .row:first-child [data-move="up"], .rows > .row:last-child [data-move="down"] { opacity: .3; }
 .rows-steps { counter-reset: step; }
-.row-step { counter-increment: step; grid-template-columns: 1fr; gap: 0; margin-bottom: .8rem; }
-.row-step .row-buttons { order: -1; justify-content: flex-end; align-items: center; }
-.row-step .row-buttons::before { content: counter(step); margin-right: auto; padding-left: 1rem; color: var(--link); font-weight: 800; }
-.row-step .row-buttons button { height: 2.6rem; width: 2.8rem; }
-.adders { display: flex; gap: 1.25rem; }
-.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; align-items: end; }
-.trio .field > span { font-size: .95rem; }
-/* Placing the photo on its plate. The square holds a round window. */
-.placer { display: grid; justify-items: center; gap: .6rem; margin: 0 0 1.4rem; }
-.placer-plate {
-  position: relative; width: 15rem; height: 15rem; border: .7rem solid #fffcf3; border-radius: 50%; overflow: hidden;
-  background: #fffcf3; box-shadow: 0 .9rem 1.8rem #0006; cursor: grab; touch-action: none; user-select: none;
-}
-.placer-plate:active { cursor: grabbing; }
-.placer-plate img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
-.placer input { width: 15rem; height: 2.5rem; margin: 0; accent-color: var(--act); }
-.placer .hint { max-width: 22rem; margin: 0; text-align: center; }
-.sources label { display: flex; align-items: center; gap: .9rem; min-height: 3.6rem; padding: 0 1.1rem; margin-top: .6rem; border-radius: 20px; background: var(--card); font-weight: 650; cursor: pointer; }
-.sources label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.sources .i { color: var(--link); }
-/* The app from the Home Screen: whoever has it needs no guide to it. */
-@media (display-mode: standalone) { .only-in-browser { display: none; } }
-@media (hover: hover) and (pointer: fine) { .sources .source-camera { display: none; } }
-.actions {
-  position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1.4fr; gap: .7rem;
-  margin: 0 -1rem; padding: .8rem 1rem max(.8rem, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--bg) 1rem);
-}
-.actions .button { min-height: 3.3rem; }
-.actions .button-plain { box-shadow: 0 0 0 1px var(--line); }
+.row-step { grid-template-columns: 30px minmax(0, 1fr) auto; counter-increment: step; }
+.row-step::before { content: counter(step); padding-top: 11px; color: var(--muted); font-weight: 700; }
 
 /* ---------- Values nobody has checked ---------- */
 
@@ -467,128 +457,149 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
    comes from the video a dotted one and the words that were said. */
 .unchecked:not(.row) { text-decoration: underline dashed var(--guess) 2px; text-underline-offset: .28em; }
 .unchecked.video:not(.row) { text-decoration: underline dotted var(--video) 3px; }
-.row.unchecked:not(.edited):not(:has(.mark :checked)) textarea { outline: 2px dashed var(--guess); outline-offset: -2px; }
-.row.unchecked.video:not(.edited):not(:has(.mark :checked)) textarea { outline: 3px dotted var(--video); outline-offset: -3px; }
+.row.unchecked:not(.edited):not(:has(.mark :checked)) { border: 2.5px dashed var(--guess); border-radius: 16px; background: var(--card); }
+.row.unchecked.video:not(.edited):not(:has(.mark :checked)) { border: 3px dotted var(--video); }
+.row.unchecked:not(.edited):not(:has(.mark :checked)) textarea { min-height: 40px; padding-block: 8px 0; background: none; }
+.row-step.unchecked:not(.edited):not(:has(.mark :checked))::before { padding: 8px 0 0 10px; }
 .quote { color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
-.ingredients .quote { font-size: .85em; }
-.mark .quote { font-weight: 400; }
-.mark:has(.quote) { padding-block: .3rem .6rem; line-height: 1.35; }
-.row.unchecked textarea:focus-visible { outline: 3px solid var(--focus) !important; }
-.mark { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; padding-left: 1rem; color: var(--muted); font-size: .95rem; font-weight: 600; }
+.ingredients .quote { font-size: 15px; }
+.mark { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 6px 0 12px; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.mark .quote { color: var(--ink); }
+.row-step .mark { padding-left: 42px; }
 .row.edited .mark { display: none; }
-.mark label { cursor: pointer; }
-.mark label span { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; padding: 0 .5rem; color: var(--link); font-weight: 700; }
-.mark :focus-visible + span { outline: 3px solid var(--focus); border-radius: .75rem; }
+.mark label { flex: none; margin-left: auto; cursor: pointer; }
+.mark label span { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--link); font-weight: 700; }
+.mark :focus-visible + span { outline: 3px solid var(--focus); border-radius: 12px; }
 /* Confirmed: the word is gone, and the button shows that it is done. */
 .mark:has(:checked) > span { display: none; }
-.mark :checked + span { color: var(--muted); padding-left: 0; }
-.mark label { flex: none; margin-left: auto; }
-.notice > p { margin: 0; }
-.notice > p + p { margin-top: .5rem; }
+.mark :checked + span { color: var(--muted); }
 
-.original { margin-top: 1.5rem; }
-.original summary { min-height: 2.75rem; display: flex; align-items: center; color: var(--link); font-weight: 700; cursor: pointer; }
-.original p, .original-panel p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.original-panel { max-height: 70vh; overflow: auto; padding-top: 0; }
-.original-panel header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 1.1rem 0 .8rem; background: var(--bg); }
-.original-panel h2 { margin: 0; }
-.actions-3 { grid-template-columns: 1fr 1fr 1.2fr; }
-.actions-3 .button { padding-inline: .5rem; }
+/* ---------- The picture of a recipe, in the form ---------- */
 
-/* ---------- Add, to review, trash ---------- */
+.extras { display: grid; align-content: start; gap: 14px; margin-top: 28px; }
+/* Moving the photo in the square picks what the cookbook shows. */
+.placer { display: grid; gap: 12px; }
+.placer:not([hidden]) + .no-pic { display: none; }
+.placer-pic { position: relative; width: 100%; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--soft); cursor: grab; touch-action: none; user-select: none; }
+.placer-pic:active { cursor: grabbing; }
+.placer-pic img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
+.placer input { width: 100%; height: 28px; margin: 0; accent-color: var(--act); }
+.placer .text-button { justify-self: start; }
+.sources label { display: flex; align-items: center; gap: 14px; min-height: 54px; text-align: left; cursor: pointer; }
+.sources label:first-of-type { margin-top: 8px; }
+.sources label:has(:focus-visible) { outline: 3px solid var(--focus); border-radius: 12px; }
+@media (hover: hover) and (pointer: fine) { .sources .source-camera { display: none; } }
 
-.paste { display: grid; gap: .8rem; }
-.paste label { margin: 0; }
-.paste textarea { field-sizing: content; width: 100%; min-height: 9rem; max-height: 60vh; padding: .8rem 1.1rem; border: 0; border-radius: 20px; background: var(--card); resize: none; }
-.upload { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; margin-bottom: .8rem; }
-.upload .hint, .paste .hint { margin: 0 .4rem; }
+.actions { position: sticky; z-index: 10; bottom: 0; display: flex; gap: 10px; margin: 24px -16px 0; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
+.actions .button:last-child { flex: 1; }
+:root:has(.page-form) { scroll-padding-bottom: 90px; } /* a line that someone goes to is not under them */
+
+@media (min-width: 900px) {
+  .form, .shop { max-width: 1000px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 56px; }
+  .extras { margin-top: 0; }
+  .actions { margin-inline: 0; padding: 14px 0; }
+  .actions .button:last-child { flex: none; }
+  .row-buttons, .row:focus-within .row-buttons { position: absolute; top: 0; right: 6px; display: flex; opacity: 0; }
+  .row:hover .row-buttons, .row:focus-within .row-buttons { opacity: 1; }
+  .row:hover textarea, .row:focus-within textarea { padding-right: 124px; }
+}
+
+/* ---------- Boxes under each other: adding, to review, settings, trash ---------- */
+
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.stack > .box { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 12px; }
+.stack .box > *, .stack form > * { max-width: 100%; }
+.heading { font: 600 22px/1.2 var(--title); }
+.box textarea { field-sizing: content; min-height: 9rem; max-height: 60vh; padding: 12px 14px; background: var(--bg); }
+.stack .box > label:not([class]) { font-weight: 700; }
+
+.links, .trash { display: grid; gap: 12px; }
+.link { display: flex; align-items: flex-start; gap: 14px; }
+.link.new { box-shadow: 0 0 0 2px var(--guess); }
+.link > .corgi { flex: none; width: 64px; }
+.link-text { flex: 1; min-width: 0; }
+.link-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.link small { display: block; font-size: 14px; }
+.link-pic { flex: none; width: 72px; height: 72px; border-radius: 12px; object-fit: cover; }
+.link-do { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.link-do:has(.button) { margin-top: 8px; }
+.waiting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .link-working > .corgi { animation: nod 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+  @keyframes nod { 50% { transform: rotate(7deg); } }
+}
+
+.trash li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.trash li > span { min-width: 0; overflow-wrap: anywhere; }
+.trash small { display: block; }
+.trash + .center, .empty + .center { margin-top: 28px; }
+.narrow > .muted { margin-bottom: 12px; }
+
+.upload { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 12px; width: 100%; }
 /* Without our script the browser's own file field shows. It is wider than a phone. */
 .upload .button { max-width: 100%; }
 .upload input { min-width: 0; }
 /* With our script, choosing a video sends it. */
 .upload.auto input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .upload.auto > button, .upload.busy > label { display: none; }
-.upload .button:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.upload-state { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: 1rem 1.1rem .4rem; border-radius: 20px; background: var(--card); }
-.upload-state[hidden] { display: none; }
-.upload-state progress { width: 100%; height: .7rem; accent-color: var(--act); }
+.upload-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; width: 100%; }
+.upload-state progress { width: 100%; height: 10px; accent-color: var(--act); }
 .upload-state button { margin-left: auto; }
-.waiting { margin-bottom: 1.2rem; }
-.or { display: flex; align-items: center; gap: 1rem; margin: 1.6rem 0; color: var(--muted); }
-.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
-.button-wide { width: 100%; }
 
-.links, .trash { margin: 0; padding: 0; list-style: none; }
-.link { margin-bottom: .9rem; padding: 1rem 1.1rem .5rem; border-radius: 20px; background: var(--card); }
-.link.new { box-shadow: 0 0 0 2px var(--guess); }
-.link-head { display: flex; align-items: center; gap: .9rem; }
-.link-head > div { min-width: 0; }
-.link-plate { display: grid; place-items: center; flex: none; width: 3.6rem; height: 3.6rem; border-radius: 50%; object-fit: cover; border: .2rem solid #fffcf3; background: #f1ecdc; color: #a99f84; }
-.link-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
-.link small { display: block; margin-top: .15rem; }
-.link-state { display: flex; align-items: flex-start; gap: .6rem; margin: .7rem 0 0; }
-.link-do { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 1.1rem; margin-top: .5rem; }
-.link-remove { margin-left: auto; }
-.spinner { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .2rem; border: .18rem solid var(--line); border-top-color: var(--link); border-radius: 50%; animation: turn 1s linear infinite; }
-@keyframes turn { to { rotate: 1turn; } }
+/* The app from the Home Screen: whoever has it needs no guide to it. */
+@media (display-mode: standalone) { .only-in-browser { display: none !important; } }
+.stack form { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 12px; width: 100%; }
+.stack .field { width: 100%; margin: 0; }
+.stack .field .hint { margin: 0 0 12px; }
+.stack .field input + .hint { margin: 6px 0 0; }
+.stack form + form { margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.stack .field input:not([type="radio"]) { background: var(--bg); }
+.stack .field input[aria-invalid] { box-shadow: inset 0 0 0 2px var(--danger); }
+.stack .notice { margin: 0; font-size: 15px; }
+.hint.danger { color: var(--danger); }
+.setting-saved { display: flex; align-items: center; gap: 6px; color: var(--link); font-weight: 700; }
 
-.trash small { display: block; }
-.card-box { margin-bottom: 1rem; padding: 1.1rem 1.2rem 1.2rem; border-radius: 20px; background: var(--card); }
-.card-box h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
-.card-box p { margin: 0; }
-.card-box p + p { margin-top: .5rem; }
-.card-box .button { margin-top: 1rem; }
-.card-box form + form { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
-.card-box h3 { margin: 0 0 .8rem; font-size: 1.05rem; }
-.card-box .text-button { margin-top: .4rem; text-align: left; }
-.card-box .field { margin: 0; }
-.card-box .field + .field { margin-top: 1rem; }
-.card-box h2 + form .field > legend { margin-top: .5rem; }
-.card-box .field > legend, .card-box .field > label { display: block; margin-bottom: .35rem; font: 750 1rem var(--title); }
-.card-box .hint { margin: .35rem 0 0; }
-.card-box .pills { margin-top: .7rem; }
-.card-box .notice { margin: 0 0 1rem; font-size: .95rem; }
-.card-box h3 + .hint, .card-box h2 + .hint, .setting-saved + .hint { margin: 0 0 1rem; }
-/* The box has the colour that fields and pills have on a page. */
-.card-box .field input:not([type="radio"]) { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
-.card-box .field input[aria-invalid] { box-shadow: inset 0 0 0 2px var(--danger); }
-.card-box .hint.danger { color: var(--danger); }
-.card-box .pill :not(:checked) + span { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
-.card-box .switch { padding: 0; background: none; box-shadow: none; }
-.card-box .switch input { flex: none; }
-.setting-saved { display: flex; align-items: center; gap: .3rem; color: var(--link); font-weight: 700; }
-.card-box .setting-saved { margin-bottom: .7rem; }
-.card-box .upload { justify-items: start; margin: 0; }
-.card-box .upload-state { justify-self: stretch; margin-top: 1rem; padding: 0; background: none; box-shadow: none; }
+/* The corgi choice: two pictures side by side, the chosen one outlined. */
+.stack .corgi-switch { grid-template-columns: 1fr 1fr; justify-items: stretch; }
+.corgi-switch label { position: relative; display: grid; justify-items: center; gap: 4px; padding: 14px 8px; border-radius: 16px; background: var(--bg); font-weight: 700; cursor: pointer; }
+.corgi-switch label:has(:checked) { outline: 3px solid var(--act); }
+.corgi-switch label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.corgi-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.corgi-switch .corgi { width: 72px; }
+.corgi-switch button { grid-column: 1 / -1; justify-self: start; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { transition: none !important; }
-  .spinner { animation-duration: 4s; }
-}
+.source { margin-top: 18px; }
+.source a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; }
 
 /* ---------- Shopping list ---------- */
 
-.shopping-recipe { margin: -.4rem 0 1rem; font-size: 1.1rem; }
-.shopping > .muted { margin: 0 0 .6rem; }
-.shopping-items { margin: 0 0 1.2rem; padding: 0; list-style: none; border-radius: 20px; background: var(--card); }
-.shopping-items li + li { border-top: 1px solid var(--line); }
-.shopping-items label { display: flex; align-items: center; gap: .85rem; min-height: 3.2rem; padding: .45rem 1.1rem; font-size: 1.1rem; line-height: 1.35; cursor: pointer; }
-.shopping-items input { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--act); }
-.shopping-items input:not(:checked) + span { color: var(--muted); text-decoration: line-through; }
-.shopping-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
-.button-share { padding-left: .7rem; }
-.button-share img { width: auto; height: 2.3rem; margin: -.3rem 0; }
+.shop .box-head { flex-wrap: nowrap; }
+.shop .box-head > .muted { flex: none; }
+.shop-recipe { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 6px 0; overflow-wrap: anywhere; }
+.shop-recipe img { flex: none; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
+.shop-items { margin-top: 8px; padding: 6px 16px; }
+.shop-items label { position: relative; display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 6px 0; line-height: 1.35; cursor: pointer; }
+.tick { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--act); color: var(--on-act); }
+.tick .i { width: 18px; height: 18px; stroke-width: 3; }
+.shop-items input:not(:checked) + .tick { background: none; box-shadow: inset 0 0 0 2px var(--outline); color: transparent; }
+.shop-items input:not(:checked) ~ span:last-child { color: var(--muted); }
+.shop-items :focus-visible + .tick { outline: 3px solid var(--focus); outline-offset: 2px; }
+.send { display: grid; align-content: start; gap: 12px; margin-top: 18px; }
+.send .flash { margin: 0; }
+.button-share { padding-left: 12px; }
+.button-share .corgi { width: auto; height: 42px; margin: -4px 0; }
 /* A little darker than Home Assistant's own darker blue: white text needs it. */
-.button-ha .i { width: 1.5em; height: 1.5em; }
-
-/* The corgi choice: two pictures side by side, the chosen one outlined. */
-.corgi-switch { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
-.corgi-switch label { position: relative; display: grid; justify-items: center; gap: .3rem; padding: .8rem .6rem; border-radius: 20px; background: var(--card); font-weight: 750; cursor: pointer; }
-.corgi-switch label:has(:checked), .corgi-switch label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.corgi-switch input { position: absolute; opacity: 0; pointer-events: none; }
-.corgi-switch img { width: 4.5rem; height: auto; }
-.corgi-switch button { grid-column: 1 / -1; }
-.corgi-switch [hidden] { display: none; }
-
-.trash .box, .waiting { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .button-ha { background: #0277bd; color: #fff; }
+.button-ha .i { width: 25px; height: 25px; }
+
+@media (min-width: 900px) {
+  .shop .two { grid-template-columns: minmax(0, 1fr) 300px; gap: 64px; }
+  .send { position: sticky; top: 32px; align-self: start; margin-top: 76px; }
+  .heading { font-size: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}

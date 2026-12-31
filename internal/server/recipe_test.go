@@ -255,6 +255,7 @@ func TestCorgiOverPicture(t *testing.T) {
 			t.Errorf("rating %q: %v, want %s", value, m, want)
 		}
 	}
+	do(h, "POST", at+"/rating", url.Values{"rating": {""}}, htmx)
 	wantText(t, body(t, h, at, map[string]string{"Cookie": "corgi=dango"}), `id="peek" src="/static/dango.svg`, `data-mood="/static/dango-happy.svg`)
 
 	without := mustSave(t, h, "/recipes", url.Values{"title": {"Tea"}})

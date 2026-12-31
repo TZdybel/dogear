@@ -83,7 +83,7 @@ func TestUnits(t *testing.T) {
 		}
 		wantText(t, body(t, h, at+"?servings=4", nil), c.twice...)
 		wantText(t, body(t, h, at+"?servings=4", htmx), c.twice...)
-		list := strings.ReplaceAll(body(t, h, at+"/shopping", nil), "\u00a0", " ")
+		list := strings.NewReplacer("\u00a0", " ", "<b>", "", "</b>", "").Replace(body(t, h, at+"/shopping", nil))
 		for _, text := range c.list {
 			text = strings.Trim(text, `"`)
 			wantText(t, list, `data-text="`+text+`"`, "<span>"+text+"</span>") // what is shared, and what is seen

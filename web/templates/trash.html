@@ -8,7 +8,7 @@
   <p class="muted">{{.Hint}}</p>
   <ul class="trash">{{range .Items}}
     <li class="box"><span><strong>{{.Title}}</strong><small class="muted">{{.Left}}</small></span>
-      <form method="post" action="/recipes/{{.ID}}/restore"><button class="button button-small" type="submit">{{t "restore"}}</button></form></li>{{end}}
+      <form method="post" action="/recipes/{{.ID}}/restore"><button class="button button-plain" type="submit">{{t "restore"}}</button></form></li>{{end}}
   </ul>
   {{else}}{{template "empty" (dict "Look" .Look "Text" (t "trash_empty"))}}{{end}}
   <p class="muted center">Dogear {{.Version}}</p>
@@ -23,12 +23,13 @@
   {{template "page-head" (dict "Title" (t "settings_title") "Back" "/" "OnTab" false)}}
   {{template "flash" .}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
-  {{if .BrowserOnly}}<section class="card-box" id="https">
+  <div class="stack">
+  {{if .BrowserOnly}}<section class="box" id="https">
     <h2>{{t "browser_only_title"}}</h2>
     <p>{{t "browser_only_text"}}</p>
-    <a class="button" href="https://github.com/TZdybel/dogear/blob/master/docs/https.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "browser_only_guide"}}</a>
+    <a class="button button-plain" href="https://github.com/TZdybel/dogear/blob/master/docs/https.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "browser_only_guide"}}</a>
   </section>{{end}}
-  <section class="card-box" id="language">
+  <section class="box" id="language">
     <h2>{{t "language_label"}}</h2>
     {{if eq .Saved "language"}}{{template "setting-saved"}}{{end}}
     <form method="post" action="/settings#language" autocomplete="off" data-choice>
@@ -41,7 +42,7 @@
       <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
     </form>
   </section>
-  <section class="card-box" id="units">
+  <section class="box" id="units">
     <h2>{{t "units_label"}}</h2>
     {{if eq .Saved "units"}}{{template "setting-saved"}}{{end}}
     <form method="post" action="/settings#units" autocomplete="off" data-choice>
@@ -54,7 +55,7 @@
       <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
     </form>
   </section>
-  <section class="card-box" id="shopping-list">
+  <section class="box" id="shopping-list">
     <h2>{{t "shopping_title"}}</h2>
     {{if eq .Saved "shopping-list"}}{{template "setting-saved"}}{{end}}
     <form method="post" action="/settings#shopping-list" autocomplete="off" data-choice>
@@ -70,7 +71,7 @@
       <button class="button button-small" type="submit">{{t "save"}}</button>
     </form>
   </section>
-  <section class="card-box" id="imports">
+  <section class="box" id="imports">
     <h2>{{t "imports_title"}}</h2>
     {{if eq .Saved "imports"}}{{template "setting-saved"}}{{end}}
     {{if .ImportsOff}}<p class="hint">{{t "imports_off"}}</p>{{end}}
@@ -79,26 +80,26 @@
       <button class="button button-small" type="submit">{{t "save"}}</button>
     </form>
   </section>
-  {{if .IPhone}}<section class="card-box only-in-browser" id="iphone">
+  {{if .IPhone}}<section class="box only-in-browser" id="iphone">
     <h2>{{t "iphone_title"}}</h2>
     <p>{{t "iphone_text"}}</p>
-    <a class="button" href="https://github.com/TZdybel/dogear/blob/master/docs/iphone.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "iphone_guide"}}</a>
+    <a class="button button-plain" href="https://github.com/TZdybel/dogear/blob/master/docs/iphone.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "iphone_guide"}}</a>
   </section>{{end}}
-  <section class="card-box">
+  <section class="box">
     <h2>{{t "corgi_title"}}</h2>
     <p>{{t "corgi_text"}}</p>
     <form class="corgi-switch" method="post" action="/settings/corgi" data-choice>
-      <label><input type="radio" name="corgi" value="tori"{{if eq .Look "tori"}} checked{{end}}><img src="{{asset "tori.svg"}}" alt="" width="72" height="80"><span>{{t "corgi_tori"}}</span></label>
-      <label><input type="radio" name="corgi" value="dango"{{if eq .Look "dango"}} checked{{end}}><img src="{{asset "dango.svg"}}" alt="" width="72" height="80"><span>{{t "corgi_dango"}}</span></label>
+      <label><input type="radio" name="corgi" value="tori"{{if eq .Look "tori"}} checked{{end}}><img class="corgi" src="{{asset "tori.svg"}}" alt="" width="152" height="172"><span>{{t "corgi_tori"}}</span></label>
+      <label><input type="radio" name="corgi" value="dango"{{if eq .Look "dango"}} checked{{end}}><img class="corgi" src="{{asset "dango.svg"}}" alt="" width="152" height="172"><span>{{t "corgi_dango"}}</span></label>
       <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>
     </form>
   </section>
-  <section class="card-box">
+  <section class="box">
     <h2>{{t "export_title"}}</h2>
     <p>{{t "export_text"}}</p>
     <a class="button" href="/export" download>{{template "icon" "download"}}{{t "export_button"}}</a>
   </section>
-  <section class="card-box">
+  <section class="box">
     <h2>{{t "copy_title"}}</h2>
     <p>{{t "copy_text"}}</p>
     <p>{{t "copy_undo"}}</p>
@@ -108,21 +109,22 @@
       {{template "upload-state" (t "copy_saving")}}
     </form>
   </section>
-  {{if .HasRecipes}}<section class="card-box" id="other-apps">
+  {{if .HasRecipes}}<section class="box" id="other-apps">
     <h2>{{t "export_recipes_title"}}</h2>
     <p>{{t "export_recipes_text"}}</p>
     <p>{{t "export_recipes_no_backup"}}</p>
     <a class="button" href="/export/recipes" download>{{template "icon" "download"}}{{t "export_recipes_button"}}</a>
   </section>{{end}}
-  <section class="card-box">
+  <section class="box">
     <h2>{{t "snapshots_title"}}</h2>
     <p>{{if .Snapshot}}{{t "snapshots_last" "Time" .Snapshot}}{{else}}{{t "snapshots_none"}}{{end}}</p>
   </section>
-  <section class="card-box">
+  <section class="box">
     <h2>{{t "versions_title"}}</h2>
     <p>Dogear {{.Version}}{{with .YTDLP}}<br>yt-dlp {{.}}{{end}}</p>
     <p><a href="https://github.com/TZdybel/dogear/blob/master/THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener noreferrer">{{t "licences_link"}}</a></p>
   </section>
+  </div>
 </main>
 </div>
 {{template "foot" .}}{{end}}
@@ -138,8 +140,7 @@
 <div class="page">
 {{template "bar" .}}
 <main>
-  {{template "empty-sad" (dict "Look" .Look "Text" .Text)}}
-  <p class="center"><a class="button" href="/">{{t "nav_recipes"}}</a></p>
-</main>
+  {{template "empty-sad" (dict "Look" .Look "Text" .Text "Do" (t "nav_recipes"))}}
+  </main>
 </div>
 {{template "foot" .}}{{end}}
