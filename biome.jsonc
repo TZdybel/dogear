@@ -1,8 +1,8 @@
 // Checks for the JavaScript of the app and the end-to-end tests:
-// npx @biomejs/biome@2.6.12 lint web/static/app.js e2e
+// npx @biomejs/biome@2.6.12 lint web/static/app.js web/static/sw.js e2e
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
-  "files": { "includes": ["web/static/app.js", "e2e/**/*.ts"] },
+  "files": { "includes": ["web/static/app.js", "web/static/sw.js", "e2e/**/*.ts"] },
   "linter": {
     "rules": {
       "style": { "useTemplate": "off" }, // a matter of taste

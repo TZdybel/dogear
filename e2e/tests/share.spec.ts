@@ -29,6 +29,39 @@ test.describe("from Android", () => {
   });
 });
 
+test.describe("the service worker, for which Chrome waits before it sends a link", () => {
+  test.use({ setup: { https: true, key: false } });
+
+  test("is there after the first page, and a shared link arrives @chromium-only", async ({ page, app }) => {
+    await page.goto("/");
+    const worker = await page.evaluate(async () => {
+      const { active, scope } = await navigator.serviceWorker.ready;
+      return { address: active?.scriptURL, scope };
+    });
+    expect(worker).toEqual({ address: `${app.url}/sw.js`, scope: `${app.url}/` });
+    // As Android does it: the form is sent as a page of the app.
+    await page.evaluate((text) => {
+      const form = document.createElement("form");
+      Object.assign(form, { method: "post", action: "/share" });
+      const field = document.createElement("input");
+      Object.assign(field, { name: "text", value: text });
+      form.append(field);
+      document.body.append(form);
+      form.submit();
+    }, post.tiktok);
+    await expect(page.getByText("Saved. You can close Dogear, the import goes on.")).toBeVisible();
+    await expect(page.locator(".link.new")).toContainText(post.tiktok);
+  });
+});
+
+test("no service worker without HTTPS", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  await page.goto("/");
+  await expect(page.locator(".logo")).toBeVisible();
+  expect(asked).not.toContain("/sw.js");
+});
+
 test("a text instead of a link, and nothing useful", async ({ page, app }) => {
   app.gemini.read("Tomato soup", soup.answer);
   await page.goto(String((await share(app, { text: soup.text })).headers.location));

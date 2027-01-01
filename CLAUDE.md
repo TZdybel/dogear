@@ -22,7 +22,7 @@ npx playwright test                                             # in e2e; add "r
 go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 uvx zizmor@1.33.1 .github
 shellcheck .github/*.sh .claude/scripts/*.sh
-npx @biomejs/biome@2.6.12 lint --error-on-warnings web/static/app.js e2e
+npx @biomejs/biome@2.6.12 lint --error-on-warnings web/static/app.js web/static/sw.js e2e
 npm --prefix e2e run check
 
 # After changing internal/store/queries.sql or a migration. CI runs the same with "diff".
@@ -91,7 +91,7 @@ The prompts and the checks in `internal/draft` belong together. `internal/ai/rul
 
 ### Web interface
 
-Server-rendered `html/template` files with a vendored htmx and plain CSS and JavaScript in `web/`; there is no build step. The Content-Security-Policy allows no inline scripts or styles, so everything goes into `web/static/app.js` and `app.css`.
+Server-rendered `html/template` files with a vendored htmx and plain CSS and JavaScript in `web/`; there is no build step. The Content-Security-Policy allows no inline scripts or styles, so everything goes into `web/static/app.js` and `app.css`. `sw.js` is a service worker that does nothing: without one, Chrome on Android waits five seconds before it sends a shared link. Phones keep it, so don't remove it or make it handle requests without need.
 
 The tests in `e2e` use the app like a person: `e2e/README.md` explains how. **After a change to `web/`, to interface text, or to what a page shows or a form does, run them, and add one if people can do something new.** On GitHub they run only before a release, so nobody else finds the mistake earlier. They start the real program with a made-up Gemini, yt-dlp and Home Assistant. Only for links to websites does the program need a difference: the build tag `e2e`, with which `internal/fetch/adapt_e2e.go` leads every name to a made-up website. Nothing else may have this tag, and the image is built without it.
 

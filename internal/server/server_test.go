@@ -456,6 +456,22 @@ func TestManifest(t *testing.T) {
 	}
 }
 
+// TestServiceWorker: it counts for all of Dogear only from the top folder, and
+// browsers take no other type. A handler for requests would be a decision of its
+// own: it can slow down every page and stays on the phones.
+func TestServiceWorker(t *testing.T) {
+	rec := do(newTestServer(t), "GET", "/sw.js", nil, nil)
+	if ct := rec.Header().Get("Content-Type"); rec.Code != http.StatusOK || !strings.HasPrefix(ct, "text/javascript") {
+		t.Errorf("got %d, %q", rec.Code, ct)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+		t.Errorf("Cache-Control %q", got)
+	}
+	if strings.Contains(rec.Body.String(), "addEventListener") {
+		t.Error("the service worker handles events")
+	}
+}
+
 func TestStaticFiles(t *testing.T) {
 	h := newTestServer(t)
 	for _, p := range []string{"/static/app.css", "/static/app.js", "/static/htmx.min.js"} {

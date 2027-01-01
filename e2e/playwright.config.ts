@@ -1,8 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 import type { Options } from "./support/test.ts";
 
-// For coverage.ts: a page that is left stays in the same process, which knows what ran.
-const launchOptions = process.env.DOGEAR_E2E_COVER ? { args: ["--process-per-site"] } : {};
+const launchOptions = { args: [
+  // ignoreHTTPSErrors doesn't count for service workers.
+  "--ignore-certificate-errors",
+  // For coverage.ts: a page that is left stays in the same process, which knows what ran.
+  ...(process.env.DOGEAR_E2E_COVER ? ["--process-per-site"] : []),
+] };
 
 // How the tests work is in README.md.
 export default defineConfig<Options>({

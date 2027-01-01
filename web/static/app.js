@@ -780,6 +780,13 @@ function setUpShopping() {
   });
 }
 
+// Chrome sends a shared link at once only to apps with a service worker: see sw.js.
+// Without HTTPS there is no sharing and no manifest. If the browser refuses, as with a
+// certificate that it doesn't trust, sharing is only slower.
+function setUpWorker() {
+  if ($("link[rel=manifest]")) navigator.serviceWorker?.register("/sw.js").catch(() => { /* ignored */ });
+}
+
 // Messages such as "saved" come with the address. Take them out of it, so
 // that reloading or coming back doesn't repeat them.
 function tidyAddress() {
@@ -802,3 +809,4 @@ setUpBackLink();
 setUpForm();
 setUpUpload();
 setUpShopping();
+setUpWorker();

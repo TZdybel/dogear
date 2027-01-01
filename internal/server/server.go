@@ -206,6 +206,11 @@ func New(opts Options) (http.Handler, error) {
 	// The address in a Shortcut is typed by hand, and "/share" is easily forgotten.
 	save("POST /{$}", (*server).handleShare)
 	handle("GET /manifest.webmanifest", (*server).handleManifest)
+	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		// Not under /static/, because a service worker counts only for its own folder.
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFileFS(w, r, static, "sw.js")
+	})
 	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(http.FileServerFS(static))))
 	handle("GET /", (*server).handleUnknown)
 
