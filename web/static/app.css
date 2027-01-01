@@ -657,7 +657,7 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
 .shop-recipe { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 6px 0; overflow-wrap: anywhere; }
 .shop-recipe img { flex: none; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
 .shop-items { margin-top: 8px; padding: 6px 16px; }
-.shop-items:not(:has(li)) { display: none; }
+.shop-items:not(:has(li:not([hidden]))) { display: none; }
 .shop-items li { display: flex; align-items: center; gap: 14px; }
 .shop-items label { position: relative; display: flex; flex: 1; min-width: 0; overflow-wrap: anywhere; align-items: center; gap: 14px; min-height: 54px; padding: 6px 0; line-height: 1.35; cursor: pointer; }
 .tick { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--act); color: var(--on-act); }

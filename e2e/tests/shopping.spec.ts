@@ -6,7 +6,7 @@ const write = (app: Dogear) => app.write({
   title: "Apple pie", servings: 4,
   ingredients: ["Dough:", "300 g flour", "100 g butter (cold)", "Topping:", "50 g butter", "2 eggs", "250 g ground beef (5% fat)", "1 pinch salt", "100 ml water"],
 });
-const items = (page: Page) => page.locator(".shop-items li");
+const items = (page: Page) => page.locator(".shop-items li:visible");
 const count = (page: Page) => page.locator("#shopping-count strong");
 
 test("the list of a recipe @desktop", async ({ page, app }) => {
@@ -89,6 +89,19 @@ test("change and remove lines of one list @desktop", async ({ page, app }) => {
   await expectList(items(page), "6 egg yolks", "6 egg whites", "300 g flour", "50 g sugar", "1 pinch salt");
 });
 
+test("the tick of a line that is open counts", async ({ page, app }) => {
+  const id = await app.write({ title: "Dough", ingredients: ["300 g flour", "100 g butter"] });
+  await page.goto(`/recipes/${id}/shopping`);
+  const flour = items(page).first();
+  await flour.getByRole("button", { name: "Edit" }).click();
+  await flour.getByRole("textbox").fill("400 g flour");
+  await flour.locator(".tick").click();
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expectList(items(page), "400 g flour", "100 g butter");
+  await expect(flour.getByRole("checkbox")).not.toBeChecked();
+  await expect(count(page)).toHaveText("1/2");
+});
+
 // The WebKit of these tests keeps nothing of a form, not even the ticks.
 test("a changed list is still there after going back to it @chromium-only", async ({ page, app }) => {
   const id = await write(app);
@@ -96,9 +109,19 @@ test("a changed list is still there after going back to it @chromium-only", asyn
   await items(page).filter({ hasText: "eggs" }).getByRole("button", { name: "Edit" }).click();
   await items(page).getByRole("textbox").fill("10 eggs, large");
   await items(page).getByRole("textbox").press("Enter");
+  // The lines below a removed one keep their own ticks.
+  await items(page).filter({ hasText: "butter" }).getByRole("button", { name: "Edit" }).click();
+  await items(page).getByRole("button", { name: "Remove" }).click();
+  await expect(items(page).filter({ hasText: "eggs" }).getByRole("button", { name: "Edit" })).toBeFocused();
+  // One that is empty when someone leaves is removed as well.
+  await items(page).filter({ hasText: "flour" }).getByRole("button", { name: "Edit" }).click();
+  await items(page).getByRole("textbox").fill("");
   await page.goto("/");
   await page.goBack();
-  await expectList(items(page), "300 g flour", "150 g butter", "10 eggs, large", "250 g ground beef, 5% fat", "1 pinch salt", "100 ml water");
+  await expectList(items(page), "10 eggs, large", "250 g ground beef, 5% fat", "1 pinch salt", "100 ml water");
+  await expect(items(page).getByRole("checkbox", { checked: true })).toHaveCount(2);
+  for (const text of ["eggs", "beef"]) await expect(items(page).filter({ hasText: text }).getByRole("checkbox")).toBeChecked();
+  await expect(count(page)).toHaveText("2/4");
 });
 
 test("all lines removed, and a very long one", async ({ page, app }) => {

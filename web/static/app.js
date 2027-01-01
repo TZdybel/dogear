@@ -652,10 +652,15 @@ async function copyText(text) {
 // What a line of the shopping list says now.
 const lineText = (row) => $("textarea", row).value.replace(/\s+/g, " ").trim();
 
-// The words beside the tick follow the field. The amount stays bold, as far as it
+// The words beside the tick follow the field. An empty field means that the line was
+// removed. It stays in the form, hidden: coming back to the page, browsers fill the
+// fields by their order, and would tick the wrong lines if one were gone.
+// The amount stays bold, as far as it
 // can be told without knowing all units: a number, and the unit that was there before.
 function showLine(row) {
   const words = $("label > span:last-child", row), text = lineText(row);
+  row.hidden = !text;
+  if (!text) $("input[name=item]", row).checked = false;
   if (!text || words.textContent.replace(/\s+/g, " ").trim() === text) return;
   const unit = $("b", words)?.textContent.replace(/^[^\p{L}]+/u, "") ?? "";
   let end = text.match(/^~?[\d.,/–¼½¾⅓⅔⅛⅜⅝⅞-]+(?= )/)?.[0].length ?? 0;
@@ -669,6 +674,7 @@ function showLine(row) {
 // opening the list again brings everything back.
 function setUpLines(form, tell) {
   let open = null, before = ""; // the line that someone writes in, and how it was
+  let chosen = false; // whether they used its tick meanwhile
   for (const button of form.querySelectorAll("[data-edit]")) button.hidden = false;
 
   function swap(row, writing) {
@@ -680,6 +686,7 @@ function setUpLines(form, tell) {
     const field = $("textarea", row);
     open = row;
     before = lineText(row);
+    chosen = false;
     swap(row, true);
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
@@ -687,21 +694,16 @@ function setUpLines(form, tell) {
   function finish(stay) {
     if (!open) return;
     const row = open, text = lineText(row);
-    if (!text) { remove(stay); return; }
     open = null;
     $("textarea", row).value = text;
-    if (text !== before) $("input[name=item]", row).checked = true; // nobody rewrites what they won't buy
+    if (text !== before && !chosen) $("input[name=item]", row).checked = true; // nobody rewrites what they won't buy
     showLine(row);
     swap(row, false);
-    if (stay) $("[data-edit]", row).focus();
     tell();
-  }
-  function remove(stay) {
-    const next = open.nextElementSibling ?? open.previousElementSibling;
-    open.remove();
-    open = null;
-    if (stay) (next ? $("[data-edit]", next) : $("[data-share]", form)).focus();
-    tell();
+    if (!stay) return;
+    const left = [...form.querySelectorAll("li")].filter((other) => !other.hidden || other === row), at = left.indexOf(row);
+    const next = text ? row : left[at + 1] ?? left[at - 1];
+    (next ? $("[data-edit]", next) : $("[data-share]", form)).focus();
   }
 
   // Only a tap ends the writing, not that the cursor left: the page would move away
@@ -711,8 +713,11 @@ function setUpLines(form, tell) {
   form.addEventListener("click", (e) => {
     const button = e.target.closest("button");
     if (button && "edit" in button.dataset) start(button.closest("li"));
-    else if (button && "remove" in button.dataset) remove(true);
+    else if (button && "remove" in button.dataset) { $("textarea", open).value = ""; finish(true); }
   });
+  form.addEventListener("change", (e) => { if (e.target.name === "item" && open?.contains(e.target)) chosen = true; });
+  // Coming back, the browser ticks and fills the fields as before.
+  window.addEventListener("pageshow", () => { finish(false); form.querySelectorAll("li").forEach(showLine); tell(); });
   form.addEventListener("beforeinput", (e) => {
     if (e.inputType !== "insertLineBreak" && e.inputType !== "insertParagraph") return;
     e.preventDefault();
@@ -735,12 +740,9 @@ function setUpShopping() {
   const share = form && $("[data-share]", form);
   if (!share) return;
   const count = $("#shopping-count"), number = $("strong", count);
-  const boxes = () => [...form.querySelectorAll("input[name=item]")];
+  const boxes = () => [...form.querySelectorAll("li:not([hidden]) input[name=item]")];
   const tell = () => { number.textContent = boxes().filter((box) => box.checked).length + "/" + boxes().length; };
   form.addEventListener("change", tell);
-  const rows = () => [...form.querySelectorAll(".shop-items li")];
-  // Coming back, the browser ticks and fills the fields as before.
-  window.addEventListener("pageshow", () => { rows().forEach(showLine); tell(); });
   tell();
   count.hidden = false;
   setUpLines(form, tell);

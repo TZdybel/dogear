@@ -205,7 +205,7 @@ func TestTurkey(t *testing.T) {
 		{"pl", "pierś z indyka, piersi z indyka, pierś indyka, pierś indycza", 800},
 		{"pl", "filet z indyka, filety z indyka, filet z piersi indyka, filety z piersi indyka", 200},
 		{"en", "turkey breast, turkey breasts, boneless skinless turkey breast", 800},
-		{"en", "turkey breast fillet, turkey breast fillets, turkey fillet, turkey fillets, skinless turkey breast fillets", 200},
+		{"en", "turkey breast fillet, turkey breast fillets, turkey fillet, turkey fillets, skinless turkey breast fillets, fillet of turkey breast, fillets of turkey", 200},
 	} {
 		for name := range strings.SplitSeq(c.names, ", ") {
 			r := recipe(nil, ing(name, "", 2, ""), ing(name, "g", 500, ""))
