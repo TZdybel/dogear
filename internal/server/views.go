@@ -101,12 +101,12 @@ type nutritionView struct {
 	PerServing bool
 	Kcal       int
 	Nutrients  []nutrientView
-	Unchecked  bool   // some amounts are guessed or from the video
-	Skipped    string // names of what is not counted
-	Waiting    string // names of what the AI will be asked about
-	Lines      []nutritionLine
-	Author     string // the calories as the author wrote them
-	Swap       bool   // sent to replace the one on the page
+	Unchecked  bool            // some amounts are guessed or from the video
+	Skipped    string          // names of what is not counted
+	Waiting    string          // names of what the AI will be asked about
+	Lines      []nutritionLine // at the scale of the page
+	Author     string          // the calories as the author wrote them
+	Swap       bool            // sent to replace the one on the page
 }
 
 // nutrientView is protein, fat or carbohydrates. Share is its part of the calories
@@ -119,14 +119,16 @@ type nutrientView struct {
 // Partial reports whether something that matters is missing from the estimate.
 func (v nutritionView) Partial() bool { return v.Shown && (v.Skipped != "" || v.Waiting != "") }
 
+// nutritionLine is an ingredient as the list of ingredients shows it.
 type nutritionLine struct {
-	Name        string
-	Grams, Kcal int
+	ingredientView
+	Kcal int
 }
 
-// fill rounds an estimate. asks is false if there is no AI to ask. An
-// estimate for the whole recipe is multiplied by times, as its amounts are.
-func (v *nutritionView) fill(e nutrition.Estimate, asks bool, times float64) {
+// fill rounds an estimate. asks is false if there is no AI to ask. The lines, and
+// an estimate for the whole recipe, are multiplied by factor, as the amounts of the
+// page are. show writes an ingredient as the page does.
+func (v *nutritionView) fill(e nutrition.Estimate, asks bool, factor float64, show func(store.Ingredient) ingredientView) {
 	skipped := e.Skipped
 	if asks {
 		v.Waiting = names(e.Unknown)
@@ -136,7 +138,8 @@ func (v *nutritionView) fill(e nutrition.Estimate, asks bool, times float64) {
 	if !e.Enough {
 		return
 	}
-	if e.PerServing || times <= 0 {
+	times := factor
+	if e.PerServing {
 		times = 1
 	}
 	round := func(n float64) int { return int(math.Round(n * times)) }
@@ -147,7 +150,7 @@ func (v *nutritionView) fill(e nutrition.Estimate, asks bool, times float64) {
 		{"protein", "meat", round(e.Total.Protein), part[0]}, {"fat", "drop", round(e.Total.Fat), part[1]}, {"carbs", "wheat", round(e.Total.Carbs), part[2]},
 	}
 	for _, l := range e.Lines {
-		v.Lines = append(v.Lines, nutritionLine{l.Name, round(l.Grams), round(l.Kcal)})
+		v.Lines = append(v.Lines, nutritionLine{show(l.Ingredient), int(math.Round(l.Kcal * factor))})
 	}
 }
 

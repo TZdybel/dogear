@@ -52,7 +52,7 @@ type Estimate struct {
 
 // Line is one ingredient that was counted, in the whole recipe.
 type Line struct {
-	Name  string
+	store.Ingredient
 	Grams float64
 	Kcal  float64
 	AI    bool // the AI gave the values or the weight
@@ -85,7 +85,7 @@ func Of(r *store.Recipe, foods Foods, lines *ingredient.Language) Estimate {
 				}
 				v := Values{f.Kcal, f.Protein, f.Fat, f.Carbs}.times(grams / 100)
 				e.Total = e.Total.plus(v)
-				e.Lines = append(e.Lines, Line{Name: name, Grams: grams, Kcal: v.Kcal, AI: f.Model != ""})
+				e.Lines = append(e.Lines, Line{Ingredient: i, Grams: grams, Kcal: v.Kcal, AI: f.Model != ""})
 				e.Unchecked = e.Unchecked || i.Source.Unchecked() && v.Kcal > 0
 			}
 		}

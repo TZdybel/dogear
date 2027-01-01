@@ -60,7 +60,8 @@ You have to be in your home network, unless you use
 - **Nutrition** on a recipe page is an estimate of calories, protein, fat and
   carbohydrates, for one serving or, without a number of servings, for the whole
   recipe. The rings show how much of the calories comes from each of the three. *How this
-  was calculated* shows every ingredient. It is no dietary advice.
+  was calculated* shows every ingredient in the amounts of the recipe, also for more or
+  fewer servings. It is no dietary advice.
 - If something is missing from this estimate, its ring is dashed, the word *Incomplete*
   stands in place of *Calories*, and a box says what is missing. Foods that Dogear doesn't
   know are looked up by the AI, usually within a minute. Without a key for the AI they

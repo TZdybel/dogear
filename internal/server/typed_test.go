@@ -91,7 +91,7 @@ func TestTypedCups(t *testing.T) {
 	work(t, st, f, store.FoodKey{Language: "en", Name: "kale chips", Unit: "ml"})
 	// 480 ml × 0.1 g × 5 kcal
 	page := body(t, h, at, nil)
-	wantText(t, page, `kale chips <span class="muted">48 g</span> – <b>240 kcal</b>`)
+	wantText(t, page, "480\u00a0ml kale chips – <b>240 kcal</b>")
 	if strings.Contains(page, "still looking up") {
 		t.Error("the answer does not count")
 	}

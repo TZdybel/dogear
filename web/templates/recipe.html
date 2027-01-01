@@ -84,8 +84,9 @@
 {{end}}
 
 {{/* Sent when the scale changes: the ingredients, and an estimate for the
-     whole recipe, which changes with them, also among the facts. */}}
-{{define "recipe-scaled"}}{{template "ingredients" .}}{{if not .Servings.Stated}}{{template "nutrition" .Nutrition}}{{template "facts" .}}{{end}}{{end}}
+     whole recipe, which changes with them, also among the facts. In an estimate for
+     one serving only the lines change. */}}
+{{define "recipe-scaled"}}{{template "ingredients" .}}{{if not .Servings.Stated}}{{template "nutrition" .Nutrition}}{{template "facts" .}}{{else if .Nutrition.Shown}}{{template "nutrition-lines" (dict "Lines" .Nutrition.Lines "Swap" true)}}{{end}}{{end}}
 
 {{/* A ring is a share of the calories. An estimate that lacks something looks
      different at once: a dashed ring, another word and a box that says what. */}}
@@ -108,11 +109,15 @@
   {{if .Shown}}
   <details><summary>{{t "nutrition_how"}}</summary>
     <p>{{t "nutrition_how_text"}}</p>
-    <ul>{{range .Lines}}<li>{{.Name}} <span class="muted">{{.Grams}} g</span> – <b>{{.Kcal}} kcal</b></li>{{end}}</ul>
+    {{template "nutrition-lines" (dict "Lines" .Lines "Swap" false)}}
   </details>
   {{end}}
 </section>
 {{end}}{{end}}
+
+{{/* The same words and amounts as in the list of ingredients, without the
+     remarks. Swap is for sending them alone. */}}
+{{define "nutrition-lines"}}<ul id="nutrition-lines"{{if .Swap}} hx-swap-oob="true"{{end}}>{{range .Lines}}<li>{{with .Before}}{{.}} {{end}}{{if eq .Mark "guessed"}}~{{end}}{{with .Amount}}{{.}} {{end}}{{with .After}}{{.}} {{end}}– <b>{{.Kcal}} kcal</b></li>{{end}}</ul>{{end}}
 
 {{define "unchecked-word"}}{{if eq . "guessed"}} <small class="muted">({{t "guessed"}})</small>{{else if eq . "video"}} <small class="muted">({{t "from_video"}})</small>{{end}}{{end}}
 

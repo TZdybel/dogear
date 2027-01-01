@@ -94,22 +94,22 @@ test("write notes", async ({ page, app }) => {
 });
 
 test("nutrition for one serving, and how it was calculated", async ({ page, app }) => {
-  const id = await app.write({ title: "Dough", servings: 4, ingredients: ["400 g flour", "100 g butter"] });
+  const id = await app.write({ title: "Dough", servings: 4, ingredients: ["400 g flour", "100 g butter (soft)", "50 ml olive oil", "2 eggs"] });
   await page.goto(`/recipes/${id}`);
   const section = page.locator("#nutrition-section");
   await expect(section).toContainText("Estimate for one serving.");
   const kcal = Number((await section.locator(".kcal b").innerText()).replace(/\D/g, ""));
-  expect(kcal).toBeGreaterThan(450);
-  expect(kcal).toBeLessThan(650);
+  expect(kcal).toBe(680);
   const shares = (await section.locator("em").allInnerTexts()).map((t) => Number.parseInt(t, 10));
   expect(shares).toHaveLength(3);
   expect(Math.abs(shares.reduce((a, b) => a + b, 0) - 100)).toBeLessThanOrEqual(2);
   await section.getByText("How this was calculated").click();
-  await expect(section.locator("details li")).toHaveCount(2);
-  await expect(section.locator("details li").first()).toContainText("flour 400 g");
-  // More servings don't change what is in one.
+  const lines = section.locator("details li");
+  await expectList(lines, "400 g flour – 1456 kcal", "100 g butter – 717 kcal", "50 ml olive oil – 404 kcal", "2 eggs – 143 kcal");
+  // More servings don't change what is in one, only how much of everything there is. The list stays open.
   await page.getByRole("link", { name: "More servings" }).click();
   await expect(page.locator("output")).toHaveText("5 servings");
+  await expectList(lines, "500 g flour – 1820 kcal", "125 g butter – 896 kcal", "63 ml olive oil – 504 kcal", "2½ eggs – 179 kcal");
   await expect(section.locator(".kcal b")).toContainText(String(kcal));
 });
 

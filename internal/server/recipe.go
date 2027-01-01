@@ -148,10 +148,13 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	}
 	view := s.view(r.Context(), recipe, sc, s.set.Units)
 	lines := s.lines(recipe.Language)
+	show := func(i store.Ingredient) ingredientView {
+		return ingredientView{Line: lines.Format(lines.Show(i.Parts, view)), Mark: amountMark(i.Source), Quote: i.Quote}
+	}
 	for _, sec := range recipe.Sections {
 		v := sectionView{Name: sec.Name}
 		for _, i := range sec.Ingredients {
-			v.Items = append(v.Items, ingredientView{Line: lines.Format(lines.Show(i.Parts, view)), Mark: amountMark(i.Source), Quote: i.Quote})
+			v.Items = append(v.Items, show(i))
 		}
 		p.Sections = append(p.Sections, v)
 	}
@@ -167,7 +170,7 @@ func (s *server) handleRecipe(w http.ResponseWriter, r *http.Request) {
 	if foods, err := s.Store.Foods(r.Context()); err != nil {
 		s.Logger.Error("loading foods", "err", err)
 	} else {
-		p.Nutrition.fill(nutrition.Of(recipe, foods, lines), s.Wake != nil, sc.times)
+		p.Nutrition.fill(nutrition.Of(recipe, foods, lines), s.Wake != nil, sc.factor(), show)
 	}
 	if n := p.Nutrition; n.Shown {
 		name := t.T("kcal")

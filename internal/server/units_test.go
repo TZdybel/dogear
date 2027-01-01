@@ -41,7 +41,6 @@ func TestUnits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	how := []string{`mąka <span class="muted">300 g</span> – <b>1092 kcal</b>`, `mleko <span class="muted">258 g</span>`}
 	calories := kcal(t, body(t, h, at, nil))
 	const note = "Amounts in the steps are as written."
 	for _, c := range []struct {
@@ -52,18 +51,18 @@ func TestUnits(t *testing.T) {
 	}{
 		{
 			units:     "metric",
-			page:      []string{"<b>300\u00a0g</b> mąki", "(2\u00a0szklanki)", "<b>250\u00a0ml</b> mleka", "(1\u00a0szklanka)", "<b>225\u00a0g</b> masła", "(8\u00a0uncji)", "<b>2</b> jajka", "(400\u00a0g)", "<b>7\u00a0g</b> drożdży", "Piecz w 180°C, forma 24 cm.", "Dodaj 100 g mąki.", "Dopiecz w 205°C."},
+			page:      []string{"<b>300\u00a0g</b> mąki", "(2\u00a0szklanki)", "<b>250\u00a0ml</b> mleka", "(1\u00a0szklanka)", "<b>225\u00a0g</b> masła", "(8\u00a0uncji)", "<b>2</b> jajka", "(400\u00a0g)", "<b>7\u00a0g</b> drożdży", "Piecz w 180°C, forma 24 cm.", "Dodaj 100 g mąki.", "Dopiecz w 205°C.", "<li>300\u00a0g mąki – <b>1092 kcal</b></li>", "<li>250\u00a0ml mleka – <b>157 kcal</b></li>"},
 			pageLacks: []string{note},
-			twice:     []string{"<b>600\u00a0g</b> mąki", "(4\u00a0szklanki)", "<b>500\u00a0ml</b> mleka", "(2\u00a0szklanki)", "(16\u00a0uncji)", "(800\u00a0g)"},
+			twice:     []string{"<b>600\u00a0g</b> mąki", "(4\u00a0szklanki)", "<b>500\u00a0ml</b> mleka", "(2\u00a0szklanki)", "(16\u00a0uncji)", "(800\u00a0g)", "<li>600\u00a0g mąki – <b>2184 kcal</b></li>"},
 			list:      []string{`"600 g mąki"`, `"250 ml mleka"`, `"225 g masła"`, `"2 jajka"`, `"1 puszka pomidorów"`, `"7 g drożdży"`},
 			listLacks: []string{"szklank", "(8 uncji)", "(400 g)"},
 			sent:      []string{"mąka|600 g", "mleko|250 ml", "masło|225 g", "jajko|2 sztuki", "pomidory|1 puszka", "drożdże|7 g"},
 		},
 		{
 			units:     "imperial",
-			page:      []string{"<b>10½\u00a0uncji</b> mąki", "(2\u00a0szklanki)", "<b>8½\u00a0uncji płynu</b> mleka", "(1\u00a0szklanka)", "<b>8\u00a0uncji</b> masła", "<b>2</b> jajka", "(400\u00a0g)", "<b>7\u00a0g</b> drożdży", "Piecz w 350°F, forma 24 cm.", "Dodaj 100 g mąki.", "Dopiecz w 400°F.", note},
+			page:      []string{"<b>10½\u00a0uncji</b> mąki", "(2\u00a0szklanki)", "<b>8½\u00a0uncji płynu</b> mleka", "(1\u00a0szklanka)", "<b>8\u00a0uncji</b> masła", "<b>2</b> jajka", "(400\u00a0g)", "<b>7\u00a0g</b> drożdży", "Piecz w 350°F, forma 24 cm.", "Dodaj 100 g mąki.", "Dopiecz w 400°F.", note, "<li>10½\u00a0uncji mąki – <b>1092 kcal</b></li>", "<li>8½\u00a0uncji płynu mleka – <b>157 kcal</b></li>"},
 			pageLacks: []string{"(8\u00a0uncji)"},
-			twice:     []string{"<b>21\u00a0uncji</b> mąki", "(4\u00a0szklanki)", "<b>17\u00a0uncji płynu</b> mleka", "<b>1\u00a0funt</b> masła"},
+			twice:     []string{"<b>21\u00a0uncji</b> mąki", "(4\u00a0szklanki)", "<b>17\u00a0uncji płynu</b> mleka", "<b>1\u00a0funt</b> masła", "<li>21\u00a0uncji mąki – <b>2184 kcal</b></li>"},
 			list:      []string{`"21 uncji mąki"`, `"8½ uncji płynu mleka"`, `"8 uncji masła"`, `"1 puszka pomidorów"`, `"7 g drożdży"`},
 			listLacks: []string{"szklank", "(8 uncji)", "(400 g)"},
 			sent:      []string{"mąka|21 uncji", "mleko|8½ uncji płynu", "masło|8 uncji", "jajko|2 sztuki", "pomidory|1 puszka", "drożdże|7 g"},
@@ -72,7 +71,7 @@ func TestUnits(t *testing.T) {
 		change(t, h, url.Values{"units": {c.units}}, "units")
 		wantText(t, body(t, h, "/settings?saved=units", nil), `name="units" value="`+c.units+`" checked`, "Saved")
 		page := unmarked(body(t, h, at, nil))
-		wantText(t, page, append(c.page, how...)...)
+		wantText(t, page, c.page...)
 		if got := kcal(t, page); got != calories {
 			t.Errorf("%s: %d kcal, want %d", c.units, got, calories)
 		}
