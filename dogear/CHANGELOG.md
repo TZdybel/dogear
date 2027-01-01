@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.0
+## 1.8.1
 
 **Before this update:** make a Home Assistant backup, because it changes the database and an
 older version can't open it afterwards.
@@ -24,6 +24,8 @@ Changed:
 
 - **Shared links arrive sooner** on Android: Dogear no longer waits about five seconds
   before it takes a link.
+
+Version 1.8.0 was never published: a test stopped it. Everything planned for it is here.
 
 ## 1.7.0
 
