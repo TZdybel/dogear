@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # yt-dlp reads TikTok and Instagram posts. "go run ./tools/ytdlp" updates the
 # version and both checksums. The unpacked build starts faster than the single
 # file, which unpacks itself at every start.
-FROM --platform=$BUILDPLATFORM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ytdlp
+FROM --platform=$BUILDPLATFORM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS ytdlp
 ARG TARGETARCH
 ARG YTDLP_VERSION=2026.12.12
 ARG YTDLP_SHA256_AMD64=37490532c844b62736f0625b355ef7af7f9006ffc7a7fcb51a4a0edd07294367
@@ -41,7 +41,7 @@ RUN apt-get update \
  && echo "$YTDLP_VERSION" > /out/yt-dlp/VERSION \
  && chmod -R a+rX /out/yt-dlp && chmod a+x /out/yt-dlp/yt-dlp
 
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS base
 # Debian security fixes released since the base image was built, and CA
 # certificates for Let's Encrypt and the APIs of the DNS services.
 RUN apt-get update \
