@@ -655,8 +655,8 @@ const lineText = (row) => $("textarea", row).value.replace(/\s+/g, " ").trim();
 // The words beside the tick follow the field. An empty field means that the line was
 // removed. It stays in the form, hidden: coming back to the page, browsers fill the
 // fields by their order, and would tick the wrong lines if one were gone.
-// The amount stays bold, as far as it
-// can be told without knowing all units: a number, and the unit that was there before.
+// The amount stays bold, as far as it can be told without knowing all units: a number, and
+// the unit that was there before or one that is the same in all languages.
 function showLine(row) {
   const words = $("label > span:last-child", row), text = lineText(row);
   row.hidden = !text;
@@ -665,33 +665,44 @@ function showLine(row) {
   const unit = $("b", words)?.textContent.replace(/^[^\p{L}]+/u, "") ?? "";
   let end = text.match(/^~?[\d.,/–¼½¾⅓⅔⅛⅜⅝⅞-]+(?= )/)?.[0].length ?? 0;
   if (end && unit && text.startsWith(unit + " ", end + 1)) end += 1 + unit.length;
+  else if (end) end += text.slice(end).match(/^ (?:g|dag|kg|ml|l|oz|lb)(?= )/)?.[0].length ?? 0;
   const amount = document.createElement("b");
   amount.textContent = text.slice(0, end);
   words.replaceChildren(...(end ? [amount] : []), text.slice(end));
 }
 
-// A line can be changed or removed for this list only. The recipe stays as it is, and
-// opening the list again brings everything back.
+// A line can be changed, removed or added for this list only. The recipe stays as it is,
+// and opening the list again brings back what it was.
 function setUpLines(form, tell) {
+  const more = $("[data-more]", form), added = [...form.querySelectorAll("[data-added]")];
   let open = null, before = ""; // the line that someone writes in, and how it was
   let chosen = false; // whether they used its tick meanwhile
   for (const button of form.querySelectorAll("[data-edit]")) button.hidden = false;
 
   function swap(row, writing) {
-    $("textarea", row).hidden = $("[data-remove]", row).hidden = !writing;
+    for (const part of row.querySelectorAll("textarea, [data-remove], [data-done]")) part.hidden = !writing;
     $("[data-edit]", row).hidden = writing;
     $("label > span:last-child", row).classList.toggle("sr-only", writing);
   }
   function start(row) {
     const field = $("textarea", row);
     open = row;
+    row.hidden = false;
     before = lineText(row);
     chosen = false;
+    if (!before) $("input[name=item]", row).checked = true;
     swap(row, true);
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
+    row.scrollIntoView({ block: "nearest" }); // a new line may be under the bar
   }
-  function finish(stay) {
+  // An added line goes below the others, as long as there is room.
+  function room() {
+    return added[added.findLastIndex((row) => !row.hidden) + 1] ?? added.find((row) => row.hidden);
+  }
+  // What comes next: "line" goes on to the line below, "button" to the pencil, for people
+  // without a finger on the screen. Without either, nothing is marked.
+  function finish(next) {
     if (!open) return;
     const row = open, text = lineText(row);
     open = null;
@@ -699,36 +710,42 @@ function setUpLines(form, tell) {
     if (text !== before && !chosen) $("input[name=item]", row).checked = true; // nobody rewrites what they won't buy
     showLine(row);
     swap(row, false);
+    more.hidden = !room();
     tell();
-    if (!stay) return;
+    if (!next) return;
+    if (!before && !text) { more.focus(); return; } // an empty new line ends the adding
     const left = [...form.querySelectorAll("li")].filter((other) => !other.hidden || other === row), at = left.indexOf(row);
-    const next = text ? row : left[at + 1] ?? left[at - 1];
-    (next ? $("[data-edit]", next) : $("[data-share]", form)).focus();
+    const below = left[at + 1] ?? room();
+    if (next === "line" && text && below) { start(below); return; }
+    const near = text ? row : left[at + 1] ?? left[at - 1];
+    (near ? $("[data-edit]", near) : $("[data-share]", form)).focus();
   }
 
   // Only a tap ends the writing, not that the cursor left: the page would move away
   // from under the finger before the tap counts. This runs before what was tapped
   // does its work, so the list that is sent has the last change.
-  document.addEventListener("click", (e) => { if (!open?.contains(e.target)) finish(false); }, true);
+  document.addEventListener("click", (e) => { if (!open?.contains(e.target)) finish(); }, true);
   form.addEventListener("click", (e) => {
-    const button = e.target.closest("button");
+    const button = e.target.closest("button"), next = e.detail ? "" : "button"; // 0 is a key
     if (button && "edit" in button.dataset) start(button.closest("li"));
-    else if (button && "remove" in button.dataset) { $("textarea", open).value = ""; finish(true); }
+    else if (button === more) start(room());
+    else if (button && "remove" in button.dataset) { $("textarea", open).value = ""; finish(next); }
+    else if (button && "done" in button.dataset) finish(next);
   });
   form.addEventListener("change", (e) => { if (e.target.name === "item" && open?.contains(e.target)) chosen = true; });
   // Coming back, the browser ticks and fills the fields as before.
-  window.addEventListener("pageshow", () => { finish(false); form.querySelectorAll("li").forEach(showLine); tell(); });
+  window.addEventListener("pageshow", () => { finish(); form.querySelectorAll("li").forEach(showLine); more.hidden = !room(); tell(); });
   form.addEventListener("beforeinput", (e) => {
     if (e.inputType !== "insertLineBreak" && e.inputType !== "insertParagraph") return;
     e.preventDefault();
-    finish(true);
+    finish("line");
   });
   // Safari sends no "beforeinput" for Enter in a line that is as long as it may be.
   form.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" && e.key !== "Enter" || e.isComposing || !e.target.matches("textarea")) return;
     e.preventDefault();
     if (e.key === "Escape") e.target.value = before;
-    finish(true);
+    finish(e.key === "Escape" ? "button" : "line");
   });
 }
 

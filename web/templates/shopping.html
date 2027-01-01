@@ -1,6 +1,7 @@
 {{/* A recipe's ingredients as a shopping list. Untick what you have, change or
-     remove a line for this list only, then share or send the rest. What counts is the
-     text in the field of a line. app.js shows the field while someone writes in it. */}}
+     remove a line for this list only, or add one, then share or send the rest. What counts
+     is the text in the field of a line. app.js shows the field while someone writes in it,
+     and a line for what is added once it is needed. */}}
 {{define "shopping"}}{{template "head" .}}
 <div class="page">
 {{template "bar" .}}
@@ -14,11 +15,13 @@
     <div>
       <div class="box-head"><p class="shop-recipe">{{with .Cover}}<img src="{{.}}" alt="" width="520" height="520">{{end}}<strong>{{.RecipeTitle}}</strong></p>{{with .Scale}}<span class="muted">{{.}}</span>{{end}}</div>
       <ul class="box shop-items">{{range .Items}}
-        <li><label><input class="sr-only" type="checkbox" name="item" value="{{.Index}}"{{if .Checked}} checked{{end}}><span class="tick">{{template "icon" "check"}}</span><span id="line-{{.Index}}">{{with .Before}}{{.}} {{end}}{{with .Amount}}<b>{{.}}</b> {{end}}{{.After}}</span></label>
-          <textarea name="text_{{.Index}}" rows="1" maxlength="{{.Limit}}" aria-label="{{t "ingredient"}}" enterkeyhint="done" hidden>{{.Text}}</textarea>
+        <li{{if .Added}} data-added{{end}}{{if not .Text}} hidden{{end}}><label><input class="sr-only" type="checkbox" name="item" value="{{.Index}}"{{if .Checked}} checked{{end}}><span class="tick">{{template "icon" "check"}}</span><span id="line-{{.Index}}">{{with .Before}}{{.}} {{end}}{{with .Amount}}<b>{{.}}</b> {{end}}{{.After}}</span></label>
+          <textarea name="text_{{.Index}}" rows="1" maxlength="{{.Limit}}" aria-label="{{t "ingredient"}}" enterkeyhint="enter" hidden>{{.Text}}</textarea>
           <button type="button" id="edit-{{.Index}}" data-edit aria-label="{{t "edit"}}" aria-labelledby="edit-{{.Index}} line-{{.Index}}" hidden>{{template "icon" "edit"}}</button>
-          <button type="button" data-remove aria-label="{{t "remove"}}" hidden>{{template "icon" "close"}}</button></li>{{end}}
+          <button type="button" data-remove aria-label="{{t "remove"}}" hidden>{{template "icon" "trash"}}</button>
+          <button type="button" data-done aria-label="{{t "done"}}" hidden>{{template "icon" "check"}}</button></li>{{end}}
       </ul>
+      <button class="text-button" type="button" data-more hidden>{{template "icon" "plus"}}{{t "shopping_add"}}</button>
     </div>
     <aside class="send">
       <p><span id="shopping-count" hidden>{{t "shopping_count"}} <strong></strong>.</span> {{t "shopping_hint"}}</p>

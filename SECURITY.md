@@ -49,8 +49,8 @@ Only the latest version gets fixes.
   connection of its own. It reaches only the address on the *Settings* page and
   follows no redirects. Dogear runs only the one script or adds to the one to-do
   list named there: a request to send a list can't choose another address or action.
-  The lines come from the recipe, but people can change their text before they send
-  them. A script should treat it as text that anyone at home may have typed. Other
+  The lines come from the recipe, but people can change their text and add others
+  before they send them. A script should treat it as text that anyone at home may have typed. Other
   websites can't send lists or change these settings, because their requests are
   rejected like all others.
   People at home can, see below. Dogear has no access to Home Assistant until you

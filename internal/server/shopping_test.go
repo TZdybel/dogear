@@ -77,7 +77,8 @@ var (
 	listLine    = regexp.MustCompile(`(?s)name="item" value="(\d+)"( checked)?>.*?<span id="line-\d+">(.*?)</span>.*?<textarea name="(text_\d+)"[^>]*>([^<]*)</textarea>`)
 )
 
-// wantList compares all lines of a shopping list. Ticked ones begin with "✓ ".
+// wantList compares all lines of a shopping list, without the empty ones for what
+// people add. Ticked ones begin with "✓ ".
 // What people see and what their browser sends must be the same.
 func wantList(t *testing.T, page string, want ...string) {
 	t.Helper()
@@ -85,6 +86,9 @@ func wantList(t *testing.T, page string, want ...string) {
 	for k, m := range listLine.FindAllStringSubmatch(page, -1) {
 		if seen := strings.NewReplacer("<b>", "", "</b>", "", "\u00a0", " ").Replace(m[3]); strings.TrimSpace(seen) != m[5] || m[1] != strconv.Itoa(k) || m[4] != "text_"+m[1] {
 			t.Errorf("line %d is number %s, shows %q and sends %s=%q", k, m[1], seen, m[4], m[5])
+		}
+		if m[5] == "" && m[2] == "" {
+			continue
 		}
 		if m[2] != "" {
 			m[5] = "✓ " + m[5]
@@ -258,6 +262,44 @@ func TestSendChangedLines(t *testing.T) {
 	wantList(t, body(t, h, at+"/shopping", nil), "✓ 300 g mąki pszennej", "✓ ~150 g masła", "✓ jajka: 2", "250 ml wody", "✓ 2 łyżki cukru", "cynamon do smaku")
 	if after, err := st.GetRecipe(t.Context(), id); err != nil || !reflect.DeepEqual(before, after) {
 		t.Errorf("the recipe is %+v, was %+v, %v", after, before, err)
+	}
+}
+
+// TestSendAddedLines: what a person adds goes to Home Assistant below the lines of
+// the recipe, as they wrote it.
+func TestSendAddedLines(t *testing.T) {
+	st, ha := openStore(t), &fakeHA{}
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = withHA(t, st, ha) })
+	at := recipeAddress(saveShoppingRecipe(t, st, ptr(4))) // it has 6 lines
+	if n := strings.Count(body(t, h, at+"/shopping", nil), "<li data-added hidden>"); n != maxAdded {
+		t.Errorf("the page has room for %d lines, want %d", n, maxAdded)
+	}
+	last := strconv.Itoa(6 + maxAdded - 1)
+	form := listForm(t, h, at+"/shopping", "0", "6", "7", "9", last, strconv.Itoa(6+maxAdded))
+	form.Set("text_6", " 2 l  milk ")
+	form.Set("text_7", " ") // ticked, but empty
+	form.Set("text_8", "bread")
+	form.Del("text_9") // ticked, but not there
+	form.Set("text_"+last, "<i>eggs</i>")
+	form.Set("text_"+strconv.Itoa(6+maxAdded), "one too many")
+	if rec := do(h, "POST", at+"/shopping", form, htmx); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Sent 3 items to Home Assistant.") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	want := []homeassistant.Item{
+		{Name: "mąka pszenna", Quantity: "300 g", Text: "300 g mąki pszennej"},
+		{Name: "2 l milk", Text: "2 l milk"},
+		{Name: "<i>eggs</i>", Text: "<i>eggs</i>"},
+	}
+	if got := ha.lists[0].Items; !slices.Equal(got, want) {
+		t.Errorf("sent %+v, want %+v", got, want)
+	}
+
+	// Without htmx, the page comes back with them, and with room for the others.
+	page := do(h, "POST", at+"/shopping", form, nil).Body.String()
+	wantList(t, page, "✓ 300 g mąki pszennej", "~150 g masła", "jajka: 2", "250 ml wody", "2 łyżki cukru", "cynamon do smaku",
+		"✓ 2 l milk", "bread", "✓ <i>eggs</i>")
+	if n := strings.Count(page, "<li data-added hidden>"); n != maxAdded-3 {
+		t.Errorf("the page still has room for %d lines, want %d", n, maxAdded-3)
 	}
 }
 

@@ -76,6 +76,7 @@ shopping_title = "Shopping list"
 # Followed by a number, as in "8/10".
 shopping_count = "On the list:"
 shopping_hint = "Untick what you already have."
+shopping_add = "Add an item"
 shopping_share = "Share"
 shopping_copy = "Copy"
 shopping_send = "Send to Home Assistant"

@@ -29,7 +29,7 @@ test("everything in metric, then in imperial units @desktop", async ({ page, app
   }
   await expectList(ingredients(page), "17 oz flour (4 cups)", "16 fl oz milk (2 cups)", "1 lb butter", "4 tbsp sugar", "½ oz dry yeast");
   await page.goto(`/recipes/${id}/shopping`);
-  await expectList(page.locator(".shop-items li"), "8½ oz flour", "8 fl oz milk", "8 oz butter", "2 tbsp sugar", "7 g dry yeast");
+  await expectList(page.locator(".shop-items li:visible"), "8½ oz flour", "8 fl oz milk", "8 oz butter", "2 tbsp sugar", "7 g dry yeast");
 });
 
 test("lines that nobody touches stay as they are in both units", async ({ page, app }) => {

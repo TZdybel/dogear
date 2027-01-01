@@ -21,12 +21,16 @@ import (
 // write timeout, so that the person still gets an answer.
 const sendTime = 25 * time.Second
 
+// maxAdded is how many lines people can add to a list.
+const maxAdded = 30
+
 // shoppingItem is one line of a recipe's shopping list.
 type shoppingItem struct {
 	homeassistant.Item
 	Before, Amount, After string // the same as Text
 	Index                 int
 	Checked               bool
+	Added                 bool // not from the recipe; without a text nobody has used it yet
 	parts                 ingredient.Parts
 }
 
@@ -138,6 +142,16 @@ func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scal
 	return items
 }
 
+// withRoom puts empty lines below a list, for what people add to it. The page has
+// them from the start, hidden: after going back to it, browsers fill only fields that
+// the page itself brought.
+func withRoom(items []shoppingItem) []shoppingItem {
+	for range maxAdded {
+		items = append(items, shoppingItem{Index: len(items), Added: true})
+	}
+	return items
+}
+
 // fingerprint changes with every line of a list, and with their order.
 func fingerprint(items []shoppingItem) string {
 	sum := sha256.New()
@@ -186,6 +200,7 @@ func (s *server) handleShopping(w http.ResponseWriter, r *http.Request) {
 	}
 	sc := readScale(r.URL.Query(), recipe.Servings)
 	p := s.shoppingPage(r, recipe, sc, s.set.Units, s.shoppingList(r.Context(), recipe, sc, s.set.Units))
+	p.Items = withRoom(p.Items)
 	if r.URL.Query().Has("changed") {
 		p.Status = &flash{Kind: "warn", Text: s.tr().T("shopping_changed")} // the next answer replaces it
 	}
@@ -194,7 +209,7 @@ func (s *server) handleShopping(w http.ResponseWriter, r *http.Request) {
 
 // handleSendShopping sends the ticked items to Home Assistant. They are built
 // again from the recipe. The form says which list its lines are from, which ones are
-// ticked, and how each one reads: a person may have changed some.
+// ticked, and how each one reads: a person may have changed some, and added others.
 func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 	ha := s.set.HomeAssistant
 	if !s.set.ShoppingListButton || ha == nil {
@@ -233,6 +248,7 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, address, http.StatusSeeOther) //nolint:gosec // always our own page: the only variable parts are numbers
 		return
 	}
+	items = withRoom(items)
 	ticked := map[int]bool{}
 	for _, v := range r.PostForm["item"] {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 && n < len(items) {
@@ -243,12 +259,15 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 	for k := range items {
 		written, ok := r.PostForm["text_"+strconv.Itoa(k)]
 		if !ok {
+			if items[k].Added {
+				ticked[k] = false
+			}
 			continue // the page is from a version without this
 		}
 		switch text := cleanLine(written[0], items[k].Limit()); text {
-		case items[k].Text:
 		case "":
 			ticked[k] = false
+		case items[k].Text:
 		default:
 			items[k].retype(lines, text)
 		}
