@@ -5,7 +5,7 @@ look at what comes. They run on an Android phone (Chromium), on an iPhone (WebKi
 engine of Safari) and, for what is different there, on a computer.
 
 They need no internet, no key and no yt-dlp. You need Go, `openssl` and
-[Node](https://nodejs.org) 24 or newer.
+[Node](https://nodejs.org) 26 or newer.
 
 ```sh
 cd e2e

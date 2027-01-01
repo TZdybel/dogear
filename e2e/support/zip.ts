@@ -33,7 +33,7 @@ export function zip(files: Record<string, string | Buffer>): Buffer {
 /** Unpacks a ZIP file. */
 export function unzip(file: Buffer): Record<string, Buffer> {
   const out: Record<string, Buffer> = {};
-  const end = file.lastIndexOf("PK\x05\x06", undefined, "latin1");
+  const end = file.lastIndexOf("PK\x05\x06", "latin1");
   let at = file.readUInt32LE(end + 16);
   for (let n = file.readUInt16LE(end + 10); n > 0; n--) {
     const packed = file.readUInt16LE(at + 10) === 8, size = file.readUInt32LE(at + 20);
