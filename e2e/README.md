@@ -61,6 +61,8 @@ test("more servings", async ({ page, app }) => {
 ```
 
 - Look for what people see: names of buttons and texts, not classes.
+- After a tap that saves something, wait for the page that says so before you open
+  another one. Otherwise the browser may drop the request.
 - Never wait for a time. `expect` waits until the page is as it should be.
 - `test.use({ setup: { https: true, key: false, language: "pl", units: "" } })` starts
   Dogear in another way. Without it, it is in English, with metric units and a key.

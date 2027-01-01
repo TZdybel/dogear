@@ -61,6 +61,7 @@ test("the same link again: in the list, in the cookbook and in the trash", async
   await expect(page.getByText("This recipe is already in the cookbook.")).toBeVisible();
   await page.getByRole("link", { name: "Open recipe" }).click();
   await page.getByRole("button", { name: "Move to trash" }).click();
+  await expect(page.getByText("Recipe moved to the trash.")).toBeVisible();
   await add(page, link);
   await expect(page.getByText("This recipe is in the trash. You can restore it.")).toBeVisible();
   await page.getByRole("button", { name: "Restore" }).click();

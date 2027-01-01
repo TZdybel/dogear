@@ -33,6 +33,7 @@ test("the button for the shopping list goes and comes back", async ({ page, app 
   expect((await app.send("GET", `/recipes/${id}/shopping`)).status).toBe(404);
   await page.goto("/settings");
   await button.click();
+  await expect(page.locator("#shopping-list").getByText(saved, { exact: true })).toBeVisible();
   await expect(button).toBeChecked();
   await page.goto(`/recipes/${id}`);
   await expect(page.getByRole("link", { name: "Add to shopping list" })).toBeVisible();
@@ -76,6 +77,7 @@ test("the Gemini model", async ({ page, app, allowed }) => {
 test("the corgi is a choice of each phone", async ({ page, app }) => {
   const id = await app.write({ title: "Soup" });
   await page.getByText("Dango", { exact: true }).click();
+  await expect(page.locator(".logo img")).toHaveAttribute("src", /dango/); // the page after it was saved
   await expect(page.getByRole("radio", { name: "Dango" })).toBeChecked();
   await page.goto(`/recipes/${id}`);
   await expect(page.locator(".photo .no-pic img")).toHaveAttribute("src", /dango/);
@@ -86,6 +88,7 @@ test("the corgi is a choice of each phone", async ({ page, app }) => {
   expect((await app.send("GET", "/")).text).toContain("tori.svg"); // another phone
   await page.goto("/settings");
   await page.getByText("Tori", { exact: true }).click();
+  await expect(page.locator(".logo img")).toHaveAttribute("src", /tori/); // the page after it was saved
   await expect(page.getByRole("radio", { name: "Tori" })).toBeChecked();
 });
 

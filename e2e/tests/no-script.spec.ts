@@ -43,7 +43,7 @@ test("settings have a button to save", async ({ page }) => {
   await expect(page.locator("#units").getByText("Saved", { exact: true })).toBeVisible();
   await page.getByText("Dango", { exact: true }).click();
   await page.locator(".corgi-switch").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("radio", { name: "Dango" })).toBeChecked();
+  await expect(page.locator(".logo img")).toHaveAttribute("src", /dango/); // the page after it was saved
 });
 
 test("send files", async ({ page, app, allowed }) => {

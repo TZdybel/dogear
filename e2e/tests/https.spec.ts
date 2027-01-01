@@ -89,7 +89,7 @@ test("no note about browser-only mode, and safe cookies", async ({ page, context
   await page.goto("/settings");
   await expect(page.locator("#https")).toHaveCount(0);
   await page.getByText("Dango", { exact: true }).click();
-  await expect(page.getByRole("radio", { name: "Dango" })).toBeChecked();
+  await expect(page.locator(".logo img")).toHaveAttribute("src", /dango/); // the page after it was saved
   await page.emulateMedia({ colorScheme: "light" });
   await page.getByRole("button", { name: "More" }).click();
   await page.locator("#more").getByText("Dark theme").click();

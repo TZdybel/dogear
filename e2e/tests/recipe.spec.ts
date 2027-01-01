@@ -147,6 +147,7 @@ test("to the trash and back", async ({ page, app }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mistake");
 
   await page.getByRole("button", { name: "Move to trash" }).click();
+  await expect(page.getByText("Recipe moved to the trash.")).toBeVisible();
   await page.goto("/trash");
   await expect(page.locator(".trash li")).toHaveCount(1);
   await expect(page.locator(".trash li")).toContainText("Mistake");
