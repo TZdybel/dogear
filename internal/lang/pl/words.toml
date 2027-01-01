@@ -156,9 +156,10 @@ staple_joiners = "i, oraz, lub, albo"
 # Times without a digit in the steps of a recipe, in minutes. A star stands for
 # any ending. If only the video tells one, the step is marked to be checked.
 time_words = "pół godziny=30, półtorej godziny=90, kwadrans*=15, godzinę=60, minutę=1"
-# Units of time after a number in the steps of a recipe: "20 minutes". The page shows
-# such times in colour. A star stands for any ending.
-time_unit_words = "minut*, min, godzin*, godz, h, sekund*, sek, s, dzień, dni, dobę, doby, tydzień, tygodni*"
+# Units of time after a number in the steps of a recipe, in seconds: "20 minutes". The
+# page shows such times in colour, and cooking mode has timers for them. A star stands
+# for any ending.
+time_unit_words = "minut*=60, min=60, godzin*=3600, godz=3600, h=3600, sekund*=1, sek=1, s=1, dzień=86400, dni=86400, dobę=86400, doby=86400, tydzień=604800, tygodni*=604800"
 # How a step can write "°F" and "°C" in words.
 fahrenheit_words = "stopni Fahrenheita, stopni F, stopniach Fahrenheita, stopniach F, st. Fahrenheita, st. F"
 celsius_words = "stopni Celsjusza, stopni C, stopniach Celsjusza, stopniach C, st. Celsjusza, st. C"

@@ -107,8 +107,8 @@ type Words struct {
 	Staples List    `toml:"staple_words"`
 	Joiners List    `toml:"staple_joiners"`
 	Times   Numbers `toml:"time_words"` // in minutes
-	// TimeUnits stand after a number: "20 minutes".
-	TimeUnits List `toml:"time_unit_words"`
+	// TimeUnits stand after a number: "20 minutes". They are in seconds.
+	TimeUnits Numbers `toml:"time_unit_words"`
 	// Fahrenheit and Celsius have the words for °F and °C, and Degrees those that
 	// don't say which. TemperatureRanges are between two temperatures, Or between
 	// two forms of one, and Ovens are about the same heat in another oven. The

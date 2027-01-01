@@ -6,6 +6,7 @@ it is in [Installing Dogear](install.md), and what phones need is in
 
 - [Install it on a phone](#install-it-on-a-phone)
 - [Everyday use](#everyday-use)
+- [Cooking mode and timers](#cooking-mode-and-timers)
 - [Units and cups](#units-and-cups)
 - [Settings](#settings)
 - [Bring recipes from another app](#bring-recipes-from-another-app)
@@ -101,6 +102,36 @@ You have to be in your home network, unless you use
   that part. A recipe without a picture has a corgi instead.
 - Pictures can be JPEG, PNG, WebP or HEIC, the format of iPhone photos. A HEIC photo can
   have up to 25 megapixels. Dogear stores a smaller copy without the photo's location.
+
+## Cooking mode and timers
+
+**Cook**, next to the heading of the steps on a recipe page, shows one step at a time in large letters, for a phone that lies
+next to the stove.
+
+- **Next** and the arrow back stay in the same place. On a computer the arrow keys work too.
+- **Ingredients** opens the list, for the number of servings that you chose on the page.
+- A step with a time has a button that starts a timer. For "40 to 45 minutes" it rings
+  after 40. The button with the **+** gives it more time, as it fits the timer: 10 seconds
+  for half a minute, 5 minutes for 40, and a quarter of an hour for two hours. Times over
+  four hours have no timer.
+- Several timers can run at once. They stand at the top of every page of Dogear, and a tap
+  leads back to the step. To cancel one, go to its step.
+- The cross, or the back button of Android, leaves cooking mode. The timers go on, and the
+  recipe page offers to go back to the same step.
+
+**When a timer rings, and when it may not:**
+
+- It rings while Dogear is open on a screen that is on. Cooking mode and running timers keep
+  the screen on, which needs [HTTPS](https.md). If that is not possible, for example while
+  the phone saves battery, cooking mode says so.
+- **If you lock the phone or open another app, it may not ring**, neither on Android nor
+  on an iPhone: phones stop web pages that nobody sees. Once you are back, Dogear rings at once and says
+  how long ago the time was up. For something that must not burn while you use the phone
+  for other things, use the phone's own timer too.
+- After you open another page of Dogear, tap it once anywhere: browsers allow no sound before.
+- On Android the volume for media counts. An iPhone should ring even if it is muted, from
+  iOS 17 on.
+- Timers belong to one phone. Others at home don't see them.
 
 ## Units and cups
 

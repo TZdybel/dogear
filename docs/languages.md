@@ -136,7 +136,7 @@ is "reduce" and "reducing".
 | Key | What it is for | Example |
 |---|---|---|
 | `time_words` | Times without a digit, in minutes. Star | `"half an hour=30, an hour=60"` |
-| `time_unit_words` | Units of time after a number, which the page of a recipe shows in colour. Without the dot of a short form. Star | `"minute*, min, hour*, h"` |
+| `time_unit_words` | Units of time after a number, in seconds. The page of a recipe shows such times in colour, and cooking mode has timers for them. Without the dot of a short form. Star | `"minute*=60, min=60, hour*=3600, h=3600"` |
 | `fahrenheit_words` | "°F" in words | `"degrees Fahrenheit, degrees F"` |
 | `celsius_words` | "°C" in words | `"degrees Celsius, degrees C"` |
 | `degree_words` | The same without the scale: "180 degrees (350°F)" | `"degrees, degree, deg."` |

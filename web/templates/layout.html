@@ -28,7 +28,15 @@
 <g id="fold"><use href="#curled" fill="url(#curl)"/><use href="#crease"/></g>
 <g id="fold-top"><use href="#curled" fill="url(#curl-top)"/><use href="#crease"/></g>
 </defs></svg>
+{{template "timers"}}
 {{end}}
+
+{{/* The timers that run on this phone, above every page. app.js fills it. */}}
+{{define "timers"}}<section class="timers" id="timers" aria-label="{{t "timers"}}" data-step="{{t "timer_step" "Step" "{n}"}}" data-over="{{t "timer_over" "Step" "{n}"}}" data-start="{{t "timer_start" "Time" "{t}"}}" data-more="{{t "timer_more" "Time" "{t}"}}" data-now="{{t "timer_now"}}" data-ago="{{t "timer_ago" "Time" "{t}"}}" data-hours="{{t "hours" "Hours" "{n}"}}" data-minutes="{{t "minutes" "Minutes" "{n}"}}" data-seconds="{{t "seconds" "Seconds" "{n}"}}" hidden></section>
+<template id="timer-chip"><a class="timer-chip">{{template "icon" "timer"}}<span></span> <b></b></a></template>
+<template id="timer-ring"><div class="timer-ring" role="alert"><p><strong></strong><span></span></p><div><button class="button" type="button" data-more></button><button class="button" type="button" data-stop>{{t "timer_stop"}}</button></div></div></template>
+<template id="timer-start"><button class="button" type="button" data-start>{{template "icon" "timer"}}<span></span></button></template>
+<template id="timer-runs"><div class="timer-runs"><b role="timer"></b><div><button class="button button-plain" type="button" data-stop>{{t "cancel"}}</button><button class="button button-plain" type="button" data-more></button></div></div></template>{{end}}
 
 {{define "foot"}}
 <p class="toast" id="toast" role="alert" hidden></p>

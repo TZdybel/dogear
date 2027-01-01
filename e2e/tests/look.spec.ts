@@ -17,7 +17,7 @@ for (const language of ["en", "pl"] as const) {
       const cover = await app.picture(readFileSync(photo("jpg")));
       const id = await app.write({
         title: long, cover, servings: 100, prep: 5999, cook: 9999, rating: 10, categories: ["breakfast", "dinner", "soup", "salad", "snack", "dessert", "baking", "drinks"],
-        ingredients: [`${long}:`, `12345 g ${word}${word}`, `200 g butter (${long})`, "2 cups flour"], steps: [`${word}${word}${word} 180°C`, "x".repeat(300)], source: `https://www.${"long".repeat(12)}.example/${"path/".repeat(60)}`,
+        ingredients: [`${long}:`, `12345 g ${word}${word}`, `200 g butter (${long})`, "2 cups flour"], steps: [`${word}${word}${word} 180°C`, "x".repeat(300), `${long} 5 min, 10 min, 15 min, 20 min. ${long} ${long}`], source: `https://www.${"long".repeat(12)}.example/${"path/".repeat(60)}`,
       });
       await app.write({ title: "Short", rating: 3 });
       const gone = await app.write({ title: long });
@@ -36,7 +36,7 @@ for (const language of ["en", "pl"] as const) {
 
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });
-        for (const address of ["/", "/?q=nothing", `/recipes/${id}`, `/recipes/${id}?servings=99`, `/recipes/${id}/edit`, `/recipes/${id}/shopping`, "/recipes/new", "/add", "/photos", "/review", "/review/4", "/review/5", "/review/5/text", "/review/1/text", "/review/1/video", "/trash", "/settings", "/nothing"]) {
+        for (const address of ["/", "/?q=nothing", `/recipes/${id}`, `/recipes/${id}?servings=99`, `/recipes/${id}/edit`, `/recipes/${id}/shopping`, `/recipes/${id}#cook=1`, `/recipes/${id}#cook=3`, "/recipes/new", "/add", "/photos", "/review", "/review/4", "/review/5", "/review/5/text", "/review/1/text", "/review/1/video", "/trash", "/settings", "/nothing"]) {
           await test.step(`${address}, ${theme}`, async () => {
             await page.goto(address);
             await page.evaluate(() => document.fonts.ready);

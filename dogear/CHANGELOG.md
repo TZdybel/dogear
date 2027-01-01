@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.0
+
+New:
+
+- **Cooking mode:** *Cook*, above the steps of a recipe, shows one step at a time in large
+  letters, with the ingredients one tap away. It keeps the screen on, which needs HTTPS.
+- **Timers:** a step such as "simmer for 20 minutes" has a button that starts a timer.
+  Several can run at once, and they stay in sight on every page. A timer rings while Dogear
+  is open and the screen is on. If you lock the phone or open another app, it may not ring:
+  see [Cooking mode and timers](https://github.com/TZdybel/dogear/blob/master/docs/manual.md#cooking-mode-and-timers).
+
 ## 1.8.1
 
 **Before this update:** make a Home Assistant backup, because it changes the database and an

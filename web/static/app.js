@@ -31,44 +31,368 @@ document.addEventListener("htmx:response:error", (e) => {
   if (!e.target.closest?.("#links")) toast(document.body.dataset.error);
 });
 
-// Keep the screen on while a recipe is open (Screen Wake Lock API). The
-// browser releases the lock whenever the page is hidden, so it is requested
-// again when the page becomes visible. The choice is remembered per device.
+// Keep the screen on (Screen Wake Lock API) for as long as anything needs it: the
+// switch on a recipe page, cooking mode or a timer. The browser releases the lock
+// whenever the page is hidden, so it is requested again when the page becomes visible.
+const awake = { reasons: new Set(), lock: null, asking: null, changed() { /* cooking mode sets it */ } };
+
+// Returns whether the screen stays on, or nothing while the page is hidden.
+async function holdScreen() {
+  if (!("wakeLock" in navigator)) { awake.changed(); return false; }
+  if (awake.reasons.size && !awake.lock && document.visibilityState !== "visible") return;
+  if (awake.reasons.size && !awake.lock) {
+    awake.asking ??= navigator.wakeLock.request("screen").then((lock) => {
+      awake.lock = lock;
+      lock.addEventListener("release", () => {
+        if (awake.lock === lock) awake.lock = null;
+        awake.changed();
+      });
+    }).catch((err) => console.warn("Dogear: could not keep the screen on", err)).finally(() => { awake.asking = null; });
+    await awake.asking;
+  }
+  if (!awake.reasons.size) { // also if it was given up in the meantime
+    const held = awake.lock;
+    awake.lock = null;
+    await held?.release();
+  }
+  awake.changed();
+  return !!awake.lock;
+}
+
+function keepAwake(reason, on) {
+  if (on) awake.reasons.add(reason);
+  else awake.reasons.delete(reason);
+  return holdScreen();
+}
+
+// The switch on a recipe page. The choice is remembered per device.
 function setUpWakeLock() {
+  document.addEventListener("visibilitychange", holdScreen);
   const box = $("#wake");
   if (!box || !("wakeLock" in navigator)) return; // the switch stays hidden
 
   const KEY = "dogear.keepScreenOn";
-  let lock = null;
-
-  async function acquire() {
-    if (lock || document.visibilityState !== "visible") return;
-    try {
-      lock = await navigator.wakeLock.request("screen");
-      lock.addEventListener("release", () => { lock = null; });
-      if (!box.checked) release();
-    } catch (err) {
-      console.warn("Dogear: could not keep the screen on", err);
+  async function follow() {
+    if (await keepAwake("switch", box.checked) === false && box.checked) {
       box.checked = false;
+      keepAwake("switch", false);
     }
   }
-
-  async function release() {
-    const held = lock;
-    lock = null;
-    await held?.release();
-  }
-
   $("#wake-row").hidden = false;
   box.addEventListener("change", () => {
     store.set(localStorage, KEY, box.checked ? "1" : "0");
-    if (box.checked) acquire(); else release();
+    follow();
   });
-  document.addEventListener("visibilitychange", () => { if (box.checked) acquire(); });
   if (store.get(localStorage, KEY) === "1") {
     box.checked = true;
-    acquire();
+    follow();
   }
+}
+
+// The timers of this phone. What is stored is when each one ends, so a phone that was
+// asleep shows the right time again. No browser lets a page ring while the phone sleeps
+// or shows another app, so cooking mode keeps the screen on.
+function setUpTimers() {
+  const KEY = "dogear.timers", MINUTE = 60_000;
+  const LOUD = 5 * MINUTE; // how long one rings if nobody stops it
+  const KEPT = 720 * MINUTE; // after that nobody wants to know
+  const box = $("#timers"), words = box.dataset, page = $("[data-recipe]");
+  const recipe = page?.dataset.recipe;
+  // What cooking mode shows: the number of the step, from 0, and the times in it.
+  const view = { step: -1, times: [], go: null };
+  let list = read(), faces = [], drawn = "", started = -Infinity, ticking = 0, needed = false;
+
+  function read() {
+    try {
+      const all = JSON.parse(store.get(localStorage, KEY));
+      return Array.isArray(all) ? all.filter((t) => t.end > Date.now() - KEPT) : [];
+    } catch { return []; }
+  }
+  function save(all) {
+    list = all;
+    store.set(localStorage, KEY, JSON.stringify(list));
+    draw();
+  }
+  function start(step, seconds) {
+    const id = [recipe, step, seconds].join("-");
+    const timer = { id, recipe, step, seconds, title: $("h1", page).textContent, address: location.pathname + location.search, end: Date.now() + seconds * 1000 };
+    started = performance.now();
+    save([...list.filter((t) => t.id !== id), timer]);
+    unlock();
+  }
+  // How much longer one tap makes a timer, in seconds: it fits how long the timer is. For
+  // 30 seconds a minute would be far too much, and for two hours far too little.
+  const extra = ({ seconds }) => [[60, 10], [300, 30], [900, 60], [2700, 300], [5400, 600]].find(([most]) => seconds <= most)?.[1] ?? 900;
+  const more = (id) => save(list.map((t) => (t.id === id ? { ...t, end: Math.max(t.end, Date.now()) + extra(t) * 1000 } : t)));
+  const stop = (id) => save(list.filter((t) => t.id !== id));
+
+  // ---- What people see ----
+
+  // "1 h 15 min", with spaces that don't break.
+  function length(seconds) {
+    const parts = [[Math.floor(seconds / 3600), words.hours], [Math.floor(seconds / 60) % 60, words.minutes], [seconds % 60, words.seconds]];
+    return parts.filter(([n]) => n).map(([n, text]) => text.replace("{n}", n)).join(" ").replaceAll(" ", "\u00a0");
+  }
+  function clock(ms) {
+    const s = Math.ceil(ms / 1000), two = (n) => String(n).padStart(2, "0");
+    const minutes = Math.floor(s / 60) % 60;
+    return s < 3600 ? minutes + ":" + two(s % 60) : Math.floor(s / 3600) + ":" + two(minutes) + ":" + two(s % 60);
+  }
+  function ago(ms) {
+    const minutes = Math.floor(ms / MINUTE);
+    return minutes ? words.ago.replace("{t}", length(minutes * 60)) : words.now;
+  }
+  const numbered = (text, t) => text.replace("{n}", t.step + 1);
+
+  function part(name, press = {}) {
+    const node = $("#timer-" + name).content.firstElementChild.cloneNode(true);
+    for (const [what, act] of Object.entries(press)) {
+      (node.matches(`[data-${what}]`) ? node : $(`[data-${what}]`, node)).addEventListener("click", act);
+    }
+    return node;
+  }
+  function ring(t) {
+    const node = part("ring", { more: () => more(t.id), stop: () => stop(t.id) });
+    $("strong", node).textContent = numbered(words.over, t);
+    $("[data-more]", node).textContent = words.more.replace("{t}", length(extra(t)));
+    const about = [...(t.recipe === recipe ? [] : [t.title]), length(t.seconds)].join(" · ");
+    faces.push([$("span", node), t.id, (ms) => about + " · " + ago(-ms)]);
+    return node;
+  }
+  function chip(t) {
+    const node = part("chip"), here = t.recipe === recipe;
+    $("span", node).textContent = here ? numbered(words.step, t) : t.title;
+    node.href = t.address + "#cook=" + (t.step + 1);
+    if (here) node.addEventListener("click", (e) => { if (view.go) { e.preventDefault(); view.go(t.step); } });
+    faces.push([$("b", node), t.id, clock]);
+    return node;
+  }
+  function runs(t) {
+    const node = part("runs", {
+      more: () => more(t.id),
+      stop: () => { if (performance.now() - started > 400) stop(t.id); }, // no double tap on the button that was here
+    });
+    $("[data-more]", node).textContent = words.more.replace("{t}", length(extra(t)));
+    faces.push([$("b", node), t.id, clock]);
+    return node;
+  }
+  function offer(seconds, _, all) {
+    const node = part("start", { start: () => start(view.step, seconds) });
+    node.ariaLabel = words.start.replace("{t}", length(seconds));
+    // Two of them stand side by side, with room for the time only.
+    $("span", node).textContent = all.length > 1 ? length(seconds) : node.ariaLabel;
+    return node;
+  }
+
+  // Everything is built anew only if something begins, ends or moves. Otherwise a button
+  // could go away between the finger's way down and up.
+  function build(over) {
+    const area = $("#cook-timers"), sorted = list.toSorted((a, b) => a.end - b.end);
+    const inArea = area?.contains(document.activeElement);
+    const ofStep = (t) => t.recipe === recipe && t.step === view.step;
+    faces = [];
+    box.replaceChildren(...sorted.filter(over).map(ring), ...sorted.filter((t) => !over(t) && !ofStep(t)).map(chip));
+    box.hidden = !box.children.length;
+    if (!area) return;
+    const running = sorted.filter((t) => !over(t) && ofStep(t));
+    area.replaceChildren(...running.map(runs), ...view.times.filter((s) => !running.some((t) => t.seconds === s)).map(offer));
+    if (inArea) $("[data-more], [data-start]", area)?.focus({ preventScroll: true });
+  }
+
+  function draw() {
+    const now = Date.now(), over = (t) => t.end <= now;
+    const look = JSON.stringify([view.step, view.times, list.map((t) => [t.id, over(t)])]);
+    if (look !== drawn) {
+      drawn = look;
+      build(over);
+    }
+    for (const [node, id, tell] of faces) {
+      const text = tell(list.find((t) => t.id === id).end - now);
+      if (node.textContent !== text) node.textContent = text;
+    }
+    sing(list.filter(over), now);
+    if (!list.length) ticking = clearInterval(ticking);
+    else ticking ||= setInterval(draw, 250);
+    const needs = list.some((t) => t.end > now - LOUD);
+    if (needs !== needed) keepAwake("timer", needs);
+    needed = needs;
+  }
+
+  // ---- What people hear ----
+
+  const since = new Map(); // id → when this page began to ring for it
+  let sound, tones, loud = false, next = 0;
+
+  // Browsers let a page make a sound only after a tap.
+  function unlock() {
+    if (!list.length || !window.AudioContext) return;
+    sound ??= new AudioContext();
+    if (sound.state !== "running") sound.resume().catch(() => { /* the next tap may do it */ });
+  }
+  function quiet() {
+    tones?.disconnect();
+    tones = null;
+  }
+  function beep() {
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([300, 150, 300]);
+    if (sound) unlock(); // an iPhone takes the sound away while it is locked
+    if (sound?.state !== "running") return;
+    quiet();
+    tones = sound.createGain();
+    tones.gain.value = 0.4;
+    tones.connect(sound.destination);
+    for (const [n, height] of [880, 1175, 880, 1175].entries()) {
+      const tone = sound.createOscillator(), at = sound.currentTime + n * 0.22;
+      tone.type = "square"; // carries further than a soft tone
+      tone.frequency.value = height;
+      tone.connect(tones);
+      tone.start(at);
+      tone.stop(at + 0.16);
+    }
+  }
+  function sing(over, now) {
+    for (const id of since.keys()) if (!over.some((t) => t.id === id)) since.delete(id);
+    for (const t of over) if (!since.has(t.id)) { since.set(t.id, now); next = 0; }
+    const was = loud;
+    loud = over.some((t) => now - since.get(t.id) < LOUD);
+    if (loud !== was) {
+      // So that an iPhone rings although it is muted, like its own timer.
+      if (navigator.audioSession) navigator.audioSession.type = loud ? "playback" : "auto";
+      if (!loud) {
+        quiet();
+        if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(0);
+      }
+    }
+    if (loud && now >= next) {
+      next = now + 1800;
+      beep();
+    }
+  }
+
+  for (const type of ["click", "keydown"]) document.addEventListener(type, unlock, true);
+  document.addEventListener("visibilitychange", draw);
+  const again = () => { list = read(); draw(); };
+  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === null) again(); });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) again(); });
+  draw();
+  return { view, draw, box };
+}
+
+// One step at a time, in letters that can be read from where people cook. The step is
+// also in the address, so a phone that closed the page in the meantime opens it again.
+function setUpCooking({ view, draw, box }) {
+  const dialog = $("#cook"), opener = $("#cook-open");
+  if (!dialog?.showModal) return;
+  const KEY = "dogear.cooking", KEPT = 12 * 3_600_000;
+  const recipe = $("[data-recipe]").dataset.recipe, steps = $$(".steps > li > p");
+  const text = $("#cook-step"), count = $("#cook-count"), progress = $("#cook-progress"), back = $("#cook-back"), next = $("#cook-next");
+  const label = $("span", opener), first = label.textContent, home = box.nextElementSibling;
+  let at = 0, turned = 0;
+
+  // A step that goes on below fades out there. Cut off between two lines, it would look
+  // like the whole step.
+  const fade = () => text.classList.toggle("more", text.scrollTop + text.clientHeight < text.scrollHeight - 4);
+  text.addEventListener("scroll", fade, { passive: true });
+  new ResizeObserver(fade).observe(text);
+
+  // Where people are in each recipe, for a few hours.
+  function places() {
+    try {
+      return Object.fromEntries(Object.entries(JSON.parse(store.get(localStorage, KEY)) ?? {}).filter(([, p]) => p.time > Date.now() - KEPT));
+    } catch { return {}; }
+  }
+  function keep(step) {
+    const all = places();
+    delete all[recipe];
+    if (step) all[recipe] = { step, time: Date.now() };
+    store.set(localStorage, KEY, JSON.stringify(all));
+  }
+  const kept = () => Math.min(places()[recipe]?.step ?? 0, steps.length - 1);
+  function name() { label.textContent = kept() ? opener.dataset.again.replace("{n}", kept() + 1) : first; }
+  const address = (hash) => history.replaceState(history.state, "", location.pathname + location.search + hash);
+
+  function show(step) {
+    at = Math.min(Math.max(step, 0), steps.length - 1);
+    turned = performance.now();
+    const words = steps[at].cloneNode(true), plain = words.cloneNode(true);
+    for (const mark of $$("mark", plain)) mark.remove();
+    // Amounts in a step are not scaled, which matters only where there is a number.
+    const note = /[\d¼½¾⅓⅔⅛]/.test(plain.textContent) && $(".columns .scaled");
+    text.replaceChildren(words, ...(note ? [note.cloneNode(true)] : []));
+    const size = words.textContent.length;
+    text.classList.toggle("short", size <= 90);
+    text.classList.toggle("long", size > 150 && size <= 320);
+    text.classList.toggle("longer", size > 320);
+    text.scrollTop = 0;
+    count.textContent = count.dataset.text.replace("{n}", at + 1).replace("{m}", steps.length);
+    progress.max = steps.length;
+    progress.value = at + 1;
+    if (at === 0 && document.activeElement === back) text.focus(); // a disabled button takes no keys
+    back.disabled = at === 0;
+    const last = at === steps.length - 1, word = $("span", next);
+    word.textContent = last ? word.dataset.done : word.dataset.next;
+    $("svg", next).toggleAttribute("hidden", last);
+    view.step = at;
+    view.times = [...new Set($$("[data-seconds]", words).map((mark) => Number(mark.dataset.seconds)))];
+    keep(at);
+    address("#cook=" + (at + 1));
+    draw();
+    fade();
+  }
+
+  function open(step) {
+    if (!dialog.open) {
+      copyIngredients();
+      progress.after(box); // nothing outside of an open dialog can be tapped
+      dialog.showModal();
+      text.focus();
+      keepAwake("cook", true);
+    }
+    $("#cook-list")?.hidePopover();
+    show(step);
+  }
+
+  function copyIngredients() {
+    const from = $("#cook-ingredients"), to = $("#cook-amounts");
+    if (!from || !to) return;
+    const title = document.createElement("h2"), amount = $("output, .stepper [aria-current]", from)?.textContent;
+    title.textContent = $("h2", from).textContent + (amount ? " · " + amount.trim() : "");
+    to.replaceChildren(title, ...$$("h3, .ingredients", from).map((node) => node.cloneNode(true)));
+  }
+
+  function turn(by) {
+    if (by > 0 && at === steps.length - 1) {
+      if (performance.now() - turned < 400) return; // a double tap on "Next"
+      keep(0);
+      dialog.close();
+    } else show(at + by);
+  }
+
+  // Also after the back button of Android and Escape.
+  dialog.addEventListener("close", () => {
+    $("#cook-list")?.hidePopover();
+    home.before(box);
+    view.step = -1;
+    view.times = [];
+    draw();
+    keepAwake("cook", false);
+    address("");
+    name();
+  });
+  $("[data-cook-close]", dialog).addEventListener("click", () => dialog.close());
+  back.addEventListener("click", () => turn(-1));
+  next.addEventListener("click", () => turn(1));
+  dialog.addEventListener("keydown", (e) => {
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (by && !$(":popover-open", dialog) && at + by >= 0 && at + by < steps.length) turn(by);
+  });
+  opener.addEventListener("click", () => open(kept()));
+  awake.changed = () => { $("#cook-screen").hidden = !dialog.open || !!awake.lock || !!awake.asking; };
+  view.go = open;
+  opener.hidden = false;
+  name();
+  const asked = location.hash.match(/^#cook=(\d+)$/);
+  if (asked) open(asked[1] - 1);
 }
 
 // Picking something in the settings, such as a corgi, submits the form at
@@ -874,6 +1198,7 @@ showCategory();
 document.fonts.ready.then(showCategory); // the words are wider or narrower then
 setUpChoices();
 setUpWakeLock();
+setUpCooking(setUpTimers());
 setUpRating();
 setUpBackLink();
 setUpForm();

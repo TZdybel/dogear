@@ -703,6 +703,97 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
   .heading { font-size: 24px; }
 }
 
+/* ---------- Cooking mode and timers ---------- */
+
+/* Above every page, and inside cooking mode while that is open. */
+.timers { position: sticky; z-index: 15; top: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px 16px; }
+.timer-chip {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 48px; padding: 0 16px; border-radius: 24px;
+  background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .14); font-size: 18px; text-decoration: none;
+}
+.timer-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer-chip .i { color: var(--link); }
+.timers b, .timer-runs b { font-variant-numeric: tabular-nums; }
+.timer-ring { width: 100%; max-width: 620px; padding: 16px; border-radius: 20px; background: var(--act); color: var(--on-act); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+.timer-ring p { overflow-wrap: anywhere; line-height: 1.3; }
+.timer-ring strong { display: block; font: 600 26px/1.2 var(--title); }
+.timer-ring div { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 14px; }
+.timer-ring .button { min-height: 64px; border-radius: 32px; background: var(--on-act); color: var(--act); font-size: 20px; }
+
+/* One step in large letters. What people press most stays in the same place at the
+   bottom, whatever stands above it. */
+html:has(.cook[open]) { overflow: hidden; }
+.cook {
+  inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 8px 16px 0;
+  border: 0; background: var(--bg); color: var(--ink);
+}
+.cook[open] { display: flex; flex-direction: column; gap: 12px; }
+.cook > * { flex: none; }
+.cook > .cook-step { flex: 1 1 0; }
+.cook-top { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; text-align: center; font-size: 19px; font-weight: 700; }
+.cook-top .round { width: 56px; height: 56px; margin-left: -12px; }
+.cook-top .i { width: 30px; height: 30px; }
+.cook progress { appearance: none; display: block; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); }
+.cook progress::-webkit-progress-bar { background: var(--line); }
+.cook progress::-webkit-progress-value { background: var(--act); }
+.cook progress::-moz-progress-bar { background: var(--act); }
+.cook .timers { position: static; padding: 0; }
+.cook-screen { padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 15px; line-height: 1.35; text-align: center; }
+.cook .timers:has(.timer-ring) ~ .cook-screen { display: none; } /* it rings */
+.cook-step { --size: clamp(30px, 4.6vw, 52px); min-height: 130px; padding: 8px 0; overflow-y: auto; overscroll-behavior: contain; font-size: var(--size); font-weight: 550; line-height: 1.3; }
+.cook-step.more { mask-image: linear-gradient(#000 calc(100% - 64px), #0003); }
+.cook-step:focus { outline: 0; } /* only to begin there, not to press it */
+.cook-step.short { --size: clamp(37px, 5.4vw, 62px); }
+.cook-step.long { --size: clamp(25px, 3.6vw, 42px); }
+.cook-step.longer { --size: clamp(21px, 2.8vw, 34px); }
+.cook-step p { max-width: 24em; margin: 0 auto; white-space: pre-line; }
+.cook-step mark { background: none; color: var(--link); font-weight: 750; }
+.cook-step .scaled { margin-top: 14px; font-size: 18px; font-weight: 400; }
+.cook .button { min-height: 64px; border-radius: 32px; font-size: 21px; }
+.cook .i { width: 27px; height: 27px; }
+.cook-timers { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.cook-timers:empty { display: none; }
+.cook-timers > .button { flex: 1 1 150px; padding: 0 10px; }
+.cook-timers > .timer-runs { flex: 1 1 300px; }
+.timer-runs { text-align: center; }
+.timer-runs > b { display: block; font: 600 58px/1.15 var(--title); }
+.timer-runs > div { display: flex; gap: 10px; }
+.timer-runs .button { flex: 1; }
+/* On one line if there is another timer, or a long step that needs the room. */
+.timer-runs:not(:only-child), .cook-step:is(.long, .longer) ~ .cook-timers .timer-runs { position: relative; }
+.timer-runs:not(:only-child) > b, .cook-step:is(.long, .longer) ~ .cook-timers .timer-runs > b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 36px; pointer-events: none; }
+.timer-runs:not(:only-child) > div, .cook-step:is(.long, .longer) ~ .cook-timers .timer-runs > div { justify-content: space-between; }
+.timer-runs:not(:only-child) .button, .cook-step:is(.long, .longer) ~ .cook-timers .timer-runs .button { flex: none; padding: 0 14px; font-size: 18px; }
+/* On a very small phone the rest scrolls behind it. */
+.cook-move { position: sticky; z-index: 1; bottom: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); background: var(--bg); display: grid; grid-template-columns: 1fr 2.4fr; gap: 10px; }
+.cook-move .button { min-height: 76px; border-radius: 38px; font-size: 25px; }
+.cook-list { text-align: left; font-size: 21px; }
+.cook-list h3 { margin: 16px 0 2px; }
+.cook-list li + li { border-top: 1px solid var(--line); }
+.cook-list .button { position: sticky; bottom: 0; width: 100%; margin-top: 16px; }
+
+/* A tablet, or a phone that lies on its side: then the buttons stand next to the step. */
+@media (min-width: 700px) { .cook { padding-inline: max(28px, calc(50vw - 560px)); } }
+@media (max-height: 520px) and (orientation: landscape) {
+  .cook[open] { display: grid; grid-template: auto auto auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(300px, 340px); gap: 8px 20px; }
+  .cook-top, .cook progress, .cook .timers, .cook-screen { grid-column: 1; }
+  .cook-top { font-size: 17px; }
+  .cook-top, .cook-top .round { min-height: 44px; height: 44px; }
+  .cook-step { grid-column: 1; grid-row: 5 / -1; min-height: 0; --size: 27px; }
+  .cook-step.short { --size: 34px; }
+  .cook-step.long { --size: 23px; }
+  .cook-step.longer { --size: 20px; }
+  .cook-timers { grid-column: 2; grid-row: 1 / 6; align-content: end; }
+  .cook > .button { grid-column: 2; grid-row: 6; }
+  .cook-move { grid-column: 2; grid-row: 7; }
+  .cook .timer-ring { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 14px; }
+  .cook .timer-ring strong { font-size: 20px; }
+  .cook .timer-ring div { grid-template-columns: auto auto; gap: 6px; margin: 0; }
+  .cook .timer-ring .button { padding: 0 14px; font-size: 18px; }
+  .cook .button { min-height: 52px; }
+  .timer-runs > b { font-size: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; animation: none !important; }
 }

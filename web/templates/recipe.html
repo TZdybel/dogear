@@ -28,7 +28,10 @@
     {{if .Sections}}{{template "ingredients" .}}{{end}}
     <div>
       {{if .Steps}}<section class="box steps-box" aria-labelledby="steps">
-        <h2 id="steps">{{t "steps"}}</h2>
+        <div class="box-head">
+          <h2 id="steps">{{t "steps"}}</h2>
+          <button class="button button-small" id="cook-open" type="button" data-again="{{t "cook_again" "Step" "{n}"}}" hidden>{{template "icon" "pot"}}<span>{{t "cook"}}</span></button>
+        </div>
         <ol class="steps">{{range .Steps}}<li><p>{{if .Mark}}<span class="unchecked {{.Mark}}">{{template "step-text" .Parts}}</span>{{template "unchecked-word" .Mark}}{{else}}{{template "step-text" .Parts}}{{end}}</p></li>{{end}}</ol>
         {{if .StepsMetric}}<p class="scaled muted">{{t "steps_not_scaled_times"}}</p>{{end}}
       </section>{{end}}
@@ -50,11 +53,34 @@
   </footer>
 </main>
 </div>
+{{if .Steps}}{{template "cook" .}}{{end}}
 {{template "foot" .}}{{end}}
+
+{{/* Cooking mode: one step at a time in large letters. app.js copies the steps and
+     the ingredients from the page, so they are in the amounts that people chose there. */}}
+{{define "cook"}}<dialog class="cook" id="cook" aria-labelledby="cook-count">
+  <div class="cook-top">
+    <button class="round" type="button" data-cook-close aria-label="{{t "cook_close"}}">{{template "icon" "close"}}</button>
+    <p id="cook-count" data-text="{{t "cook_step" "Step" "{n}" "Steps" "{m}"}}"></p>
+  </div>
+  <progress id="cook-progress" value="0" aria-hidden="true"></progress>
+  <p class="cook-screen" id="cook-screen" role="status" hidden>{{t "cook_screen"}}</p>
+  <div class="cook-step" id="cook-step" tabindex="-1" aria-live="polite"></div>
+  <div class="cook-timers" id="cook-timers"></div>
+  {{if .Sections}}<button class="button button-plain" type="button" popovertarget="cook-list">{{t "ingredients"}}</button>{{end}}
+  <div class="cook-move">
+    <button class="button button-plain" id="cook-back" type="button" aria-label="{{t "cook_back"}}">{{template "icon" "back"}}</button>
+    <button class="button" id="cook-next" type="button"><span data-next="{{t "cook_next"}}" data-done="{{t "cook_done"}}">{{t "cook_next"}}</span>{{template "icon" "next"}}</button>
+  </div>
+  {{if .Sections}}<div class="panel cook-list" id="cook-list" popover>
+    <div id="cook-amounts"></div>
+    <button class="button" type="button" popovertarget="cook-list" popovertargetaction="hide">{{t "cook_to_step"}}</button>
+  </div>{{end}}
+</dialog>{{end}}
 
 {{define "facts"}}<dl class="facts" id="facts"{{if .Swap}} hx-swap-oob="true"{{end}}>{{range .Facts}}<div><dt>{{template "icon" .Icon}}{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
 
-{{define "step-text"}}{{range .}}{{if .Mark}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{end}}
+{{define "step-text"}}{{range .}}{{if .Mark}}<mark{{with .Seconds}} data-seconds="{{.}}"{{end}}>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{end}}
 
 {{/* The scale sits beside the heading: − 4 porcje + when the recipe states
      its servings, else ×½ ×1 ×2 ×3. Under them all, a button leads to the

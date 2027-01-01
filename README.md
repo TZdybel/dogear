@@ -25,6 +25,8 @@ draft is in English or Polish, as you choose, whatever the language of the post.
 - **A cookbook for everyone at home:** search by name and ingredient, categories, ratings from 0 to 10, notes,
   pictures and a trash.
 - **Servings** scale the amounts, and one setting switches between metric and imperial.
+- **Cooking mode** shows one step at a time in large letters, with a
+  [timer](docs/manual.md#cooking-mode-and-timers) for the time in it.
 - **Calories, protein, fat and carbohydrates** are estimated for each recipe.
 - **Shopping lists** go to any app through the share menu, or to Home Assistant.
 - **Your data stays yours:** one folder, a daily copy, and recipes can

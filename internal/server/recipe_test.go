@@ -275,7 +275,7 @@ func TestCorgiOverPicture(t *testing.T) {
 func TestStepsHighlighted(t *testing.T) {
 	h := newTestServer(t)
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Pie"}, "step": {"Bake <b>20 minutes</b> at 180°C & rest for 1 hour."}})
-	wantText(t, body(t, h, at, nil), "<p>Bake &lt;b&gt;<mark>20 minutes</mark>&lt;/b&gt; at <mark>180°C</mark> &amp; rest for <mark>1 hour</mark>.</p>")
+	wantText(t, body(t, h, at, nil), "<p>Bake &lt;b&gt;<mark data-seconds=\"1200\">20 minutes</mark>&lt;/b&gt; at <mark>180°C</mark> &amp; rest for <mark data-seconds=\"3600\">1 hour</mark>.</p>")
 }
 
 // TestTimeOnCard: under a title stands how long the recipe takes, all of it, or its

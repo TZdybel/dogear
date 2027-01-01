@@ -45,16 +45,38 @@ test("keep the screen on", async ({ page, app }) => {
   await expect(box).not.toBeChecked();
 });
 
+test("cooking mode and timers keep the screen on", async ({ page, app }) => {
+  const held = await locks(page);
+  const id = await app.write({ title: "Soup", steps: ["Simmer for 20 minutes."] });
+  await page.goto(`/recipes/${id}`);
+  await page.getByRole("button", { name: "Cook", exact: true }).click();
+  await expect.poll(() => held()).toBe(1);
+  await expect(page.getByText("The screen may turn off")).toBeHidden();
+  await page.getByRole("button", { name: "Timer 20 min" }).click();
+  await page.getByRole("button", { name: "Leave cooking mode" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  expect(await held()).toBe(1); // for the timer
+  await page.goto("/");
+  await expect.poll(() => held()).toBe(1);
+  await page.getByRole("region", { name: "Timers" }).getByRole("link").click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Leave cooking mode" }).click();
+  await expect.poll(() => held()).toBe(0);
+  await expect(page.getByRole("switch", { name: "Keep screen on" })).not.toBeChecked();
+});
+
 test("the browser refuses to keep the screen on", async ({ page, app, allowed }) => {
   allowed.push(/could not keep the screen on/);
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async () => { throw new DOMException("battery", "NotAllowedError"); } } });
   });
-  const id = await app.write({ title: "Soup" });
+  const id = await app.write({ title: "Soup", steps: ["Cook."] });
   await page.goto(`/recipes/${id}`);
   const box = page.getByRole("switch", { name: "Keep screen on" });
   await box.click();
   await expect(box).not.toBeChecked();
+  await page.getByRole("button", { name: "Cook", exact: true }).click();
+  await expect(page.getByText("The screen may turn off")).toBeVisible();
 });
 
 test("the screen stays on while a video is sent", async ({ page, app, allowed }) => {

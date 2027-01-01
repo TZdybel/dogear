@@ -66,7 +66,7 @@ func TestNutrition(t *testing.T) {
 	lacks(page, "still looking up")
 	page = body(t, off, save(store.Recipe{Calories: "9 kcal"}, of("skyr", "g", 100, "")), nil)
 	wantText(t, page, "according to the author: 9 kcal")
-	lacks(page, "Estimate", "Not counted", "ncomplete", "ring")
+	lacks(page, "Estimate", "Not counted", "ncomplete", `class="ring`)
 	lacks(body(t, off, save(store.Recipe{}), nil), `id="nutrition"`)
 
 	// The worker hears of new and changed recipes.

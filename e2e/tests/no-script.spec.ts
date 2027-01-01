@@ -32,6 +32,7 @@ test("write, rate, note and scale a recipe", async ({ page }) => {
   await expect(page.getByText("Recipe saved.")).toBeVisible();
   await page.getByRole("link", { name: "More servings" }).click();
   await expectList(ingredients(page), "200 g carrots");
+  await expect(page.getByRole("button", { name: "Cook" })).toBeHidden(); // it needs the script
   await page.getByRole("button", { name: "Rate", exact: true }).click();
   await page.locator("#rate").getByRole("button", { name: "7", exact: true }).click();
   await expect(page.locator("#rating > p")).toContainText("7 out of 10");

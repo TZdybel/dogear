@@ -28,7 +28,7 @@ links from there, you need HTTPS. An iPhone should need it for neither: see
 | Install Dogear on an Android phone | No | Yes |
 | Share links and photos to Dogear from apps on an Android phone | No | Yes |
 | Share links to Dogear from an iPhone, through a [Shortcut](iphone.md) | Should work | Yes |
-| Keep the screen on while cooking | No | Yes |
+| Keep the screen on while cooking, so that timers ring | No | Yes |
 | Others in your network can't read along | No | Yes |
 
 Browsers allow these things only over HTTPS. Android installs a web app, and
