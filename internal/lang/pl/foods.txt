@@ -119,7 +119,8 @@ chicken_thigh | udko/udka/udek kurcz*, udo/uda/ud kurcz*
 chicken_drumstick | podudz* kurcz*, palka/palki/palek kurcz*
 chicken_wing | skrzydelk* kurcz*, skrzydel* kurcz*
 ground_chicken | mies* mielon* kurcz*, kurcz* mielon* mies*?
-turkey_breast | piers* indyk*, filet* indyk* piers*?, piers* indycz*
+turkey_breast | piers* indyk*, piers* indycz*
+turkey_breast_fillet | filet* indyk* piers*?
 ground_turkey | mies* mielon* indyk*, indyk* mielon* mies*?, mies* mielon* indycz*
 ground_beef | wolowin* mielon*, mies* mielon* wolow*, mies* wolow* mielon*
 beef | wolowin* gulasz*?, mies* wolow* gulasz*?

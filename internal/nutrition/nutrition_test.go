@@ -195,6 +195,29 @@ func TestSimilarPolishNames(t *testing.T) {
 	}
 }
 
+// TestTurkey: a counted fillet is a portion, and a breast the whole piece. By
+// weight, both are the same meat.
+func TestTurkey(t *testing.T) {
+	for _, c := range []struct {
+		language, names string
+		grams           float64
+	}{
+		{"pl", "pierś z indyka, piersi z indyka, pierś indyka, pierś indycza", 800},
+		{"pl", "filet z indyka, filety z indyka, filet z piersi indyka, filety z piersi indyka", 200},
+		{"en", "turkey breast, turkey breasts, boneless skinless turkey breast", 800},
+		{"en", "turkey breast fillet, turkey breast fillets, turkey fillet, turkey fillets, skinless turkey breast fillets", 200},
+	} {
+		for name := range strings.SplitSeq(c.names, ", ") {
+			r := recipe(nil, ing(name, "", 2, ""), ing(name, "g", 500, ""))
+			r.Language = c.language
+			e := estimate(r, nil)
+			if len(e.Lines) != 2 || !near(e.Lines[0].Grams, 2*c.grams) || !near(e.Lines[0].Kcal, 2*c.grams*1.14) || !near(e.Lines[1].Kcal, 570) {
+				t.Errorf("%s: %+v, want %g g each", name, e.Lines, c.grams)
+			}
+		}
+	}
+}
+
 // TestPolishWordsThatMatter: as in English, a word that changes nothing in one
 // food makes another one of the next.
 func TestPolishWordsThatMatter(t *testing.T) {

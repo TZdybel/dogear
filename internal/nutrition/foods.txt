@@ -120,7 +120,9 @@ chicken_thigh | 172385 | 221 16.52 16.61 0.25 0 | ? | piece=190
 chicken_drumstick | 172373 | 161 18.08 9.2 0.11 0 | ? | piece=90
 chicken_wing | 172390 | 191 17.52 12.85 0 0 | ? | piece=60
 ground_chicken | 171116 | 143 17.44 8.1 0.04 0 | ? |
+# One breast is the whole piece that shops sell. One fillet in a recipe is mostly a portion cut from it.
 turkey_breast | 171098 | 114 23.66 1.48 0.14 0 | ? | piece=800
+turkey_breast_fillet | 171098 | 114 23.66 1.48 0.14 0 | ? | piece=200
 ground_turkey | 171505 | 148 19.66 7.66 0 0 | ? |
 ground_beef | 174036 | 254 17.17 20 0 0 | ? |
 beef | 171206 | 128 21.75 4.48 0.16 0 | ? |

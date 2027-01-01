@@ -123,7 +123,8 @@ chicken_thigh | chicken thigh/thighs bone-in? skin-on? raw?
 chicken_drumstick | chicken drumstick/drumsticks bone-in? skin-on? raw?
 chicken_wing | chicken wing/wings raw?
 ground_chicken | ground/minced chicken raw?, chicken mince
-turkey_breast | turkey breast/breasts boneless? skinless? raw? fillet/fillets?
+turkey_breast | turkey breast/breasts boneless? skinless? raw?
+turkey_breast_fillet | turkey fillet/fillets breast/breasts? boneless? skinless? raw?
 ground_turkey | ground/minced turkey raw?, turkey mince
 ground_beef | ground/minced beef raw?, beef mince/minced raw?
 beef | beef raw?, stew/stewing beef, beef stew/stewing meat, beef for stew/stewing
