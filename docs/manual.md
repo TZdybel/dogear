@@ -74,8 +74,8 @@ You have to be in your home network, unless you use
   the AI, usually within a minute; until then the line reads "egg: 2".
 - **Add to shopping list**, below the ingredients, lists them at
   the same number of servings. Water, salt, pepper and what is "to taste" start
-  unticked. Untick what you have, change a line if you like, then share the rest to any app (the share menu
-  can also copy it), or send it to Home Assistant. See
+  unticked. Untick what you have, change a line if you like, then share the rest to
+  any app (the share menu can also copy it), or send it to Home Assistant. See
   [Shopping lists](#shopping-lists).
 - The folded corner of a picture shows the rating. Tap it on a recipe page to rate, or
   rate a draft before you save it. From 8 up the corner is orange. The corgi that looks
