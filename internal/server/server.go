@@ -57,6 +57,7 @@ type Store interface {
 	SaveDraft(ctx context.Context, importID int64, r *store.Recipe, now time.Time) (int64, error)
 
 	ListCards(ctx context.Context) ([]store.Card, error)
+	IngredientNames(ctx context.Context) (map[int64][]string, error)
 	GetRecipe(ctx context.Context, id int64) (*store.Recipe, error)
 	AllRecipes(ctx context.Context) ([]int64, error)
 	OnlyNew(ctx context.Context, c *store.Copy) error

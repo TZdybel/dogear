@@ -98,6 +98,7 @@ type Card struct {
 	ID         int64
 	Title      string
 	Folded     string // title prepared for textfold.Match
+	Language   string // of the recipe, such as "pl"
 	Minutes    int    // of work and cooking together; 0 if neither is known
 	Rating     *int
 	Cover      string
@@ -119,7 +120,7 @@ func (s *Store) ListCards(ctx context.Context) ([]Card, error) {
 	}
 	out := make([]Card, 0, len(rows))
 	for _, r := range rows {
-		c := Card{ID: r.ID, Title: r.Title, Folded: r.TitleSearch, Rating: intPtr(r.Rating), Cover: r.Cover}
+		c := Card{ID: r.ID, Title: r.Title, Folded: r.TitleSearch, Language: r.Language, Rating: intPtr(r.Rating), Cover: r.Cover}
 		for _, m := range []*int{intPtr(r.PrepMinutes), intPtr(r.CookMinutes)} {
 			if m != nil {
 				c.Minutes += *m
@@ -129,6 +130,21 @@ func (s *Store) ListCards(ctx context.Context) ([]Card, error) {
 			c.Categories = sortCategories(strings.Split(r.Categories, ","))
 		}
 		out = append(out, c)
+	}
+	return out, nil
+}
+
+// IngredientNames returns the names of the ingredients of each recipe outside the
+// trash, by its number. Each has the basic form and the one after an amount, as far
+// as they are known.
+func (s *Store) IngredientNames(ctx context.Context) (map[int64][]string, error) {
+	rows, err := s.queries.ListIngredientNames(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing names of ingredients: %w", err)
+	}
+	out := map[int64][]string{}
+	for _, r := range rows {
+		out[r.RecipeID] = append(out[r.RecipeID], r.Names)
 	}
 	return out, nil
 }

@@ -56,9 +56,11 @@ type homePage struct {
 }
 
 type resultsView struct {
-	Cards    []cardView
-	Filtered bool
-	Corgi    string // like Look, which only whole pages have
+	Cards []cardView
+	// InIngredients are those that the search found by their ingredients only.
+	InIngredients []cardView
+	Filtered      bool
+	Corgi         string // like Look, which only whole pages have
 }
 
 type cardView struct {

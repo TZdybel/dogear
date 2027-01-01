@@ -172,12 +172,20 @@ UPDATE imports SET removed_at = NULL WHERE id = ? AND removed_at IS NOT NULL;
 DELETE FROM imports WHERE removed_at < ?;
 
 -- name: ListCards :many
-SELECT r.id, r.title, r.title_search, r.prep_minutes, r.cook_minutes, r.rating, r.cover,
+SELECT r.id, r.title, r.title_search, r.language, r.prep_minutes, r.cook_minutes, r.rating, r.cover,
        CAST(COALESCE((SELECT GROUP_CONCAT(c.category) FROM recipe_categories c
                       WHERE c.recipe_id = r.id), '') AS TEXT) AS categories
 FROM recipes r
 WHERE r.deleted_at IS NULL
 ORDER BY r.created_at DESC, r.id DESC;
+
+-- name: ListIngredientNames :many
+-- Both forms of each name, for the search.
+SELECT s.recipe_id, CAST(i.name || ' ' || i.name_after_amount AS TEXT) AS names
+FROM ingredients i
+JOIN ingredient_sections s ON s.id = i.section_id
+JOIN recipes r ON r.id = s.recipe_id
+WHERE r.deleted_at IS NULL;
 
 -- name: GetRecipe :one
 SELECT id, title, title_search, language, servings, prep_minutes, cook_minutes, rating,

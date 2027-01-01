@@ -202,6 +202,11 @@ name_in_order = false
 # Whether a name after a unit is in its basic form, as in "300 g beef". Then
 # shopping lists can take it from there. In Polish it is not: "300 g wołowiny".
 basic_after_unit = false
+# Endings that the forms of a word have, without accents, for the search. Commas
+# separate groups, and "/" the endings of one: a word can change one for another of
+# its group. An empty one, as before the first "/", is for no ending at all. Forms
+# that have less in common are in foods.txt.
+word_endings = "/a/i/y/e/u/o/ow/om/ami/ach/em/iem/ie/owi, ek/ka/ki/ku/ko/kow/kiem/kom/kami/kach, y/a/e/ego/emu/ej/ym/ych/ymi, i/a/ie/iego/iemu/iej/im/ich/imi"
 # Whether people who use this language start with ounces, pounds and °F. Everyone
 # can choose in the settings.
 imperial = false

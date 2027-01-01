@@ -25,7 +25,7 @@ move_down = "Przesuń w dół"
 
 # Cookbook
 search_label = "Szukaj"
-search_placeholder = "Szukaj przepisu"
+search_placeholder = "Szukaj"
 categories = "Kategorie"
 category_all = "Wszystkie"
 filter_rating = "Ocena"
@@ -34,6 +34,7 @@ rating_at_least = "{{.Rating}} i więcej"
 rating_top = "Najlepsze (8 i więcej)"
 rating_none = "Bez oceny"
 cookbook_empty = "Książka jest jeszcze pusta. Dotknij +, żeby wpisać pierwszy przepis."
+results_in_ingredients = "W składnikach"
 results_none = "Żaden przepis nie pasuje."
 results_all = "Pokaż wszystkie"
 

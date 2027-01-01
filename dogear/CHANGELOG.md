@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.0
+
+**No action needed for this update.** The database keeps its format.
+
+New:
+
+- **Search by ingredient:** the search of the cookbook finds recipes by what is in them
+  too, below those with the word in their name. It knows the forms of words: "dynia" finds
+  "300 g dyni", and "egg" finds "2 eggs", but not "eggplant". Several words, such as
+  "chicken, rice", find the recipes that have all of them.
+
 ## 1.8.0
 
 **Before this update:** make a Home Assistant backup, because it changes the database and an

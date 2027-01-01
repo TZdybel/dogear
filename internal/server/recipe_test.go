@@ -335,6 +335,51 @@ func TestSearchAndFilters(t *testing.T) {
 	}
 }
 
+// What only the ingredients have stands apart, below what the titles have.
+func TestSearchIngredients(t *testing.T) {
+	h := newTestServer(t)
+	for _, r := range []struct{ title, category, line string }{
+		{"Zupa z dyni", "soup", "1 cebula"}, {"Risotto", "dinner", "300 g dyni"}, {"Deser <b>", "dessert", "2 jajka"}, {"Kosz", "dinner", "1 dynia"},
+	} {
+		mustSave(t, h, "/recipes", url.Values{"title": {r.title}, "category": {r.category}, "language": {"pl"},
+			"row_kind": {"ingredient"}, "row_id": {""}, "row_text": {r.line}})
+	}
+	do(h, "POST", "/recipes/4/trash", nil, nil)
+	part := regexp.MustCompile(`<h2[^>]*>([^<]*)</h2>|<strong>([^<]*)</strong>`)
+	for query, want := range map[string]string{
+		"q=dynia":                  "Zupa z dyni|# In the ingredients|Risotto",
+		"q=dynia&category=dinner":  "# In the ingredients|Risotto",
+		"q=dynia&category=soup":    "Zupa z dyni",
+		"q=dynia&category=dessert": "",
+		"q=jajek":                  "# In the ingredients|Deser &lt;b&gt;",
+		"q=dynia&rating=5":         "",
+		"category=dinner":          "Risotto",
+	} {
+		for _, headers := range []map[string]string{nil, htmx} {
+			rec := do(h, "GET", "/?"+query, nil, headers)
+			_, results, whole := strings.Cut(rec.Body.String(), `<section id="results"`)
+			if !whole {
+				results = rec.Body.String()
+			}
+			results, _, _ = strings.Cut(results, "</section>")
+			var got []string
+			for _, m := range part.FindAllStringSubmatch(results, -1) {
+				if m[1] != "" {
+					got = append(got, "# "+m[1])
+				} else {
+					got = append(got, m[2])
+				}
+			}
+			if strings.Join(got, "|") != want {
+				t.Errorf("%q: got %v, want %s", query, got, want)
+			}
+			if empty := strings.Contains(results, "No recipe matches."); empty != (want == "") {
+				t.Errorf("%q: says that nothing matches: %v", query, empty)
+			}
+		}
+	}
+}
+
 func TestTrashAndRestore(t *testing.T) {
 	h := newTestServer(t)
 	at := mustSave(t, h, "/recipes", url.Values{"title": {"Soup"}})

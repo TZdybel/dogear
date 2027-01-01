@@ -592,7 +592,7 @@ func (q *Queries) ImportDates(ctx context.Context) ([]int64, error) {
 }
 
 const listCards = `-- name: ListCards :many
-SELECT r.id, r.title, r.title_search, r.prep_minutes, r.cook_minutes, r.rating, r.cover,
+SELECT r.id, r.title, r.title_search, r.language, r.prep_minutes, r.cook_minutes, r.rating, r.cover,
        CAST(COALESCE((SELECT GROUP_CONCAT(c.category) FROM recipe_categories c
                       WHERE c.recipe_id = r.id), '') AS TEXT) AS categories
 FROM recipes r
@@ -604,6 +604,7 @@ type ListCardsRow struct {
 	ID          int64
 	Title       string
 	TitleSearch string
+	Language    string
 	PrepMinutes sql.NullInt64
 	CookMinutes sql.NullInt64
 	Rating      sql.NullInt64
@@ -624,6 +625,7 @@ func (q *Queries) ListCards(ctx context.Context) ([]ListCardsRow, error) {
 			&i.ID,
 			&i.Title,
 			&i.TitleSearch,
+			&i.Language,
 			&i.PrepMinutes,
 			&i.CookMinutes,
 			&i.Rating,
@@ -840,6 +842,43 @@ func (q *Queries) ListImports(ctx context.Context, limit int64) ([]ListImportsRo
 			&i.Import.Photos,
 			&i.LiveRecipe,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIngredientNames = `-- name: ListIngredientNames :many
+SELECT s.recipe_id, CAST(i.name || ' ' || i.name_after_amount AS TEXT) AS names
+FROM ingredients i
+JOIN ingredient_sections s ON s.id = i.section_id
+JOIN recipes r ON r.id = s.recipe_id
+WHERE r.deleted_at IS NULL
+`
+
+type ListIngredientNamesRow struct {
+	RecipeID int64
+	Names    string
+}
+
+// Both forms of each name, for the search.
+func (q *Queries) ListIngredientNames(ctx context.Context) ([]ListIngredientNamesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listIngredientNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIngredientNamesRow
+	for rows.Next() {
+		var i ListIngredientNamesRow
+		if err := rows.Scan(&i.RecipeID, &i.Names); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

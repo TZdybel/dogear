@@ -34,7 +34,15 @@
 {{template "foot" .}}{{end}}
 
 {{define "results"}}
-{{if .Cards}}
+{{if or .Cards .InIngredients}}
+{{if .Cards}}{{template "cards" (dict "Cards" .Cards "Corgi" .Corgi)}}{{end}}
+{{if .InIngredients}}<h2 class="in-ingredients">{{t "results_in_ingredients"}}</h2>
+{{template "cards" (dict "Cards" .InIngredients "Corgi" .Corgi)}}{{end}}
+{{else if .Filtered}}{{template "empty-sad" (dict "Look" .Corgi "Text" (t "results_none") "Do" (t "results_all"))}}
+{{else}}{{template "empty" (dict "Look" .Corgi "Text" (t "cookbook_empty"))}}{{end}}
+{{end}}
+
+{{define "cards"}}
 <ul class="cards">
   {{range .Cards}}
   <li class="card{{if .Rating}} folded{{end}}">
@@ -47,6 +55,4 @@
   </li>
   {{end}}
 </ul>
-{{else if .Filtered}}{{template "empty-sad" (dict "Look" .Corgi "Text" (t "results_none") "Do" (t "results_all"))}}
-{{else}}{{template "empty" (dict "Look" .Corgi "Text" (t "cookbook_empty"))}}{{end}}
 {{end}}

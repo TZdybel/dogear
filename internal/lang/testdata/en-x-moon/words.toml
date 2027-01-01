@@ -44,6 +44,7 @@ rewords_sources = false
 unit_ends_name = false
 name_in_order = true
 basic_after_unit = true
+word_endings = "/j/n/jn"
 imperial = false
 
 [unit.g]

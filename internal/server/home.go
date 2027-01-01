@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"slices"
@@ -8,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/TZdybel/dogear/internal/picture"
+	"github.com/TZdybel/dogear/internal/search"
 	"github.com/TZdybel/dogear/internal/store"
-	"github.com/TZdybel/dogear/internal/textfold"
 )
 
 // notRated is the rating filter for recipes without a rating.
@@ -48,6 +49,7 @@ func (f filter) address() string {
 	return "/?" + q.Encode()
 }
 
+// matches reports whether a recipe has the category and the rating.
 func (f filter) matches(c store.Card) bool {
 	if f.category != "" && !slices.Contains(c.Categories, f.category) {
 		return false
@@ -63,7 +65,7 @@ func (f filter) matches(c store.Card) bool {
 			return false
 		}
 	}
-	return textfold.Match(c.Folded, f.query)
+	return true
 }
 
 // handleHome shows the cookbook. htmx asks for the same address to refresh
@@ -77,11 +79,22 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	f := readFilter(r.URL.Query())
 	look := corgiLook(r)
 	results := resultsView{Filtered: f != filter{}, Corgi: look}
-	for _, c := range cards {
-		if f.matches(c) {
-			results.Cards = append(results.Cards, s.cardView(c))
-		}
+	// The whole cookbook is searched, and the category and the rating count after it.
+	// They must not change what a word means: see search.Find.
+	byTitle, byIngredients, err := s.search(r.Context(), f.query, cards)
+	if err != nil {
+		s.fail(w, "searching ingredients", err)
+		return
 	}
+	pick := func(places []int) (out []cardView) {
+		for _, i := range places {
+			if f.matches(cards[i]) {
+				out = append(out, s.cardView(cards[i]))
+			}
+		}
+		return out
+	}
+	results.Cards, results.InIngredients = pick(byTitle), pick(byIngredients)
 	if fromHTMX(r) {
 		w.Header().Set("HX-Replace-Url", f.address())
 		s.render(w, http.StatusOK, "results", results)
@@ -110,6 +123,23 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	p.RatingOptions = append(p.RatingOptions, option{notRated, t.T("rating_none"), f.rating == notRated})
 	s.render(w, http.StatusOK, "home", p)
+}
+
+// search returns the places in cards of the recipes that a query finds by their
+// titles, and of those that it finds by their ingredients only.
+func (s *server) search(ctx context.Context, query string, cards []store.Card) (byTitle, byIngredients []int, err error) {
+	var names map[int64][]string
+	if query != "" {
+		if names, err = s.Store.IngredientNames(ctx); err != nil {
+			return nil, nil, err
+		}
+	}
+	recipes := make([]search.Recipe, len(cards))
+	for i, c := range cards {
+		recipes[i] = search.Recipe{Title: c.Folded, Language: c.Language, Ingredients: names[c.ID]}
+	}
+	byTitle, byIngredients = search.Find(query, recipes)
+	return byTitle, byIngredients, nil
 }
 
 func (s *server) cardView(c store.Card) cardView {

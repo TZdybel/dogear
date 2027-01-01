@@ -8,10 +8,14 @@ test.use({ javaScriptEnabled: false });
 
 test("search and filter", async ({ page, app }) => {
   await app.write({ title: "Soup", categories: ["soup"] });
-  await app.write({ title: "Cake", categories: ["dessert"] });
+  await app.write({ title: "Cake", categories: ["dessert"], ingredients: ["3 carrots"] });
   await page.goto("/");
   await page.getByRole("searchbox").fill("cake");
   await page.getByRole("searchbox").press("Enter");
+  await expect(page.locator(".card strong")).toHaveText(["Cake"]);
+  await page.getByRole("searchbox").fill("carrot");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.getByRole("heading", { name: "In the ingredients" })).toBeVisible();
   await expect(page.locator(".card strong")).toHaveText(["Cake"]);
   await page.getByRole("searchbox").fill("");
   await page.getByText("Soups").click();

@@ -32,9 +32,13 @@ You have to be in your home network, unless you use
 
 - **The bar** has the search, **+** to add a recipe, *To review* with a corgi as postman,
   and *More* with the theme, the trash and the settings. It is at the bottom of a phone
-  and at the top of a computer. The search covers titles and needs no accents.
+  and at the top of a computer.
 - **The cookbook** can be narrowed down to a category, in the line at the top, and to a
   rating, with the small icon next to it. A dot on the icon tells that a rating is picked.
+- **The search** looks at titles and ingredients, in any form of a word and without
+  accents: "egg" finds "2 eggs", but not "eggplant". Recipes that only have it in their
+  ingredients stand below the others. With more words, such as "chicken, rice", a recipe
+  must have all of them. Type the words in the language of the recipe.
 - **Share** a link to Dogear, or paste a link or the whole text of a recipe
   under **+**. It can be in any language: the draft is in the one that is set under
   [Settings](#settings). You can close Dogear, the import goes on.

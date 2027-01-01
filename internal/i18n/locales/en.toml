@@ -25,7 +25,7 @@ move_down = "Move down"
 
 # Cookbook
 search_label = "Search"
-search_placeholder = "Search recipes"
+search_placeholder = "Search"
 categories = "Categories"
 category_all = "All"
 filter_rating = "Rating"
@@ -34,6 +34,7 @@ rating_at_least = "{{.Rating}} or more"
 rating_top = "Best (8 or more)"
 rating_none = "Not rated"
 cookbook_empty = "Your cookbook is empty. Tap + to write the first recipe."
+results_in_ingredients = "In the ingredients"
 results_none = "No recipe matches."
 results_all = "Show all"
 

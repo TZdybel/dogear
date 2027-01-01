@@ -34,6 +34,63 @@ test("search while typing, without accents @desktop", async ({ page, app }) => {
   await expect(page).toHaveURL("/");
 });
 
+for (const language of ["en", "pl"]) {
+  test(`the hint in the search field is not cut off: ${language}`, async ({ page, app }) => {
+    await app.set({ language });
+    await page.goto("/");
+    const room = await page.getByRole("searchbox").evaluate(async (field: HTMLInputElement) => {
+      await document.fonts.ready;
+      const pen = document.createElement("canvas").getContext("2d");
+      if (!pen) throw new Error("no canvas");
+      pen.font = getComputedStyle(field).font;
+      return field.clientWidth - pen.measureText(field.placeholder).width;
+    });
+    expect(room).toBeGreaterThan(0);
+  });
+}
+
+test("search by ingredient @desktop", async ({ page, app }) => {
+  await app.write({ title: "Omelette", categories: ["breakfast"], ingredients: ["3 eggs", "1 tbsp butter"] });
+  await app.write({ title: "Egg salad", categories: ["salad"], ingredients: ["4 eggs", "2 tbsp mayonnaise"] });
+  await app.write({ title: "Moussaka", categories: ["dinner"], ingredients: ["1 eggplant", "500 g ground beef"] });
+  const heading = page.getByRole("heading", { name: "In the ingredients" });
+  await page.goto("/");
+  await expect(heading).toHaveCount(0);
+  const search = page.getByRole("searchbox");
+  await search.pressSequentially("egg");
+  await expect(page.locator(cards)).toHaveText(["Egg salad", "Omelette"]); // no eggplant
+  await expect(page.locator("h2 + .cards strong")).toHaveText(["Omelette"]);
+  await expect(heading).toBeVisible();
+
+  await search.fill("eggs, butter");
+  await expect(page.locator(cards)).toHaveText(["Omelette"]);
+  await search.fill("beef");
+  await expect(page.locator(cards)).toHaveText(["Moussaka"]);
+  const categories = page.getByRole("group", { name: "Categories" });
+  await categories.getByText("Salads").click();
+  await expect(page.getByText("No recipe matches.")).toBeVisible();
+  await expect(heading).toHaveCount(0);
+  await categories.getByText("All").click();
+
+  await page.locator(".card", { hasText: "Moussaka" }).getByRole("link").click();
+  await page.locator(".recipe-top").getByRole("link", { name: "Back" }).click();
+  await expect(search).toHaveValue("beef");
+  await expect(heading).toBeVisible();
+  await expect(page.locator(cards)).toHaveText(["Moussaka"]);
+});
+
+test("search for a Polish ingredient in another form", async ({ page, app }) => {
+  await app.write({ title: "Ciasto", language: "pl", ingredients: ["2 jajka", "300 g mąki"] });
+  await app.write({ title: "Strucla", language: "pl", ingredients: ["100 g maku"] });
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("jajek");
+  await expect(page.locator(cards)).toHaveText(["Ciasto"]);
+  await page.getByRole("searchbox").fill("mąka");
+  await expect(page.locator(cards)).toHaveText(["Ciasto"]);
+  await page.getByRole("searchbox").fill("mak");
+  await expect(page.locator(cards)).toHaveText(["Strucla"]);
+});
+
 test("search from another page", async ({ page, app }) => {
   await fill(app);
   await page.goto("/recipes/2");

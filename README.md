@@ -22,7 +22,7 @@ draft is in English or Polish, as you choose, whatever the language of the post.
   someone has checked it.
 - **Recipes from Mealie, Paprika, Recipe Keeper, Tandoor, Nextcloud Cookbook and
   RecipeSage** can be [loaded](docs/manual.md#bring-recipes-from-another-app) in one go.
-- **A cookbook for everyone at home:** search, categories, ratings from 0 to 10, notes,
+- **A cookbook for everyone at home:** search by name and ingredient, categories, ratings from 0 to 10, notes,
   pictures and a trash.
 - **Servings** scale the amounts, and one setting switches between metric and imperial.
 - **Calories, protein, fat and carbohydrates** are estimated for each recipe.

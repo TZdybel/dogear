@@ -190,8 +190,16 @@ func TestCardsAndTrash(t *testing.T) {
 		t.Fatalf("cards: %+v", cards)
 	}
 
+	names, err := st.IngredientNames(ctx)
+	if err != nil || len(names) != 1 || len(names[old]) != 3 {
+		t.Errorf("names of ingredients: %v %v", names, err)
+	}
+
 	if err := st.TrashRecipe(ctx, old, t0); err != nil {
 		t.Fatal(err)
+	}
+	if names, err := st.IngredientNames(ctx); err != nil || len(names) != 0 {
+		t.Errorf("names from the trash: %v %v", names, err)
 	}
 	if _, err := st.GetRecipe(ctx, old); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a recipe in the trash opened: %v", err)

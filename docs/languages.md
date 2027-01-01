@@ -77,10 +77,10 @@ Copy the folder `internal/lang/en` to `internal/lang/nl`. Then change its six fi
 
 | File | What is in it | Size |
 |---|---|---|
-| [`words.toml`](#wordstoml) | Words for units, numbers, temperatures and times | 34 keys and 24 units |
+| [`words.toml`](#wordstoml) | Words for units, numbers, temperatures and times | 44 keys and 24 units |
 | [`rules.toml`](#rulestoml) | What the AI is told about the language | 12 keys |
 | [`cups.txt`](#cupstxt) | Names of foods, for the weight of a US cup | About 65 foods |
-| [`foods.txt`](#foodstxt) | Names of foods, for calories and the weight of a cup | About 290 foods |
+| [`foods.txt`](#foodstxt) | Names of foods, for calories, the weight of a cup and the search | About 290 foods |
 | [`lines.txt`](#linestxt) | For the tests: typed lines and what becomes of them | At least 10 lines |
 | [`texts.txt`](#textstxt) | For the tests: steps that are in the language, and others | At least 3 texts |
 
@@ -165,6 +165,7 @@ not recognised yet. The signs °F and °C always are.
 | `unit_ends_name` | Whether a name can end in the unit: "4 cheese slices" | `true` | `false` |
 | `name_in_order` | Whether the order of words belongs to a name: "chocolate milk" isn't "milk chocolate" | `true` | `false` |
 | `basic_after_unit` | Whether a name has its basic form after a unit: "beef" and "300 g beef". In Polish it is "wołowina" and "300 g wołowiny" | `true` | `false` |
+| `word_endings` | Endings that the forms of a word have, for the search. Commas separate groups, and `/` the endings of one: a word can change one for another of its group. Nothing before the first `/` is for no ending at all. A few common ones are enough, because `foods.txt` has forms too | `"/s/es, y/ies"` | `"/a/i/y/…, ek/ka/ki/…"` |
 | `imperial` | Whether people start with ounces, pounds and °F. Everyone can change it in the settings | `true` | `false` |
 
 **Units**
@@ -270,7 +271,8 @@ Every key must have a name.
 What is in a food is in `internal/nutrition/foods.txt`, for all languages. Your file has
 the names, by the same keys. A name that isn't in your file is another food, and Dogear
 asks the AI about it. So a name that is missing does little harm. A name that fits the
-wrong food makes the calories wrong.
+wrong food makes the calories wrong. The search finds ingredients by the forms of these
+words too: with `ei/eieren`, "ei" also finds "eieren".
 
 ```
 egg | ei/eieren gekookt*?
