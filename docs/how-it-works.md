@@ -44,7 +44,8 @@
   then such a line reads "egg: 2".
 - *Add to shopping list* on a recipe page lists its ingredients at the same
   scale and in the same units, with water, salt, pepper and what is "to taste"
-  unticked. Lines of the same thing are added together. Share the ticked lines to
+  unticked. Lines of the same thing are added together. Lines can be changed or
+  removed there, which changes nothing in the recipe. Share the ticked lines to
   any app, or send them to a Home Assistant script or to-do list.
 - Uploaded pictures are shrunk and saved without location data.
 - It is an installable web app with a

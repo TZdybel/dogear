@@ -74,7 +74,7 @@ You have to be in your home network, unless you use
   the AI, usually within a minute; until then the line reads "egg: 2".
 - **Add to shopping list**, below the ingredients, lists them at
   the same number of servings. Water, salt, pepper and what is "to taste" start
-  unticked. Untick what you have, then share the rest to any app (the share menu
+  unticked. Untick what you have, change a line if you like, then share the rest to any app (the share menu
   can also copy it), or send it to Home Assistant. See
   [Shopping lists](#shopping-lists).
 - The folded corner of a picture shows the rating. Tap it on a recipe page to rate, or
@@ -335,6 +335,10 @@ such as "cold" and "softened" are left out, also in a name: "50 g cold butter" i
 butter". The same food in two parts of a recipe becomes one line, if both have the same
 name and kind, and amounts that can be added. Counted things, such as "2 eggs", stay
 apart.
+
+The pencil of a line lets you change it, such as "6 egg yolks" to "6 eggs", and the cross
+then removes it. This counts only for the list that you share, copy or send now. The
+recipe stays as it is, and when you open its list again, everything is back.
 
 If someone changes the ingredients of the recipe while the list is open, Dogear doesn't
 send it to Home Assistant. It shows the new list instead. Check the ticks and send it
