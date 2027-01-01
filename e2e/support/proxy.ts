@@ -3,6 +3,7 @@
 // else can be reached, so no test can touch the internet.
 import http from "node:http";
 import net from "node:net";
+import type { Duplex } from "node:stream";
 import { close, type Gate, listen } from "./listen.ts";
 
 export class Gateway {
@@ -15,6 +16,8 @@ export class Gateway {
   /** What the proxy answers by itself once a form has arrived, such as 504. */
   answer?: number;
   #target: () => number;
+  /** Connections over HTTPS. The server forgets them, so closing it doesn't end them. */
+  readonly #tunnels = new Set<Duplex>();
   #server = http.createServer((request, response) => {
     const url = new URL(request.url ?? "", "http://unknown");
     if (!this.names.has(url.hostname)) {
@@ -46,6 +49,7 @@ export class Gateway {
         socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
         return;
       }
+      this.#tunnels.add(socket);
       const onward = net.connect(this.#target(), "127.0.0.1", () => {
         socket.write("HTTP/1.1 200 OK\r\n\r\n");
         onward.write(head);
@@ -54,10 +58,15 @@ export class Gateway {
       });
       onward.on("error", () => socket.destroy());
       socket.on("error", () => onward.destroy());
-      socket.on("close", () => onward.destroy());
+      socket.on("close", () => { this.#tunnels.delete(socket); onward.destroy(); });
     });
   }
 
   async start() { this.port = await listen(this.#server); }
-  stop() { return close(this.#server); }
+  stop() {
+    const closed = close(this.#server);
+    // WebKit on Linux keeps the one for the service worker, also after the page is closed.
+    for (const tunnel of this.#tunnels) tunnel.destroy();
+    return closed;
+  }
 }
