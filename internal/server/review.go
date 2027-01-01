@@ -148,7 +148,7 @@ func (s *server) linkView(i *store.Import) linkView {
 		}
 	case store.NoRecipe:
 		v.Text = t.T("import_no_recipe")
-		v.CanIdea, v.CanWrite = true, false
+		v.CanIdea, v.CanWrite, v.CanRetry = true, false, on && i.CanChange()
 		if i.Reason != "" {
 			v.Text = t.T("reason_" + i.Reason)
 		}

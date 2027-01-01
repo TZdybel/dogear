@@ -80,6 +80,12 @@ func (i *Import) URL() string {
 	return i.SourceURL
 }
 
+// CanChange reports whether a page in which no recipe was found may have one the
+// next time. Pasted text and a video that was watched stay the same.
+func (i *Import) CanChange() bool {
+	return i.Status == NoRecipe && i.SourceURL != "" && !i.Pasted && i.Stage != StageWatch && i.Stage != StageWatched
+}
+
 // Draft is a recipe that nobody has checked yet. It lives in its import and
 // becomes a recipe only when a person saves it.
 type Draft struct {
@@ -205,7 +211,12 @@ func startAgain(ctx context.Context, q *db.Queries, old db.Import, text string, 
 		_, err := q.StartImportFromText(ctx, db.StartImportFromTextParams{Now: nullTime(now), SourceText: text, ID: old.ID})
 		return err
 	}
-	switch Status(old.Status) {
+	known := importFrom(old)
+	status := known.Status
+	if known.CanChange() {
+		status = Failed // for the person who shares it, it is the same
+	}
+	switch status {
 	case Received, Failed, Saved, Duplicate: // what a duplicate repeats may be gone by now
 		_, err := q.StartImport(ctx, db.StartImportParams{Now: nullTime(now), ID: old.ID})
 		return err

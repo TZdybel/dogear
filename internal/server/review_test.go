@@ -552,6 +552,35 @@ func TestDraftBubble(t *testing.T) {
 	}
 }
 
+// TestNoRecipeTriedAgain: a website can be read once more, because it may have a
+// recipe by now. The same text or video would only give the same answer.
+func TestNoRecipeTriedAgain(t *testing.T) {
+	st := openStore(t)
+	on, off := newTestServerWake(t, st, func() {}), newTestServerWith(t, st)
+	none := store.Result{Status: store.NoRecipe, Draft: &store.Draft{}}
+	watched := none
+	watched.Reason, watched.Stage = "not_in_video", store.StageWatched
+	for name, c := range map[string]struct {
+		n     store.NewImport
+		r     store.Result
+		again bool
+	}{
+		"website":     {store.NewImport{SourceURL: "https://e.com/news"}, none, true},
+		"pasted text": {store.NewImport{Text: "nothing"}, none, false},
+		"both":        {store.NewImport{SourceURL: "https://e.com/pasted", Text: "nothing"}, none, false},
+		"video":       {store.NewImport{SourceURL: "https://www.tiktok.com/@a/video/1"}, watched, false},
+	} {
+		id := finished(t, st, c.n, "nothing", c.r)
+		button := `action="` + importAddress(id) + `/import"`
+		if got := strings.Contains(body(t, on, "/review", nil), button); got != c.again {
+			t.Errorf("%s: can be tried again: %v, want %v", name, got, c.again)
+		}
+		if strings.Contains(body(t, off, "/review", nil), button) {
+			t.Errorf("%s: can be tried again without a key", name)
+		}
+	}
+}
+
 func TestReviewList(t *testing.T) {
 	st := openStore(t)
 	woken := 0

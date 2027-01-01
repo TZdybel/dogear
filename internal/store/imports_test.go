@@ -311,6 +311,36 @@ func TestSharedAgain(t *testing.T) {
 	if _, status = add(link); status != Queued {
 		t.Errorf("a post that waits for its video shared again: %s", status)
 	}
+	// A website may have a recipe by now. What was in a video or in a pasted text stays the same.
+	for _, c := range []struct {
+		name    string
+		r       Result
+		removed bool
+		want    Status
+	}{
+		{"a website without a recipe", Result{Status: NoRecipe}, false, Queued},
+		{"a removed website without a recipe", Result{Status: NoRecipe}, true, Queued},
+		{"a video without a recipe", Result{Status: NoRecipe, Reason: "not_in_video", Stage: StageWatched}, false, NoRecipe},
+	} {
+		must(t, st.StartImport(ctx, id, t0))
+		claim(t, st, t0, id)
+		must(t, st.FinishImport(ctx, id, c.r))
+		if c.removed {
+			must(t, st.RemoveImport(ctx, id, t0))
+		}
+		if _, status = add(link); status != c.want {
+			t.Errorf("%s shared again: %s, want %s", c.name, status, c.want)
+		}
+		if list, _ := st.ListImports(ctx, 10); len(list) != 1 {
+			t.Errorf("%s is not on the list", c.name)
+		}
+	}
+	must(t, st.StartImportFromText(ctx, id, "nothing to eat", t0))
+	claim(t, st, t0, id)
+	must(t, st.FinishImport(ctx, id, Result{Status: NoRecipe}))
+	if _, status = add(link); status != NoRecipe {
+		t.Errorf("a link with pasted text without a recipe shared again: %s", status)
+	}
 	withText := link
 	withText.Text = "the whole recipe"
 	if _, status = add(withText); status != Queued {

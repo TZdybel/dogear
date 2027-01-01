@@ -426,6 +426,7 @@ ways out.
 | The platform does not let Dogear in | Dogear tries again after 1 and 10 minutes. If it keeps failing, an update may help: TikTok and Instagram change often. |
 | The platform shows this post only after logging in | Save the video in the TikTok or Instagram app, or record the screen, and upload it. Or copy the description and paste it. |
 | The video was not checked | The draft comes from the description alone. Tap *Try the video again*, upload the video, or check the draft as it is. |
+| No recipe found | For a website, tap *Try again* or add the link again: Dogear then reads the page once more. Or copy the recipe and use *Paste text*. |
 | There is not enough free disk space for the video | Free some space. Dogear leaves at least 500 MB free for everything else. |
 | The AI refused to read the photos | Google's AI sometimes does not do that with printed books. Try again, or type the text under *Paste text*. |
 | The AI found no text on the photos | Take the photo from close by, in good light and without shadows. |

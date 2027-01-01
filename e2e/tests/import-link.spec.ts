@@ -162,6 +162,22 @@ test("a website without a recipe", async ({ page, app }) => {
   await expect(page.locator(".link-title")).toHaveText("News");
 });
 
+test("a website without a recipe is read again: with the button, and when it is added again", async ({ page, app }) => {
+  app.web.put(link, "<title>News</title><p>Nothing to eat here, only news of the day.</p>");
+  app.gemini.read("news of the day", noRecipe);
+  await add(page, link);
+  await expect(page.getByText("No recipe found.")).toBeVisible();
+  app.gemini.read("news of the day", noRecipe);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("The import has started.")).toBeVisible();
+  await expect(page.getByText("No recipe found.")).toBeVisible();
+  website(app);
+  app.gemini.read("500 g tomatoes", soup.answer);
+  await add(page, link);
+  await expect(page.getByText("Ready to review.")).toBeVisible();
+  await expect(page.locator(".link")).toHaveCount(1);
+});
+
 test("a link that failed is tried again: with the button, and when it is added again", async ({ page, app }) => {
   app.web.put(link, { status: 403 });
   await add(page, link);
