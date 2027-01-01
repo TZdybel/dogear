@@ -85,7 +85,7 @@ func TestUnits(t *testing.T) {
 		list := strings.NewReplacer("\u00a0", " ", "<b>", "", "</b>", "").Replace(body(t, h, at+"/shopping", nil))
 		for _, text := range c.list {
 			text = strings.Trim(text, `"`)
-			wantText(t, list, `data-text="`+text+`"`, "<span>"+text+"</span>") // what is shared, and what is seen
+			wantText(t, list, ">"+text+"</textarea>", ">"+text+"</span>") // what is shared, and what is seen
 		}
 		for _, text := range c.listLacks {
 			if strings.Contains(list, text) {
@@ -149,7 +149,7 @@ func TestSendAfterUnitsChanged(t *testing.T) {
 		if len(got) != 1 || got[0].Name != c.name || got[0].Quantity != c.quantity {
 			t.Errorf("shown in %s, now %s: sent %+v, want %s %s", c.shown, c.now, got, c.quantity, c.name)
 		}
-		wantText(t, page, `value="`+c.tick+`" data-text="`+got[0].Text+`" checked`) // the same list comes back
+		wantText(t, page, `value="`+c.tick+`" checked`, ">"+got[0].Text+"</textarea>") // the same list comes back
 		// With wrong units, it is another list.
 		sent := len(ha.lists)
 		form.Set("units", "cups")
@@ -216,7 +216,7 @@ func TestUnitsOfALanguage(t *testing.T) {
 	at := mustSave(t, h, "/recipes", lines(map[string][]string{"title": {"Pancakes"}, "step": {"Bake at 180°C."}}, "2 cups flour", "8 oz cream cheese", "3 eggs"))
 	wantText(t, body(t, h, "/settings", nil), `value="imperial" checked><span>Imperial</span>`, `value="metric"><span>Metric</span>`, "Cups are converted")
 	wantText(t, body(t, h, at, nil), "<b>8½\u00a0oz</b> flour", "(2\u00a0cups)", "<b>8\u00a0oz</b> cream cheese", "<b>3</b> eggs", "Bake at <mark>350°F</mark>.")
-	wantText(t, body(t, h, at+"/shopping", nil), `data-text="8½ oz flour"`, `data-text="8 oz cream cheese"`)
+	wantText(t, body(t, h, at+"/shopping", nil), ">8½ oz flour</textarea>", ">8 oz cream cheese</textarea>")
 	change(t, h, url.Values{"language": {"pl"}}, "language")
 	wantText(t, body(t, h, "/settings", nil), `value="metric" checked><span>Metryczne</span>`, `value="imperial"><span>Imperialne</span>`)
 	wantText(t, body(t, h, at, nil), "<b>240\u00a0g</b> flour", "(2\u00a0cups)", "<b>225\u00a0g</b> cream cheese", "Bake at <mark>180°C</mark>.")
@@ -241,7 +241,7 @@ func TestEnglishShoppingList(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := recipeAddress(id) + "/shopping"
-	wantText(t, body(t, h, at, nil), `value="0" data-text="~600 g ground beef"`)
+	wantText(t, body(t, h, at, nil), ">~600 g ground beef</textarea>")
 	sendList(t, h, at, []string{"0"}, htmx)
 	if got := ha.lists[0].Items; len(got) != 1 || got[0].Name != "ground beef" || got[0].Quantity != "~600 g" {
 		t.Errorf("%+v", got)

@@ -351,7 +351,9 @@ type rowView struct {
 
 // Limit is how long the browser lets a line become. It refuses to send a longer
 // one, so a line that starts longer must be allowed.
-func (r rowView) Limit(usual int) int { return max(usual, len(utf16.Encode([]rune(r.Text)))) }
+func (r rowView) Limit(usual int) int { return longest(r.Text, usual) }
+
+func longest(text string, usual int) int { return max(usual, len(utf16.Encode([]rune(text)))) }
 
 type reviewPage struct {
 	page

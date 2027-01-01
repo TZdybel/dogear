@@ -34,6 +34,45 @@ func TestShopping(t *testing.T) {
 	}
 }
 
+// TestRetyped: what a person wrote on the list is never changed. Only a new amount
+// is set apart from the name.
+func TestRetyped(t *testing.T) {
+	pl, en := language(t, "pl"), language(t, "en")
+	flour := Parts{Amount: num(500), Unit: "g", Name: "mąka pszenna", NameAfterAmount: "mąki pszennej"}
+	eggs := Parts{Amount: num(3), Name: "jajko", NameAfterAmount: "jajka"}
+	for _, c := range []struct {
+		l              *Language
+		was            Parts
+		text           string
+		name, quantity string
+	}{
+		{pl, flour, "400 g mąki pszennej", "mąka pszenna", "400 g"},
+		{pl, flour, "~0,5 kg mąki pszennej", "mąka pszenna", "~0,5 kg"},
+		{pl, flour, "2–3 szklanki mąki pszennej", "mąka pszenna", "2–3 szklanki"},
+		{pl, flour, "mąki pszennej", "mąka pszenna", ""},
+		{pl, flour, "500 g mąki żytniej", "500 g mąki żytniej", ""},
+		{pl, flour, "500 g dobrej mąki pszennej", "500 g dobrej mąki pszennej", ""},
+		{pl, flour, "trochę mąki pszennej", "trochę mąki pszennej", ""},
+		{pl, flour, "mąka", "mąka", ""},
+		{pl, eggs, "4 jajka", "jajko", "4 sztuki"},
+		{pl, eggs, "~4 jajka", "jajko", "~4 sztuki"},
+		{pl, eggs, "6 jajek", "6 jajek", ""},
+		{pl, eggs, "2 duże jajka", "2 duże jajka", ""},
+		{pl, Parts{Amount: num(6), Name: "jajko"}, "jajko: 7", "jajko", "7 sztuk"},
+		{pl, Parts{Amount: num(500), Unit: "g", Name: "mąka"}, "mąka 1 kg", "mąka", "1 kg"},
+		{pl, Parts{Unit: ToTaste, Name: "cynamon"}, "cynamon 2 łyżeczki", "cynamon", "2 łyżeczki"},
+		{pl, Parts{Name: "orzechy"}, "100 g orzechy", "orzechy", "100 g"},
+		{pl, pl.Parse("2 łyżki cukru"), "3 łyżki cukru", "3 łyżki cukru", ""}, // the basic form isn't known
+		// The units of the list, which no recipe is stored with.
+		{en, Parts{Amount: num(4), Unit: "oz", Name: "butter", NameAfterAmount: "butter"}, "5½ oz butter", "butter", "5½ oz"},
+		{en, Parts{Amount: num(4), Unit: "oz", Name: "butter", NameAfterAmount: "butter"}, "2 cups butter", "butter", "2 cups"},
+	} {
+		if name, quantity := c.l.Retyped(c.text, c.was); name != c.name || quantity != c.quantity {
+			t.Errorf("%s: got %q, %q; want %q, %q", c.text, name, quantity, c.name, c.quantity)
+		}
+	}
+}
+
 func TestStaple(t *testing.T) {
 	pl, en := language(t, "pl"), language(t, "en")
 	for _, c := range []struct {

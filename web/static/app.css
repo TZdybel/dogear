@@ -657,11 +657,18 @@ details > p { white-space: pre-line; overflow-wrap: anywhere; }
 .shop-recipe { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 6px 0; overflow-wrap: anywhere; }
 .shop-recipe img { flex: none; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
 .shop-items { margin-top: 8px; padding: 6px 16px; }
-.shop-items label { position: relative; display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 6px 0; line-height: 1.35; cursor: pointer; }
+.shop-items:not(:has(li)) { display: none; }
+.shop-items li { display: flex; align-items: center; gap: 14px; }
+.shop-items label { position: relative; display: flex; flex: 1; min-width: 0; overflow-wrap: anywhere; align-items: center; gap: 14px; min-height: 54px; padding: 6px 0; line-height: 1.35; cursor: pointer; }
 .tick { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--act); color: var(--on-act); }
 .tick .i { width: 18px; height: 18px; stroke-width: 3; }
 .shop-items input:not(:checked) + .tick { background: none; box-shadow: inset 0 0 0 2px var(--outline); color: transparent; }
 .shop-items input:not(:checked) ~ span:last-child { color: var(--muted); }
+/* While someone writes in a line, its field stands in place of the words. */
+.shop-items li:has(textarea:not([hidden])) label { flex: none; }
+.shop-items textarea { flex: 1; min-width: 0; min-height: 44px; margin: 5px 0; padding: 9px 12px; line-height: 1.5; }
+.shop-items button { display: grid; flex: none; place-items: center; align-self: stretch; width: 44px; margin-right: -12px; color: var(--muted); }
+.shop-items button .i { width: 19px; height: 19px; }
 .shop-items :focus-visible + .tick { outline: 3px solid var(--focus); outline-offset: 2px; }
 .send { display: grid; align-content: start; gap: 12px; margin-top: 18px; }
 .send .flash { margin: 0; }

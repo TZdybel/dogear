@@ -2,11 +2,14 @@ package server
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -69,14 +72,39 @@ func saveShoppingRecipe(t *testing.T, st *store.Store, servings *int) int64 {
 	return id
 }
 
-var hiddenField = regexp.MustCompile(`<input type="hidden" name="(\w+)" value="([^"]*)"`)
+var (
+	hiddenField = regexp.MustCompile(`<input type="hidden" name="(\w+)" value="([^"]*)"`)
+	listLine    = regexp.MustCompile(`(?s)name="item" value="(\d+)"( checked)?>.*?<span id="line-\d+">(.*?)</span>.*?<textarea name="(text_\d+)"[^>]*>([^<]*)</textarea>`)
+)
+
+// wantList compares all lines of a shopping list. Ticked ones begin with "✓ ".
+// What people see and what their browser sends must be the same.
+func wantList(t *testing.T, page string, want ...string) {
+	t.Helper()
+	var got []string
+	for k, m := range listLine.FindAllStringSubmatch(page, -1) {
+		if seen := strings.NewReplacer("<b>", "", "</b>", "", "\u00a0", " ").Replace(m[3]); strings.TrimSpace(seen) != m[5] || m[1] != strconv.Itoa(k) || m[4] != "text_"+m[1] {
+			t.Errorf("line %d is number %s, shows %q and sends %s=%q", k, m[1], seen, m[4], m[5])
+		}
+		if m[2] != "" {
+			m[5] = "✓ " + m[5]
+		}
+		got = append(got, html.UnescapeString(m[5]))
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the list is %q, want %q", got, want)
+	}
+}
 
 // listForm opens a shopping list and ticks some of its lines, as a browser does.
 func listForm(t *testing.T, h http.Handler, address string, items ...string) url.Values {
 	t.Helper()
-	form := url.Values{"item": items}
-	for _, m := range hiddenField.FindAllStringSubmatch(body(t, h, address, nil), -1) {
+	form, page := url.Values{"item": items}, body(t, h, address, nil)
+	for _, m := range hiddenField.FindAllStringSubmatch(page, -1) {
 		form.Set(m[1], m[2])
+	}
+	for _, m := range listLine.FindAllStringSubmatch(page, -1) {
+		form.Set(m[4], html.UnescapeString(m[5]))
 	}
 	return form
 }
@@ -100,26 +128,21 @@ func TestShoppingPage(t *testing.T) {
 
 	page := body(t, h, at+"/shopping", nil)
 	wantText(t, page, "<strong>Szarlotka</strong>", "4 servings", `href="`+at+`"`, `name="servings" value="4"`,
-		`value="0" data-text="300 g mąki pszennej" checked`,
-		// Both butters, and the guessed amount marked as on the recipe page.
-		`value="1" data-text="~150 g masła" checked`,
-		`value="2" data-text="jajka: 2" checked`,
-		`value="3" data-text="250 ml wody">`,
-		`value="4" data-text="2 łyżki cukru" checked`,
-		`value="5" data-text="cynamon do smaku">`,
 		"data-share hidden", "tori-postman.svg")
-	if strings.Contains(page, "Send to Home Assistant") || strings.Contains(page, `value="6"`) {
-		t.Error("the page offers Home Assistant without it, or has one line too many")
+	// Both butters, and the guessed amount marked as on the recipe page.
+	wantList(t, page, "✓ 300 g mąki pszennej", "✓ ~150 g masła", "✓ jajka: 2", "250 ml wody", "✓ 2 łyżki cukru", "cynamon do smaku")
+	if strings.Contains(page, "Send to Home Assistant") {
+		t.Error("the page offers Home Assistant without it")
 	}
 
 	page = body(t, h, at+"/shopping?servings=8", nil)
 	wantText(t, page, "8 servings", `href="`+at+`?servings=8"`, `name="servings" value="8"`,
-		`data-text="600 g mąki pszennej"`, `data-text="~300 g masła"`, `data-text="4 łyżki cukru"`)
+		">600 g mąki pszennej</textarea>", ">~300 g masła</textarea>", ">4 łyżki cukru</textarea>")
 
 	// A recipe that doesn't state its servings is scaled by times.
 	noServings := recipeAddress(saveShoppingRecipe(t, st, nil))
 	page = body(t, h, noServings+"/shopping?times=0.5", nil)
-	wantText(t, page, "×½", `href="`+noServings+`?times=0.5"`, `name="times" value="0.5"`, `data-text="150 g mąki pszennej"`)
+	wantText(t, page, "×½", `href="`+noServings+`?times=0.5"`, `name="times" value="0.5"`, ">150 g mąki pszennej</textarea>")
 
 	if rec := do(h, "GET", "/recipes/999/shopping", nil, nil); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown recipe: %d", rec.Code)
@@ -168,7 +191,8 @@ func TestSendShopping(t *testing.T) {
 
 	// Without htmx, the whole page comes back with the same ticks.
 	page := sendList(t, h, at+"/shopping", []string{"3"}, nil).Body.String()
-	wantText(t, page, "<h1>", "Sent 1 item to Home Assistant.", `value="3" data-text="250 ml wody" checked`, `value="0" data-text="300 g mąki pszennej">`)
+	wantText(t, page, "<h1>", "Sent 1 item to Home Assistant.")
+	wantList(t, page, "300 g mąki pszennej", "~150 g masła", "jajka: 2", "✓ 250 ml wody", "2 łyżki cukru", "cynamon do smaku")
 
 	rec = sendList(t, h, at+"/shopping", nil, htmx)
 	wantText(t, rec.Body.String(), "Nothing is ticked.")
@@ -186,6 +210,67 @@ func TestSendShopping(t *testing.T) {
 	if rec.Code != http.StatusForbidden || len(ha.lists) != before {
 		t.Errorf("cross-site: %d, %d lists", rec.Code, len(ha.lists))
 	}
+}
+
+// TestSendChangedLines: a line that a person changed on the page goes to Home
+// Assistant as they wrote it, and the recipe stays as it is.
+func TestSendChangedLines(t *testing.T) {
+	st, ha := openStore(t), &fakeHA{}
+	h := newTestServerOptions(t, st, func(o *Options) { o.Settings = withHA(t, st, ha) })
+	id := saveShoppingRecipe(t, st, ptr(4))
+	at := recipeAddress(id)
+	before, err := st.GetRecipe(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := listForm(t, h, at+"/shopping", "0", "1", "2", "4", "5")
+	form.Set("text_0", "400 g mąki pszennej")
+	form.Set("text_1", " \r\n ") // nothing is left of it
+	form.Set("text_2", "  6\r\n jajek <b>L</b> ")
+	form.Set("text_3", "2 l wody") // not ticked
+	form.Set("text_4", strings.Repeat("ą", 400))
+	form.Del("text_5") // as from a page that was open during the update
+	form.Set("text_99", "nothing")
+	if rec := do(h, "POST", at+"/shopping", form, htmx); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Sent 4 items to Home Assistant.") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	long := strings.Repeat("ą", ingredient.MaxLine)
+	want := []homeassistant.Item{
+		{Name: "mąka pszenna", Quantity: "400 g", Text: "400 g mąki pszennej"},
+		{Name: "6 jajek <b>L</b>", Text: "6 jajek <b>L</b>"},
+		{Name: long, Text: long},
+		{Name: "cynamon", Quantity: "do smaku", Text: "cynamon do smaku"},
+	}
+	if got := ha.lists[0].Items; !slices.Equal(got, want) {
+		t.Errorf("sent %+v, want %+v", got, want)
+	}
+
+	// Without htmx, the page comes back with what was written, and can send it again.
+	form.Set("text_4", "2 łyżki cukru")
+	page := do(h, "POST", at+"/shopping", form, nil).Body.String()
+	wantText(t, page, ">6 jajek &lt;b&gt;L&lt;/b&gt;</span>", `name="text_2"`, ">6 jajek &lt;b&gt;L&lt;/b&gt;</textarea>")
+	wantList(t, page, "✓ 400 g mąki pszennej", "~150 g masła", "✓ 6 jajek <b>L</b>", "2 l wody", "✓ 2 łyżki cukru", "✓ cynamon do smaku")
+	form.Set("list", hidden(t, page, "list"))
+	if rec := do(h, "POST", at+"/shopping", form, htmx); rec.Code != http.StatusOK || rec.Header().Get("HX-Redirect") != "" || len(ha.lists) != 3 {
+		t.Errorf("sending it again: %d to %q, %d lists", rec.Code, rec.Header().Get("HX-Redirect"), len(ha.lists))
+	}
+
+	wantList(t, body(t, h, at+"/shopping", nil), "✓ 300 g mąki pszennej", "✓ ~150 g masła", "✓ jajka: 2", "250 ml wody", "✓ 2 łyżki cukru", "cynamon do smaku")
+	if after, err := st.GetRecipe(t.Context(), id); err != nil || !reflect.DeepEqual(before, after) {
+		t.Errorf("the recipe is %+v, was %+v, %v", after, before, err)
+	}
+}
+
+// hidden reads a hidden field of a page.
+func hidden(t *testing.T, page, name string) string {
+	t.Helper()
+	for _, m := range hiddenField.FindAllStringSubmatch(page, -1) {
+		if m[1] == name {
+			return m[2]
+		}
+	}
+	t.Fatalf("the page has no %s", name)
+	return ""
 }
 
 // TestShoppingAddress: Home Assistant gets the address that the recipe was
@@ -337,11 +422,7 @@ func TestListWithoutBrackets(t *testing.T) {
 	at := recipeAddress(id)
 	wantText(t, body(t, h, at+"?servings=48", nil), "(220\u00a0g)", "(32\u00a0g)", "(zimne, czyli prosto z lodówki)")
 	page := body(t, h, at+"/shopping?servings=48", nil)
-	wantText(t, page, `value="0" data-text="900 g masła" checked`, `value="1" data-text="12 żółtek" checked`, `value="2" data-text="4 opakowania cukru wanilinowego" checked`,
-		`value="3" data-text="500 ml wody">`, `value="4" data-text="orzechy" checked`)
-	if _, items, _ := strings.Cut(page, `<ul class="shopping-items">`); strings.ContainsAny(strings.SplitN(items, "</ul>", 2)[0], "()") || strings.Contains(page, `value="5"`) {
-		t.Error("the list has a bracket, or a line too many")
-	}
+	wantList(t, page, "✓ 900 g masła", "✓ 12 żółtek", "✓ 4 opakowania cukru wanilinowego", "500 ml wody", "✓ orzechy")
 	if rec := sendList(t, h, at+"/shopping?servings=48", []string{"0", "1", "2", "3", "4"}, htmx); rec.Code != http.StatusOK || len(ha.lists) != 1 {
 		t.Fatalf("%d, %d lists", rec.Code, len(ha.lists))
 	}

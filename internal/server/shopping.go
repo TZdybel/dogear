@@ -27,6 +27,16 @@ type shoppingItem struct {
 	Before, Amount, After string // the same as Text
 	Index                 int
 	Checked               bool
+	parts                 ingredient.Parts
+}
+
+// Limit is how long the browser lets the line become, like rowView.Limit.
+func (i shoppingItem) Limit() int { return longest(i.Text, ingredient.MaxLine) }
+
+// retype puts what a person wrote in place of the line. Nothing of it is stored.
+func (i *shoppingItem) retype(lines *ingredient.Language, text string) {
+	i.Name, i.Quantity = lines.Retyped(text, i.parts)
+	i.Text, i.Before, i.Amount, i.After = text, "", "", text
 }
 
 type shoppingPage struct {
@@ -122,6 +132,7 @@ func (s *server) shoppingList(ctx context.Context, recipe *store.Recipe, sc scal
 			After:   line.After,
 			Index:   k,
 			Checked: !e.Staple(),
+			parts:   p,
 		})
 	}
 	return items
@@ -181,9 +192,9 @@ func (s *server) handleShopping(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "shopping", p)
 }
 
-// handleSendShopping sends the ticked items to Home Assistant. The form says
-// only which lines are ticked, and which list they are from; the items are built again from the recipe, so
-// nothing else a request holds reaches Home Assistant.
+// handleSendShopping sends the ticked items to Home Assistant. They are built
+// again from the recipe. The form says which list its lines are from, which ones are
+// ticked, and how each one reads: a person may have changed some.
 func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 	ha := s.set.HomeAssistant
 	if !s.set.ShoppingListButton || ha == nil {
@@ -228,6 +239,20 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 			ticked[n] = true
 		}
 	}
+	lines := s.lines(recipe.Language)
+	for k := range items {
+		written, ok := r.PostForm["text_"+strconv.Itoa(k)]
+		if !ok {
+			continue // the page is from a version without this
+		}
+		switch text := cleanLine(written[0], items[k].Limit()); text {
+		case items[k].Text:
+		case "":
+			ticked[k] = false
+		default:
+			items[k].retype(lines, text)
+		}
+	}
 	// hostCheck has accepted r.Host. Unlike the domain, it has the port.
 	list := homeassistant.List{Recipe: recipe.Title, URL: s.scheme() + "://" + r.Host + recipeAddress(recipe.ID)}
 	for k := range items {
@@ -263,6 +288,7 @@ func (s *server) handleSendShopping(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := s.shoppingPage(r, recipe, sc, units, items)
+	p.List = r.PostForm.Get("list") // the one without the changes, which the fields carry again
 	p.Status = &status
 	s.render(w, http.StatusOK, "shopping", p)
 }

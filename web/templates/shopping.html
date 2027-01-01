@@ -1,5 +1,6 @@
-{{/* A recipe's ingredients as a shopping list. Untick what you have, then
-     share or send the rest. app.js builds the text from data-text. */}}
+{{/* A recipe's ingredients as a shopping list. Untick what you have, change or
+     remove a line for this list only, then share or send the rest. What counts is the
+     text in the field of a line. app.js shows the field while someone writes in it. */}}
 {{define "shopping"}}{{template "head" .}}
 <div class="page">
 {{template "bar" .}}
@@ -13,11 +14,14 @@
     <div>
       <div class="box-head"><p class="shop-recipe">{{with .Cover}}<img src="{{.}}" alt="" width="520" height="520">{{end}}<strong>{{.RecipeTitle}}</strong></p>{{with .Scale}}<span class="muted">{{.}}</span>{{end}}</div>
       <ul class="box shop-items">{{range .Items}}
-        <li><label><input class="sr-only" type="checkbox" name="item" value="{{.Index}}" data-text="{{.Text}}"{{if .Checked}} checked{{end}}><span class="tick">{{template "icon" "check"}}</span><span>{{with .Before}}{{.}} {{end}}{{with .Amount}}<b>{{.}}</b> {{end}}{{.After}}</span></label></li>{{end}}
+        <li><label><input class="sr-only" type="checkbox" name="item" value="{{.Index}}"{{if .Checked}} checked{{end}}><span class="tick">{{template "icon" "check"}}</span><span id="line-{{.Index}}">{{with .Before}}{{.}} {{end}}{{with .Amount}}<b>{{.}}</b> {{end}}{{.After}}</span></label>
+          <textarea name="text_{{.Index}}" rows="1" maxlength="{{.Limit}}" aria-label="{{t "ingredient"}}" enterkeyhint="done" hidden>{{.Text}}</textarea>
+          <button type="button" id="edit-{{.Index}}" data-edit aria-label="{{t "edit"}}" aria-labelledby="edit-{{.Index}} line-{{.Index}}" hidden>{{template "icon" "edit"}}</button>
+          <button type="button" data-remove aria-label="{{t "remove"}}" hidden>{{template "icon" "close"}}</button></li>{{end}}
       </ul>
     </div>
     <aside class="send">
-      <p><span id="shopping-count" data-of="{{len .Items}}" hidden>{{t "shopping_count"}} <strong></strong>.</span> {{t "shopping_hint"}}</p>
+      <p><span id="shopping-count" hidden>{{t "shopping_count"}} <strong></strong>.</span> {{t "shopping_hint"}}</p>
       <button class="button button-share" type="button" data-share hidden><img class="corgi" src="{{asset (print .Look "-postman.svg")}}" alt="" width="152" height="182">{{t "shopping_share"}}</button>
       {{if .HomeAssistant}}<button class="button button-ha" type="submit">{{template "icon" "home-assistant"}}{{t "shopping_send"}}</button>{{end}}
       {{template "shopping-status" .Status}}

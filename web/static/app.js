@@ -649,6 +649,84 @@ async function copyText(text) {
   return copied;
 }
 
+// What a line of the shopping list says now.
+const lineText = (row) => $("textarea", row).value.replace(/\s+/g, " ").trim();
+
+// The words beside the tick follow the field. The amount stays bold, as far as it
+// can be told without knowing all units: a number, and the unit that was there before.
+function showLine(row) {
+  const words = $("label > span:last-child", row), text = lineText(row);
+  if (!text || words.textContent.replace(/\s+/g, " ").trim() === text) return;
+  const unit = $("b", words)?.textContent.replace(/^[^\p{L}]+/u, "") ?? "";
+  let end = text.match(/^~?[\d.,/–¼½¾⅓⅔⅛⅜⅝⅞-]+(?= )/)?.[0].length ?? 0;
+  if (end && unit && text.startsWith(unit + " ", end + 1)) end += 1 + unit.length;
+  const amount = document.createElement("b");
+  amount.textContent = text.slice(0, end);
+  words.replaceChildren(...(end ? [amount] : []), text.slice(end));
+}
+
+// A line can be changed or removed for this list only. The recipe stays as it is, and
+// opening the list again brings everything back.
+function setUpLines(form, tell) {
+  let open = null, before = ""; // the line that someone writes in, and how it was
+  for (const button of form.querySelectorAll("[data-edit]")) button.hidden = false;
+
+  function swap(row, writing) {
+    $("textarea", row).hidden = $("[data-remove]", row).hidden = !writing;
+    $("[data-edit]", row).hidden = writing;
+    $("label > span:last-child", row).classList.toggle("sr-only", writing);
+  }
+  function start(row) {
+    const field = $("textarea", row);
+    open = row;
+    before = lineText(row);
+    swap(row, true);
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+  function finish(stay) {
+    if (!open) return;
+    const row = open, text = lineText(row);
+    if (!text) { remove(stay); return; }
+    open = null;
+    $("textarea", row).value = text;
+    if (text !== before) $("input[name=item]", row).checked = true; // nobody rewrites what they won't buy
+    showLine(row);
+    swap(row, false);
+    if (stay) $("[data-edit]", row).focus();
+    tell();
+  }
+  function remove(stay) {
+    const next = open.nextElementSibling ?? open.previousElementSibling;
+    open.remove();
+    open = null;
+    if (stay) (next ? $("[data-edit]", next) : $("[data-share]", form)).focus();
+    tell();
+  }
+
+  // Only a tap ends the writing, not that the cursor left: the page would move away
+  // from under the finger before the tap counts. This runs before what was tapped
+  // does its work, so the list that is sent has the last change.
+  document.addEventListener("click", (e) => { if (!open?.contains(e.target)) finish(false); }, true);
+  form.addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (button && "edit" in button.dataset) start(button.closest("li"));
+    else if (button && "remove" in button.dataset) remove(true);
+  });
+  form.addEventListener("beforeinput", (e) => {
+    if (e.inputType !== "insertLineBreak" && e.inputType !== "insertParagraph") return;
+    e.preventDefault();
+    finish(true);
+  });
+  // Safari sends no "beforeinput" for Enter in a line that is as long as it may be.
+  form.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" && e.key !== "Enter" || e.isComposing || !e.target.matches("textarea")) return;
+    e.preventDefault();
+    if (e.key === "Escape") e.target.value = before;
+    finish(true);
+  });
+}
+
 // The shopping list goes out as text: one ticked line under another, below
 // the recipe's title. Android's share menu reaches any app and can copy too.
 // A browser without one, or without HTTPS, copies the text instead.
@@ -657,14 +735,18 @@ function setUpShopping() {
   const share = form && $("[data-share]", form);
   if (!share) return;
   const count = $("#shopping-count"), number = $("strong", count);
-  const tell = () => { number.textContent = form.querySelectorAll("input[name=item]:checked").length + "/" + count.dataset.of; };
+  const boxes = () => [...form.querySelectorAll("input[name=item]")];
+  const tell = () => { number.textContent = boxes().filter((box) => box.checked).length + "/" + boxes().length; };
   form.addEventListener("change", tell);
-  window.addEventListener("pageshow", tell); // coming back, the browser ticks as before
+  const rows = () => [...form.querySelectorAll(".shop-items li")];
+  // Coming back, the browser ticks and fills the fields as before.
+  window.addEventListener("pageshow", () => { rows().forEach(showLine); tell(); });
   tell();
   count.hidden = false;
+  setUpLines(form, tell);
   if (!navigator.share) share.lastChild.data = form.dataset.copy;
   const text = () => {
-    const lines = [...form.querySelectorAll("input[name=item]:checked")].map((box) => "- " + box.dataset.text);
+    const lines = boxes().filter((box) => box.checked).map((box) => "- " + lineText(box.closest("li")));
     return lines.length ? form.dataset.title + "\n" + lines.join("\n") : "";
   };
   share.hidden = false;

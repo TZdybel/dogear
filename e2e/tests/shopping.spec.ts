@@ -1,5 +1,5 @@
 import { expectList, more } from "../support/pages.ts";
-import { type Dogear, expect, test } from "../support/test.ts";
+import { type Dogear, expect, test, whole } from "../support/test.ts";
 import type { Page } from "@playwright/test";
 
 const write = (app: Dogear) => app.write({
@@ -36,6 +36,88 @@ test("copy the list where there is no share menu @desktop", async ({ page, app }
   await field.focus();
   await page.keyboard.press("ControlOrMeta+v");
   await expect(field).toHaveValue("Apple pie\n- 300 g flour\n- 150 g butter\n- 2 eggs");
+});
+
+test("change and remove lines of one list @desktop", async ({ page, app }) => {
+  const id = await app.write({ title: "Cake", servings: 1, ingredients: ["6 egg yolks", "6 egg whites", "300 g flour", "50 g sugar", "1 pinch salt"] });
+  await page.goto(`/recipes/${id}/shopping`);
+  const field = items(page).getByRole("textbox");
+  await expect(field).toHaveCount(0);
+
+  // One line for both parts of the eggs. Enter ends it, and sends nothing.
+  await items(page).getByRole("button", { name: "Edit 6 egg yolks" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("6 egg yolks");
+  await field.fill("  6   eggs");
+  await field.press("Enter");
+  await expect(field).toHaveCount(0);
+  await items(page).getByRole("button", { name: "Edit 6 egg whites" }).click();
+  await items(page).getByRole("button", { name: "Remove" }).click();
+  await expectList(items(page), "6 eggs", "300 g flour", "50 g sugar", "1 pinch salt");
+  await expect(count(page)).toHaveText("3/4");
+
+  // A line that was changed is wanted. Opening it alone changes nothing.
+  const salt = items(page).filter({ hasText: "salt" }), box = salt.getByRole("checkbox");
+  await salt.getByRole("button", { name: "Edit" }).click();
+  await field.press("Enter");
+  await expect(box).not.toBeChecked();
+  await salt.getByRole("button", { name: "Edit" }).click();
+  await field.fill("1 kg salt");
+  await field.press("Escape");
+  await expectList(items(page), "6 eggs", "300 g flour", "50 g sugar", "1 pinch salt");
+  await expect(box).not.toBeChecked();
+  await salt.getByRole("button", { name: "Edit" }).click();
+  await field.fill("1 kg salt");
+  await items(page).filter({ hasText: "flour" }).getByRole("button", { name: "Edit" }).click(); // the next line ends this one
+  await expect(box).toBeChecked();
+  await expect(field).toHaveValue("300 g flour");
+  await field.fill("400 g flour");
+  await items(page).filter({ hasText: "sugar" }).getByRole("button", { name: "Edit" }).click();
+  await expect(items(page).filter({ hasText: "flour" }).locator("b")).toHaveText("400 g");
+  await field.fill(" ");
+
+  // What is tapped next gets the last change, here an empty line.
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.locator("#toast")).toHaveText("Copied. Paste it where you keep your list.");
+  await expectList(items(page), "6 eggs", "400 g flour", "1 kg salt");
+  await expect(count(page)).toHaveText("3/3");
+
+  // Nothing of it is saved.
+  await page.getByRole("link", { name: "Back" }).click();
+  await expectList(page.locator("#cook-ingredients li"), "6 egg yolks", "6 egg whites", "300 g flour", "50 g sugar", "1 pinch salt");
+  await page.getByRole("link", { name: "Add to shopping list" }).click();
+  await expectList(items(page), "6 egg yolks", "6 egg whites", "300 g flour", "50 g sugar", "1 pinch salt");
+});
+
+// The WebKit of these tests keeps nothing of a form, not even the ticks.
+test("a changed list is still there after going back to it @chromium-only", async ({ page, app }) => {
+  const id = await write(app);
+  await page.goto(`/recipes/${id}/shopping`);
+  await items(page).filter({ hasText: "eggs" }).getByRole("button", { name: "Edit" }).click();
+  await items(page).getByRole("textbox").fill("10 eggs, large");
+  await items(page).getByRole("textbox").press("Enter");
+  await page.goto("/");
+  await page.goBack();
+  await expectList(items(page), "300 g flour", "150 g butter", "10 eggs, large", "250 g ground beef, 5% fat", "1 pinch salt", "100 ml water");
+});
+
+test("all lines removed, and a very long one", async ({ page, app }) => {
+  const id = await app.write({ title: "Toast", ingredients: ["2 slices bread", "10 g butter"] });
+  await page.goto(`/recipes/${id}/shopping`);
+  await items(page).first().getByRole("button", { name: "Edit" }).click();
+  await items(page).getByRole("textbox").fill(`${"very ".repeat(20)}bread${"y".repeat(195)}`);
+  await whole(page);
+  await items(page).getByRole("textbox").press("Enter");
+  await expect(items(page).first()).toContainText("very very very");
+  await whole(page);
+  for (const left of [1, 0]) {
+    await items(page).first().getByRole("button", { name: "Edit" }).click();
+    await items(page).first().getByRole("button", { name: "Remove" }).click();
+    await expect(items(page)).toHaveCount(left);
+  }
+  await expect(count(page)).toHaveText("0/0");
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.locator("#toast")).toHaveText("Nothing is ticked.");
 });
 
 test("nothing is ticked", async ({ page, app }) => {
@@ -97,6 +179,28 @@ test.describe("with Home Assistant", () => {
       items: [{ name: "flour", quantity: "600 g", text: "600 g flour" }, { name: "butter", quantity: "200 g", text: "200 g butter" }],
       recipe: "Dough", url: `http://dogear.local/recipes/${id}`,
     } }]);
+  });
+
+  test("send a list with changed lines", async ({ page, app }) => {
+    await app.set({ shopping_list: "todo.shopping", ha_url: app.homeAssistant.address });
+    const id = await app.write({ title: "Cake", ingredients: ["6 egg yolks", "6 egg whites", "300 g flour", "1 pinch salt"] });
+    await page.goto(`/recipes/${id}/shopping`);
+    const edit = (text: string) => items(page).filter({ hasText: text }).getByRole("button", { name: "Edit" }).click();
+    const field = items(page).getByRole("textbox");
+    await edit("yolks");
+    await field.fill("6 eggs");
+    await field.press("Enter");
+    await edit("whites");
+    await items(page).getByRole("button", { name: "Remove" }).click();
+    expect(app.homeAssistant.calls).toEqual([]);
+    await edit("flour");
+    await field.fill("1 kg flour");
+    await page.getByRole("button", { name: "Send to Home Assistant" }).click(); // while the line is still open
+    await expect(page.locator("#shopping-status")).toHaveText("Sent 2 items to Home Assistant.");
+    expect(app.homeAssistant.calls).toEqual([
+      { action: "todo/add_item", data: { entity_id: "todo.shopping", item: "6 eggs" } },
+      { action: "todo/add_item", data: { entity_id: "todo.shopping", item: "flour", description: "1 kg" } },
+    ]);
   });
 
   test("what can go wrong", async ({ page, app }) => {

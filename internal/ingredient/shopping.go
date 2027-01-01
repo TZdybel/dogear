@@ -23,6 +23,40 @@ func (l *Language) Shopping(p Parts) (name, quantity string) {
 	return p.Name, withSpaces(l.Amount(q))
 }
 
+// Retyped is Shopping for a line that a person wrote in place of another one on
+// the list. If only the amount is new, the name stays apart from it. All else goes
+// whole, as it was written, because Dogear could read it wrong.
+func (l *Language) Retyped(text string, was Parts) (name, quantity string) {
+	line := l.Format(was)
+	bare := line.After
+	amount, same := strings.CutSuffix(text, " "+bare)
+	if bare == "" {
+		bare = line.Before
+		amount, same = strings.CutPrefix(text, bare+" ")
+	}
+	switch {
+	case was.Name == "":
+		return text, ""
+	case text == bare:
+		return was.Name, ""
+	case !same:
+		return text, ""
+	}
+	sure, guessed := strings.CutPrefix(amount, "~")
+	low, high, rest, ok := l.cutAmount(sure)
+	unit, rest := l.cutUnit(rest)
+	if !ok || rest != "" {
+		return text, ""
+	}
+	if unit == "" {
+		amount = withSpaces(l.Amount(Parts{Amount: low, AmountMax: high, Unit: "piece"})) // as in Shopping
+		if guessed {
+			amount = "~" + amount
+		}
+	}
+	return was.Name, amount
+}
+
 // Amount is the amount with its unit, such as "2 łyżki" or "do smaku", or ""
 // when the line has none.
 func (l *Language) Amount(p Parts) string { return l.amount(p) }
