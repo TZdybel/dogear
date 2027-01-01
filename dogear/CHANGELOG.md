@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.7.0
+
+**No action needed for this update.** The database keeps its format.
+
+New:
+
+- **Change the shopping list before you send it:** the pencil changes or removes a line,
+  and *Add an item* adds what the recipe doesn't have. This counts only for that list. The
+  recipe stays as it is.
+
+Changed:
+
+- *How this was calculated*, under the calories, shows the same amounts and units as the
+  ingredients, also for more or fewer servings.
+- The guide for sharing from an iPhone follows iOS 27.
+
+Fixed:
+
+- One turkey fillet counts as 200 g in the calories, not as a whole breast.
+- On iPhones, Backspace in an empty line of the form goes to the line above.
+
 ## 1.6.0
 
 **No action needed for this update.** The database keeps its format.
