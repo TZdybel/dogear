@@ -17,8 +17,9 @@ draft is in English or Polish, as you choose, whatever the language of the post.
 
 ## What it does
 
-- **Imports** from TikTok, Instagram, web pages, pasted text and uploaded videos. What
-  the AI guessed or only heard is marked until someone has checked it.
+- **Imports** from TikTok, Instagram, web pages, pasted text, uploaded videos, and photos
+  of a cookbook or a handwritten recipe. What the AI guessed or only heard is marked until
+  someone has checked it.
 - **Recipes from Mealie, Paprika, Recipe Keeper, Tandoor, Nextcloud Cookbook and
   RecipeSage** can be [loaded](docs/manual.md#bring-recipes-from-another-app) in one go.
 - **A cookbook for everyone at home:** search, categories, ratings from 0 to 10, notes,
@@ -107,7 +108,7 @@ You need a computer that is always on, with [Docker](https://docs.docker.com/get
 To turn links into recipes, Dogear needs a **Gemini API key**. The free tier is
 enough: [make a key](docs/gemini.md#get-a-key) in a Google project without billing,
 put it between the quotes and run `docker compose up -d` again. Without a key, links
-are only saved. Texts and videos of what you import
+are only saved. Texts, videos and photos of what you import
 [go to Google](docs/gemini.md#what-is-sent-to-google).
 
 This is **browser-only mode**. To install Dogear on Android phones and to share links

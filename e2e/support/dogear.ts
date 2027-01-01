@@ -154,8 +154,16 @@ export class Dogear {
   }
 
   sendFile(address: string, field: string, file: Buffer, headers: Record<string, string> = {}) {
+    return this.sendForm(address, [[field, file]], headers);
+  }
+
+  /** Sends a form that can hold files, as the share menu of Android does. */
+  sendForm(address: string, form: [string, string | Buffer][], headers: Record<string, string> = {}) {
     const mark = "dogear-e2e-boundary";
-    const body = Buffer.concat([Buffer.from(`--${mark}\r\nContent-Disposition: form-data; name="${field}"; filename="file"\r\nContent-Type: application/octet-stream\r\n\r\n`), file, Buffer.from(`\r\n--${mark}--\r\n`)]);
+    const body = Buffer.concat([...form.flatMap(([name, value]) => [
+      Buffer.from(`--${mark}\r\nContent-Disposition: form-data; name="${name}"${Buffer.isBuffer(value) ? '; filename="file"\r\nContent-Type: application/octet-stream' : ""}\r\n\r\n`),
+      Buffer.from(value), Buffer.from("\r\n"),
+    ]), Buffer.from(`--${mark}--\r\n`)]);
     return this.send("POST", address, body, { "Content-Type": `multipart/form-data; boundary=${mark}`, ...headers });
   }
 }

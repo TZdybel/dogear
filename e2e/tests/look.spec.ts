@@ -1,7 +1,7 @@
 // Every page in both languages and both themes, with texts that are hard to fit.
 import { readFileSync } from "node:fs";
 import { photo } from "../support/pages.ts";
-import { pasta, post, waiting } from "../support/samples.ts";
+import { pasta, post, soup, waiting } from "../support/samples.ts";
 import { expect, test, whole } from "../support/test.ts";
 import { copy } from "../support/zip.ts";
 
@@ -26,13 +26,17 @@ for (const language of ["en", "pl"] as const) {
       app.posts.put("7300000000000000001", { description: pasta.text, video: true });
       app.gemini.read("garlic pasta", pasta.answer);
       app.gemini.watch("garlic pasta", { ...pasta.watched, title: language === "pl" ? "Makaron" : "Pasta", steps: [] });
+      app.gemini.copy(5, soup.text);
+      app.gemini.read("Tomato soup", { ...soup.answer, title: language === "pl" ? "Zupa" : "Soup" });
+      const one = readFileSync(photo("jpg"));
+      await app.sendForm("/share", [["photos", one], ["photos", one], ["photos", one], ["photos", one], ["photos", one]]);
       await app.set({ shopping_list: "todo.shopping", ha_url: app.homeAssistant.address });
       await app.send("POST", "/share", [["text", post.tiktok]]);
       await expect.poll(async () => (await app.send("GET", "/review")).text).toMatch(/link-ready/);
 
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });
-        for (const address of ["/", "/?q=nothing", `/recipes/${id}`, `/recipes/${id}?servings=99`, `/recipes/${id}/edit`, `/recipes/${id}/shopping`, "/recipes/new", "/add", "/review", "/review/4", "/review/1/text", "/review/1/video", "/trash", "/settings", "/nothing"]) {
+        for (const address of ["/", "/?q=nothing", `/recipes/${id}`, `/recipes/${id}?servings=99`, `/recipes/${id}/edit`, `/recipes/${id}/shopping`, "/recipes/new", "/add", "/photos", "/review", "/review/4", "/review/5", "/review/5/text", "/review/1/text", "/review/1/video", "/trash", "/settings", "/nothing"]) {
           await test.step(`${address}, ${theme}`, async () => {
             await page.goto(address);
             await page.evaluate(() => document.fonts.ready);
@@ -94,4 +98,7 @@ test("the panels fit the screen @desktop", async ({ page, app }) => {
   await page.goto("/recipes/new");
   await page.locator("#cover-button").click();
   await shown("#cover-sources");
+  await page.goto("/photos");
+  await page.getByRole("button", { name: "Add a photo" }).click();
+  await shown("#photo-sources");
 });

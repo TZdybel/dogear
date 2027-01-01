@@ -15,6 +15,7 @@
     {{range .Agreed}}<input type="hidden" name="agreed" value="{{.}}">{{end}}
     {{range .AgreedSteps}}<input type="hidden" name="agreed_step" value="{{.}}">{{end}}
     <div class="two">
+    {{with .Photos}}{{template "page-photos" .}}{{end}}
     <div>
     {{template "says" .}}
 
@@ -73,21 +74,23 @@
       <button class="button" type="submit">{{t "save"}}</button>
     </div>
   </form>
-  {{/* Android opens its photo picker, without a camera, for an ordinary
-       picture field. Each way to a picture therefore has its own field. The
-       PDF in the last one makes Android offer other apps as well. */}}
-  <div class="panel sources" id="cover-sources" popover data-busy="{{t "cover_busy"}}" data-failed="{{t "cover_failed"}}">
-    <h2>{{t "cover_title"}}</h2>
-    <label class="source-camera">{{template "icon" "camera"}}<span>{{t "cover_take"}}</span><input class="sr-only" type="file" accept="image/*" capture="environment"></label>
-    <label>{{template "icon" "grid"}}<span>{{t "cover_gallery"}}</span><input class="sr-only" type="file" accept="image/*"></label>
-    <label>{{template "icon" "link"}}<span>{{t "cover_files"}}</span><input class="sr-only" type="file" accept="image/*,application/pdf"></label>
-  </div>
+  {{template "picture-sources" (dict "ID" "cover-sources" "Title" (t "cover_title") "Many" false)}}
   <template id="new-ingredient">{{template "row-ingredient" .Blank}}</template>
   <template id="new-section">{{template "row-section" .Blank}}</template>
   <template id="new-step">{{template "row-step" .Blank}}</template>
 </main>
 </div>
 {{template "foot" .}}{{end}}
+
+{{/* Android opens its photo picker, without a camera, for an ordinary picture
+     field. Each way to a picture therefore has its own field. The PDF in the
+     last one makes Android offer other apps as well. */}}
+{{define "picture-sources"}}<div class="panel sources" id="{{.ID}}" popover data-busy="{{t "cover_busy"}}" data-failed="{{t "cover_failed"}}">
+    <h2>{{.Title}}</h2>
+    <label class="source-camera">{{template "icon" "camera"}}<span>{{t "cover_take"}}</span><input class="sr-only" type="file" accept="image/*" capture="environment"></label>
+    <label>{{template "icon" "grid"}}<span>{{t "cover_gallery"}}</span><input class="sr-only" type="file" accept="image/*"{{if .Many}} multiple{{end}}></label>
+    <label>{{template "icon" "link"}}<span>{{t "cover_files"}}</span><input class="sr-only" type="file" accept="image/*,application/pdf"{{if .Many}} multiple{{end}}></label>
+  </div>{{end}}
 
 {{define "row-buttons"}}<span class="row-buttons">
   <button type="button" data-move="up" aria-label="{{t "move_up"}}">{{template "icon" "up"}}</button><button type="button" data-move="down" aria-label="{{t "move_down"}}">{{template "icon" "down"}}</button><button type="button" data-remove aria-label="{{t "remove"}}">{{template "icon" "close"}}</button></span>{{end}}

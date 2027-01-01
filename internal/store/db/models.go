@@ -48,6 +48,7 @@ type Import struct {
 	Video       string
 	Uploaded    int64
 	BusySince   sql.NullInt64
+	Photos      string
 }
 
 type Ingredient struct {

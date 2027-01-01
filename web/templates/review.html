@@ -66,12 +66,44 @@
   <section class="box">
     <h2>{{t "add_otherwise"}}</h2>
     <a class="button button-plain" href="/recipes/new">{{template "icon" "edit"}}{{t "write_by_hand"}}</a>
-    {{if not .ImportsOff}}{{template "upload" .}}{{end}}
+    {{if not .ImportsOff}}<a class="button button-plain" href="/photos">{{template "icon" "camera"}}{{t "photos_title"}}</a>
+    {{template "upload" .}}{{end}}
   </section>
   </div>
 </main>
 </div>
 {{template "foot" .}}{{end}}
+
+{{/* Without our script, the ordinary field sends the files with the form. With it,
+     each photo is sent as soon as it is chosen, and the form has only their names. */}}
+{{define "photos"}}{{template "head" .}}
+<div class="page">
+{{template "bar" .}}
+<main class="narrow">
+  {{template "page-head" (dict "Title" .PageTitle "Back" "/add" "OnTab" false)}}
+  {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
+  {{if .ImportsOff}}<p class="notice">{{t "imports_off"}}</p>{{else}}
+  <div class="stack">
+  <form class="box" id="photos" method="post" action="/photos" enctype="multipart/form-data" data-most="{{.Most}}" data-many="{{t "error_photos_many" "Limit" .Most}}" data-remove="{{t "photos_remove" "Number" "0"}}">
+    <p>{{t "photos_how" "Limit" .Most}}</p>
+    <ol class="photo-list">{{range .Photos}}{{template "photo" .}}{{end}}</ol>
+    <label id="photo-files"><span>{{t "photos_files"}}</span><input type="file" name="photos" accept="image/*" multiple></label>
+    <button class="button button-plain" id="photo-button" type="button" popovertarget="photo-sources" data-add-text="{{t "photos_add"}}" data-more-text="{{t "photos_add_more"}}" hidden>{{template "icon" "camera"}}<span></span></button>
+    <button class="button" type="submit">{{t "photos_import"}}</button>
+    <p class="hint">{{t "photos_privacy"}}</p>
+  </form>
+  </div>
+  {{template "picture-sources" (dict "ID" "photo-sources" "Title" (t "photos_add") "Many" true)}}
+  <template id="new-photo">{{template "photo" (dict "Name" "" "Small" "")}}</template>
+  {{end}}
+</main>
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "photo"}}<li><input type="hidden" name="photo" value="{{.Name}}"><img{{with .Small}} src="{{.}}"{{end}} alt=""><button type="button" data-photo-remove hidden>{{template "icon" "close"}}</button></li>{{end}}
+
+{{/* The photos that a draft was read from, to compare it with them. */}}
+{{define "page-photos"}}<details class="page-photos" id="page-photos"><summary>{{t "photos_place"}} ({{len .}})</summary>{{range .}}<img src="{{.URL}}" alt="" loading="lazy">{{end}}</details>{{end}}
 
 {{define "upload"}}<form class="upload" method="post" action="{{.Action}}" enctype="multipart/form-data" data-next="/review" data-limit="{{.Limit}}" data-large="{{t "reason_video_large"}}" data-failed="{{t "error_video_failed"}}">
     <label class="button button-plain">{{template "icon" "film"}}<span>{{t "video_choose"}}</span><input type="file" name="video" accept="video/*" required></label>
@@ -108,6 +140,7 @@
   {{template "page-head" (dict "Title" .PageTitle "Back" (print "/review?highlight=" .ID) "OnTab" false)}}
   {{with .Error}}<div class="flash flash-warn" role="alert"><span>{{.}}</span></div>{{end}}
   {{with .Hint}}<p class="notice">{{.}} {{t "text_add_missing"}}</p>{{end}}
+  {{with .Photos}}{{template "page-photos" .}}{{end}}
   <div class="stack">
   <form class="box" method="post" action="/review/{{.ID}}/text">
     {{with .Title}}<h2>{{.}}</h2>{{end}}

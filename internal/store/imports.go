@@ -40,7 +40,7 @@ const (
 	StageWatched Stage = "watched" // the video was seen as well
 )
 
-// Import is one link, text or video on its way to becoming a recipe.
+// Import is one link, text, video or set of photos on its way to becoming a recipe.
 type Import struct {
 	ID        int64
 	SourceURL string // as it was shared, or "" for pasted text without a link
@@ -49,9 +49,10 @@ type Import struct {
 	Status    Status
 	Reason    string // what went wrong, or what it waits for
 	Stage     Stage
-	Video     string // file name in the videos folder, or "" if there is none
-	Uploaded  bool   // the video was uploaded by a person
-	Attempts  int    // failed tries since someone last started it
+	Video     string   // file name in the videos folder, or "" if there is none
+	Uploaded  bool     // the video was uploaded by a person
+	Photos    []string // pictures of the recipe's text, in order; empty once it is a recipe
+	Attempts  int      // failed tries since someone last started it
 	QueuedAt  time.Time
 	NextAt    time.Time // zero: as soon as possible
 	BusySince time.Time // since when the AI has had no time for it; zero: it has
@@ -106,13 +107,18 @@ func (d *Draft) Number() {
 	}
 }
 
+// MaxPhotos is how many photos one recipe can have. They go to the AI in one
+// request, which may not be larger than 20 MB.
+const MaxPhotos = 5
+
 // NewImport is what someone shares or pastes.
 type NewImport struct {
-	SourceURL string // as it was shared, or ""
-	PageURL   string // the same without tracking, or ""
-	Text      string // the recipe's text, if it was pasted
-	Video     string // file name of an uploaded video; then there is no link
-	Wait      bool   // only save it, don't put it in the queue
+	SourceURL string   // as it was shared, or ""
+	PageURL   string   // the same without tracking, or ""
+	Text      string   // the recipe's text, if it was pasted
+	Video     string   // file name of an uploaded video; then there is no link
+	Photos    []string // pictures of the recipe's text, up to MaxPhotos; then there is no link
+	Wait      bool     // only save it, don't put it in the queue
 }
 
 // AddImport saves a link or text and puts it in the queue. A link that was
@@ -161,10 +167,12 @@ func (s *Store) AddImport(ctx context.Context, n NewImport, now time.Time) (id i
 		if n.Video != "" {
 			p.Video, p.Uploaded, p.Stage = n.Video, 1, string(StageWatch)
 		}
+		if p.Photos, err = photosJSON(n.Photos); err != nil {
+			return err
+		}
 		if n.Wait {
 			p.Status, p.QueuedAt = string(Received), sql.NullInt64{}
 		}
-		var err error
 		if id, err = q.CreateImport(ctx, p); err != nil {
 			return err
 		}
@@ -442,6 +450,14 @@ func (s *Store) SaveImportSource(ctx context.Context, i *Import) error {
 	}))
 }
 
+// SaveImportText keeps what the AI read from the photos of an import, and what
+// that used up, so that they are not read twice.
+func (s *Store) SaveImportText(ctx context.Context, id int64, text string, r Result) error {
+	return one(s.queries.SaveImportText(ctx, db.SaveImportTextParams{
+		SourceText: text, AiModel: r.Model, TokensIn: int64(r.TokensIn), TokensOut: int64(r.TokensOut), ID: id,
+	}))
+}
+
 // SaveTextDraft keeps what the AI found in the text of a post before its
 // video is watched.
 func (s *Store) SaveTextDraft(ctx context.Context, id int64, r Result) error {
@@ -490,6 +506,24 @@ func (s *Store) FinishImport(ctx context.Context, id int64, r Result) error {
 	}))
 }
 
+func photosJSON(names []string) (string, error) {
+	if len(names) == 0 {
+		return "", nil
+	}
+	data, err := json.Marshal(names)
+	return string(data), err
+}
+
+func photosFrom(list string) (names []string, err error) {
+	if list == "" {
+		return nil, nil
+	}
+	if err := json.Unmarshal([]byte(list), &names); err != nil {
+		return nil, fmt.Errorf("reading a list of photos: %w", err)
+	}
+	return names, nil
+}
+
 func draftJSON(d *Draft) (string, error) {
 	if d == nil {
 		return "", nil
@@ -535,6 +569,7 @@ func importFrom(r db.Import) Import {
 		CreatedAt: time.UnixMilli(r.CreatedAt).UTC(), RemovedAt: timeFrom(r.RemovedAt), RecipeID: r.RecipeID.Int64,
 	}
 	i.Revision = r.QueuedAt.Int64 ^ int64(crc32.ChecksumIEEE([]byte(r.Draft)))
+	i.Photos, _ = photosFrom(r.Photos)
 	if r.Draft != "" {
 		var d Draft
 		if json.Unmarshal([]byte(r.Draft), &d) == nil {

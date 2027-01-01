@@ -25,8 +25,8 @@ func (q *Queries) AddCategory(ctx context.Context, arg AddCategoryParams) error 
 }
 
 const addCopiedImport = `-- name: AddCopiedImport :execrows
-INSERT INTO imports (source_url, page_url, pasted, status, reason, stage, uploaded, source_text, title, author, cover, draft, recipe_id, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO imports (source_url, page_url, pasted, status, reason, stage, uploaded, source_text, title, author, cover, draft, recipe_id, created_at, photos)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_url) DO NOTHING
 `
 
@@ -45,6 +45,7 @@ type AddCopiedImportParams struct {
 	Draft      string
 	RecipeID   sql.NullInt64
 	CreatedAt  int64
+	Photos     string
 }
 
 func (q *Queries) AddCopiedImport(ctx context.Context, arg AddCopiedImportParams) (int64, error) {
@@ -63,6 +64,7 @@ func (q *Queries) AddCopiedImport(ctx context.Context, arg AddCopiedImportParams
 		arg.Draft,
 		arg.RecipeID,
 		arg.CreatedAt,
+		arg.Photos,
 	)
 	if err != nil {
 		return 0, err
@@ -181,7 +183,7 @@ SET status = 'working'
 WHERE id = (SELECT q.id FROM imports q
             WHERE q.status = 'queued' AND q.removed_at IS NULL AND (q.next_at IS NULL OR q.next_at <= ?1)
             ORDER BY q.next_at IS NOT NULL, q.next_at, q.id LIMIT 1)
-RETURNING id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at, stage, video, uploaded, busy_since
+RETURNING id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at, stage, video, uploaded, busy_since, photos
 `
 
 func (q *Queries) ClaimImport(ctx context.Context, now sql.NullInt64) (Import, error) {
@@ -213,6 +215,7 @@ func (q *Queries) ClaimImport(ctx context.Context, now sql.NullInt64) (Import, e
 		&i.Video,
 		&i.Uploaded,
 		&i.BusySince,
+		&i.Photos,
 	)
 	return i, err
 }
@@ -229,7 +232,8 @@ func (q *Queries) CloseDuplicates(ctx context.Context, deletedAt sql.NullInt64) 
 }
 
 const closeImport = `-- name: CloseImport :execrows
-UPDATE imports SET status = 'saved', reason = '', recipe_id = ?, draft = '', cover = '', source_extra = '', next_at = NULL
+UPDATE imports SET status = 'saved', reason = '', recipe_id = ?, draft = '', cover = '', source_extra = '', next_at = NULL,
+    pasted = CASE WHEN photos <> '' AND source_text <> '' THEN 1 ELSE pasted END, photos = ''
 WHERE id = ? AND removed_at IS NULL AND status <> 'saved'
 `
 
@@ -238,6 +242,7 @@ type CloseImportParams struct {
 	ID       int64
 }
 
+// Photos are not kept. What is left of them is a text, as if someone had pasted it.
 func (q *Queries) CloseImport(ctx context.Context, arg CloseImportParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, closeImport, arg.RecipeID, arg.ID)
 	if err != nil {
@@ -275,8 +280,8 @@ func (q *Queries) CountOpenImports(ctx context.Context) (int64, error) {
 }
 
 const createImport = `-- name: CreateImport :one
-INSERT INTO imports (source_url, page_url, pasted, source_text, status, queued_at, created_at, stage, video, uploaded)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO imports (source_url, page_url, pasted, source_text, status, queued_at, created_at, stage, video, uploaded, photos)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_url) DO NOTHING
 RETURNING id
 `
@@ -292,6 +297,7 @@ type CreateImportParams struct {
 	Stage      string
 	Video      string
 	Uploaded   int64
+	Photos     string
 }
 
 func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) (int64, error) {
@@ -306,6 +312,7 @@ func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) (int
 		arg.Stage,
 		arg.Video,
 		arg.Uploaded,
+		arg.Photos,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -385,7 +392,7 @@ func (q *Queries) DeleteSteps(ctx context.Context, recipeID int64) error {
 }
 
 const findImportByURL = `-- name: FindImportByURL :one
-SELECT id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at, stage, video, uploaded, busy_since FROM imports
+SELECT id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at, stage, video, uploaded, busy_since, photos FROM imports
 WHERE source_url = ?1 OR source_url = ?2 OR page_url = ?2
 ORDER BY status IN ('saved', 'duplicate') AND recipe_id IS NULL, id
 LIMIT 1
@@ -427,6 +434,7 @@ func (q *Queries) FindImportByURL(ctx context.Context, arg FindImportByURLParams
 		&i.Video,
 		&i.Uploaded,
 		&i.BusySince,
+		&i.Photos,
 	)
 	return i, err
 }
@@ -487,7 +495,7 @@ func (q *Queries) FinishImport(ctx context.Context, arg FinishImportParams) (int
 }
 
 const getImport = `-- name: GetImport :one
-SELECT id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at, stage, video, uploaded, busy_since FROM imports WHERE id = ?
+SELECT id, source_url, page_url, pasted, status, reason, attempts, queued_at, next_at, source_text, source_extra, title, author, cover, draft, ai_model, tokens_in, tokens_out, recipe_id, created_at, removed_at, stage, video, uploaded, busy_since, photos FROM imports WHERE id = ?
 `
 
 func (q *Queries) GetImport(ctx context.Context, id int64) (Import, error) {
@@ -519,6 +527,7 @@ func (q *Queries) GetImport(ctx context.Context, id int64) (Import, error) {
 		&i.Video,
 		&i.Uploaded,
 		&i.BusySince,
+		&i.Photos,
 	)
 	return i, err
 }
@@ -779,7 +788,7 @@ func (q *Queries) ListFoods(ctx context.Context) ([]Food, error) {
 }
 
 const listImports = `-- name: ListImports :many
-SELECT i.id, i.source_url, i.page_url, i.pasted, i.status, i.reason, i.attempts, i.queued_at, i.next_at, i.source_text, i.source_extra, i.title, i.author, i.cover, i.draft, i.ai_model, i.tokens_in, i.tokens_out, i.recipe_id, i.created_at, i.removed_at, i.stage, i.video, i.uploaded, i.busy_since, CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
+SELECT i.id, i.source_url, i.page_url, i.pasted, i.status, i.reason, i.attempts, i.queued_at, i.next_at, i.source_text, i.source_extra, i.title, i.author, i.cover, i.draft, i.ai_model, i.tokens_in, i.tokens_out, i.recipe_id, i.created_at, i.removed_at, i.stage, i.video, i.uploaded, i.busy_since, i.photos, CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
 FROM imports i
 LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted_at IS NULL
 WHERE i.removed_at IS NULL
@@ -828,6 +837,7 @@ func (q *Queries) ListImports(ctx context.Context, limit int64) ([]ListImportsRo
 			&i.Import.Video,
 			&i.Import.Uploaded,
 			&i.Import.BusySince,
+			&i.Import.Photos,
 			&i.LiveRecipe,
 		); err != nil {
 			return nil, err
@@ -926,8 +936,36 @@ func (q *Queries) ListNameForms(ctx context.Context) ([]NameForm, error) {
 	return items, nil
 }
 
+const listPhotos = `-- name: ListPhotos :many
+SELECT photos FROM imports WHERE photos <> ''
+`
+
+// Also of removed imports: they can still be restored.
+func (q *Queries) ListPhotos(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listPhotos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var photos string
+		if err := rows.Scan(&photos); err != nil {
+			return nil, err
+		}
+		items = append(items, photos)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReview = `-- name: ListReview :many
-SELECT i.id, i.source_url, i.page_url, i.pasted, i.status, i.reason, i.attempts, i.queued_at, i.next_at, i.source_text, i.source_extra, i.title, i.author, i.cover, i.draft, i.ai_model, i.tokens_in, i.tokens_out, i.recipe_id, i.created_at, i.removed_at, i.stage, i.video, i.uploaded, i.busy_since, CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
+SELECT i.id, i.source_url, i.page_url, i.pasted, i.status, i.reason, i.attempts, i.queued_at, i.next_at, i.source_text, i.source_extra, i.title, i.author, i.cover, i.draft, i.ai_model, i.tokens_in, i.tokens_out, i.recipe_id, i.created_at, i.removed_at, i.stage, i.video, i.uploaded, i.busy_since, i.photos, CAST(COALESCE(r.id, 0) AS INTEGER) AS live_recipe
 FROM imports i
 LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted_at IS NULL
 WHERE i.removed_at IS NULL
@@ -986,6 +1024,7 @@ func (q *Queries) ListReview(ctx context.Context, arg ListReviewParams) ([]ListR
 			&i.Import.Video,
 			&i.Import.Uploaded,
 			&i.Import.BusySince,
+			&i.Import.Photos,
 			&i.LiveRecipe,
 		); err != nil {
 			return nil, err
@@ -1531,6 +1570,36 @@ func (q *Queries) SaveImportSource(ctx context.Context, arg SaveImportSourcePara
 		arg.Title,
 		arg.Author,
 		arg.Cover,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const saveImportText = `-- name: SaveImportText :execrows
+UPDATE imports
+SET source_text = ?1, attempts = 0, stage = 'read', ai_model = ?2,
+    tokens_in = tokens_in + ?3, tokens_out = tokens_out + ?4
+WHERE id = ?5 AND status = 'working'
+`
+
+type SaveImportTextParams struct {
+	SourceText string
+	AiModel    string
+	TokensIn   int64
+	TokensOut  int64
+	ID         int64
+}
+
+// What the AI read from the photos.
+func (q *Queries) SaveImportText(ctx context.Context, arg SaveImportTextParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, saveImportText,
+		arg.SourceText,
+		arg.AiModel,
+		arg.TokensIn,
+		arg.TokensOut,
 		arg.ID,
 	)
 	if err != nil {

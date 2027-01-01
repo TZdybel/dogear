@@ -53,6 +53,15 @@ You have to be in your home network, unless you use
   *Import* or *Watch the video*.
 - *Upload a video* takes a saved video or a screen recording of up to 200 MB, for
   a link that could not be imported or under **+**.
+- *Recipe from photos* under **+** reads a page of a cookbook, a handwritten recipe or a
+  screenshot. One recipe can have up to five photos, such as two pages: add them in the
+  order in which to read them. An installed Dogear on Android also takes photos from the
+  share menu of the gallery. The draft shows the photos, above the form on a phone and next
+  to it on a computer. **Compare the amounts with them**: Dogear can't check what the AI
+  read on a photo, and doesn't mark it. When you save the recipe, the photos are deleted.
+  The text that the AI copied stays under *Original text*. With a printed book the AI
+  sometimes refuses to copy the page. Then Dogear asks only for the recipe, and there is no
+  original text, and no number of servings or times.
 - *Write it by hand* under **+** opens an empty recipe. Only the name is required.
   Type one ingredient per line, such as "2 tbsp butter", or paste a whole list. A line
   that Dogear doesn't understand stays as you typed it. The arrows and the cross of a
@@ -86,8 +95,8 @@ You have to be in your home network, unless you use
   offers to restore it. Once it is gone from there, the link can be imported again.
 - Drag and zoom a picture in its square in the form. The cookbook shows exactly
   that part. A recipe without a picture has a corgi instead.
-- Pictures can be JPEG, PNG or WebP. If a phone saves photos as HEIC, set its
-  camera to JPEG. Dogear stores a smaller copy without the photo's location.
+- Pictures can be JPEG, PNG, WebP or HEIC, the format of iPhone photos. A HEIC photo can
+  have up to 25 megapixels. Dogear stores a smaller copy without the photo's location.
 
 ## Units and cups
 
@@ -414,6 +423,8 @@ ways out.
 | The platform shows this post only after logging in | Save the video in the TikTok or Instagram app, or record the screen, and upload it. Or copy the description and paste it. |
 | The video was not checked | The draft comes from the description alone. Tap *Try the video again*, upload the video, or check the draft as it is. |
 | There is not enough free disk space for the video | Free some space. Dogear leaves at least 500 MB free for everything else. |
+| The AI refused to read the photos | Google's AI sometimes does not do that with printed books. Try again, or type the text under *Paste text*. |
+| The AI found no text on the photos | Take the photo from close by, in good light and without shadows. |
 | Google doesn't have the Gemini model, or no longer offers it | Check the name under *Settings* → *Imports*, or empty the field. If it is empty already, update Dogear. Then try the import again. |
 | The AI is busy, or the limit is used up | Nothing. Dogear goes on by itself at the time shown. |
 | Google does not accept the Gemini API key | Check the key: `DOGEAR_GEMINI_API_KEY`, or `gemini_api_key` in Home Assistant. A new key can take a minute to work. |

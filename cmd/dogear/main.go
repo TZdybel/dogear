@@ -47,6 +47,13 @@ import (
 var version = "dev"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == picture.ReaderCommand {
+		if err := picture.LimitMemory(); err != nil {
+			fmt.Fprintln(os.Stderr, "limiting the memory:", err)
+			os.Exit(1)
+		}
+		os.Exit(picture.RunReader(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Getenv, logger)

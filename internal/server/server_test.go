@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -435,8 +436,9 @@ func TestManifest(t *testing.T) {
 		t.Errorf("manifest basics wrong: %+v", m)
 	}
 	st := m.ShareTarget
-	if st.Action != "/share" || st.Method != "POST" || st.Enctype != "application/x-www-form-urlencoded" ||
-		st.Params["text"] != "text" || st.Params["url"] != "url" || st.Params["title"] != "title" {
+	if st.Action != "/share" || st.Method != "POST" || st.Enctype != "multipart/form-data" ||
+		st.Params.Text != "text" || st.Params.URL != "url" || st.Params.Title != "title" ||
+		len(st.Params.Files) != 1 || st.Params.Files[0].Name != "photos" || !slices.Equal(st.Params.Files[0].Accept, []string{"image/*"}) {
 		t.Errorf("share target wrong: %+v", st)
 	}
 

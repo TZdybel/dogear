@@ -365,11 +365,22 @@ func (s *Store) PurgeTrash(ctx context.Context, before time.Time) (int64, error)
 }
 
 // Covers returns the file names of all pictures in use, including those of
-// drafts and of recipes in the trash.
+// drafts and of recipes in the trash, and the photos that drafts come from.
 func (s *Store) Covers(ctx context.Context) ([]string, error) {
 	names, err := s.queries.ListCovers(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("listing pictures: %w", err)
+	}
+	lists, err := s.queries.ListPhotos(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing photos: %w", err)
+	}
+	for _, list := range lists {
+		photos, err := photosFrom(list)
+		if err != nil {
+			return nil, err
+		}
+		names = append(names, photos...)
 	}
 	return names, nil
 }

@@ -11,7 +11,7 @@ async function choose(page: Page, from: "Take a photo" | "Choose from photos" | 
 const cover = (page: Page) => page.locator("[name=cover]");
 const placed = (page: Page) => cover(page).inputValue().then((name) => name.replace(".jpg", "").split("-").slice(1).map(Number));
 
-for (const [from, kind] of [["Take a photo", "jpg"], ["Choose from photos", "png"], ["Other apps and files", "webp"]] as const) {
+for (const [from, kind] of [["Take a photo", "jpg"], ["Choose from photos", "png"], ["Other apps and files", "webp"], ["Choose from photos", "heic"]] as const) {
   test(`${from}: a ${kind}`, async ({ page }) => {
     await page.goto("/recipes/new");
     const form = new Form(page);
@@ -118,7 +118,7 @@ test("a file that is no picture", async ({ page, allowed }) => {
   allowed.push(/415/);
   await page.goto("/recipes/new");
   await choose(page, "Other apps and files", path.join(import.meta.dirname, "../package.json"));
-  await expect(page.getByRole("alert")).toContainText("This file is not a JPEG, PNG or WebP picture.");
+  await expect(page.getByRole("alert")).toContainText("This file is not a picture that Dogear can read.");
   await expect(page.locator("#cover-preview")).toBeHidden();
   await expect(page.getByRole("button", { name: "Add a picture" })).toBeEnabled();
   await expect(new Form(page).saveButton).toBeEnabled();

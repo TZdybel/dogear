@@ -1,5 +1,5 @@
-// Package importer is the worker that turns shared links, pasted texts and
-// videos into drafts, one at a time. Its queue is in the database, so an import
+// Package importer is the worker that turns shared links, pasted texts, photos
+// and videos into drafts, one at a time. Its queue is in the database, so an import
 // survives a restart.
 package importer
 
@@ -54,6 +54,11 @@ const (
 	VideoUnreadable = "video_unreadable"
 	VideoLost       = "video_lost"
 	NoSpace         = "no_space"
+
+	// About photos.
+	PhotoNoText  = "photo_no_text"
+	PhotoRefused = "photo_refused"
+	PhotoLost    = "photo_lost"
 )
 
 // Problem is a failure with a reason that people can be told.
@@ -89,10 +94,12 @@ type (
 		// Video downloads the post's video and hands it to save.
 		Video(ctx context.Context, link string, save func(io.Reader) error) error
 	}
-	// AI finds the recipe in a text or a video.
+	// AI finds the recipe in a text, a video or photos.
 	AI interface {
 		Extract(ctx context.Context, s ai.Source) (*ai.Answer, ai.Usage, error)
 		Watch(ctx context.Context, s ai.Source, v ai.Video) (*ai.Answer, ai.Usage, error)
+		// Transcribe copies the text from the photos of a recipe.
+		Transcribe(ctx context.Context, photos [][]byte) (string, ai.Usage, error)
 		Foods(ctx context.Context, words *lang.Pack, list []ai.FoodQuestion) ([]ai.FoodAnswer, ai.Usage, error)
 		Forms(ctx context.Context, list []ai.FormQuestion) ([]ai.FormAnswer, ai.Usage, error)
 		// Forget deletes the AI's copy of a video.
@@ -107,9 +114,10 @@ type (
 		Room(size int64) error
 		Sweep(used []string, before time.Time) (gone []string, err error)
 	}
-	// Pictures stores covers.
+	// Pictures stores covers, and has the photos of recipes.
 	Pictures interface {
 		Save(data []byte) (name string, err error)
+		Read(name string) (io.ReadCloser, error)
 	}
 )
 
@@ -312,7 +320,8 @@ func (w *Worker) try(ctx context.Context, i *store.Import) (r *store.Result, p *
 			r, p = nil, &Problem{Reason: Internal, Err: errors.New("crash")}
 		}
 	}()
-	if !i.Pasted && i.Stage == "" {
+	photos := len(i.Photos) > 0 && !i.Pasted && i.Stage == "" // not read yet
+	if !i.Pasted && i.Stage == "" && !photos {
 		duplicate, problem := w.read(ctx, i)
 		if problem != nil || duplicate {
 			return nil, problem
@@ -323,6 +332,11 @@ func (w *Worker) try(ctx context.Context, i *store.Import) (r *store.Result, p *
 		return nil, &Problem{Reason: w.pauseReason, Err: errPaused}
 	}
 	words := w.language(i)
+	if photos {
+		if r, p := w.transcribe(ctx, i, words); r != nil || p != nil {
+			return r, p
+		}
+	}
 	if i.Stage != store.StageWatch {
 		if r, p := w.extract(ctx, i, words); r == nil || p != nil || r.Status != store.NeedsVideo {
 			return r, p
@@ -575,6 +589,80 @@ func (w *Worker) read(ctx context.Context, i *store.Import) (duplicate bool, p *
 	return false, nil
 }
 
+// transcribe has the AI copy the text from the photos. From there on it is an
+// import like that of a pasted text. There is a result only if that is the end.
+func (w *Worker) transcribe(ctx context.Context, i *store.Import, words *lang.Pack) (*store.Result, *Problem) {
+	var photos [][]byte
+	for _, name := range i.Photos {
+		data, err := w.photo(name)
+		if err != nil {
+			return nil, &Problem{Reason: PhotoLost, Err: err}
+		}
+		photos = append(photos, data)
+	}
+	r := &store.Result{}
+	text := ""
+	p := w.send(ctx, i, r, func() (used ai.Usage, err error) {
+		text, used, err = w.AI.Transcribe(ctx, photos)
+		return used, err
+	})
+	if p != nil && errors.Is(p.Err, ai.ErrRefused) {
+		w.Logger.Info("the AI refused to copy the text, asking for the recipe", "import", i.ID, "err", p.Err)
+		return w.fromPhotos(ctx, i, r, words, photos)
+	}
+	if p != nil {
+		return nil, p
+	}
+	if strings.Trim(text, "[…] \n") == "" {
+		r.Status, r.Reason, r.Draft = store.NoRecipe, PhotoNoText, &store.Draft{}
+		return r, nil
+	}
+	if err := w.Store.SaveImportText(ctx, i.ID, text, *r); err != nil {
+		return nil, &Problem{Reason: Internal, Err: err}
+	}
+	i.SourceText, i.Attempts, i.Stage = text, 0, store.StageRead
+	return nil, nil
+}
+
+// fromPhotos asks for the recipe itself. The AI must not always copy a page of a
+// printed book word for word, but it may tell the recipe. Then there is no
+// original text, and our code can look amounts up only in the words that the AI
+// gives for each ingredient.
+func (w *Worker) fromPhotos(ctx context.Context, i *store.Import, r *store.Result, words *lang.Pack, photos [][]byte) (*store.Result, *Problem) {
+	source := ai.Source{Language: words, Photos: photos}
+	r.Draft = &store.Draft{}
+	found, p := w.ask(ctx, i, r, words, func() (*ai.Answer, ai.Usage, error) { return w.AI.Extract(ctx, source) },
+		func(a *ai.Answer) (*store.Draft, bool) {
+			var quotes []string
+			for _, s := range a.Sections {
+				for _, one := range s.Ingredients {
+					quotes = append(quotes, one.Original)
+				}
+			}
+			return draft.Build(a, strings.Join(quotes, "\n"), words)
+		})
+	if p != nil && errors.Is(p.Err, ai.ErrRefused) {
+		p.Reason = PhotoRefused
+	}
+	if p != nil {
+		return r, p
+	}
+	r.Status = store.Ready
+	if !found {
+		r.Status = store.NoRecipe
+	}
+	return r, nil
+}
+
+func (w *Worker) photo(name string) ([]byte, error) {
+	in, err := w.Pictures.Read(name)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = in.Close() }()
+	return io.ReadAll(in)
+}
+
 // known ends the import if the same address is already here.
 func (w *Worker) known(ctx context.Context, i *store.Import, at string) (bool, *Problem) {
 	other, recipe, err := w.Store.FindOther(ctx, i.ID, at)
@@ -654,6 +742,8 @@ func (w *Worker) extract(ctx context.Context, i *store.Import, words *lang.Pack)
 	switch {
 	case i.Pasted:
 		source = ai.Source{Language: words, Kind: "text", Text: i.SourceText}
+	case len(i.Photos) > 0:
+		source.Kind = "photo"
 	case share.Platform(i.URL()) != "":
 		source.Kind, hasVideo = "post", true
 	}
@@ -688,49 +778,61 @@ func (w *Worker) extract(ctx context.Context, i *store.Import, words *lang.Pack)
 	return r, nil
 }
 
-// ask sends a request until there is an answer that can be used, and lets
+// ask asks for a recipe until there is an answer that can be used, and lets
 // build make a draft from it. The draft is kept in r in any case: one in the
 // wrong language is still a better start than an empty form.
-func (w *Worker) ask(ctx context.Context, i *store.Import, r *store.Result, words *lang.Pack, send func() (*ai.Answer, ai.Usage, error),
+func (w *Worker) ask(ctx context.Context, i *store.Import, r *store.Result, words *lang.Pack, request func() (*ai.Answer, ai.Usage, error),
 	build func(*ai.Answer) (*store.Draft, bool),
 ) (found bool, p *Problem) {
-	for busy, unusable := 0, 0; ; {
-		a, used, err := send()
-		r.Model, r.TokensIn, r.TokensOut = used.Model, r.TokensIn+used.In, r.TokensOut+used.Out
-		if err == nil {
-			r.Draft, found = build(a)
-			if draft.Written(r.Draft, words) {
-				return found, nil
-			}
-			err = fmt.Errorf("%w: the steps are not in the language %s", ai.ErrUnusable, words.Code)
+	p = w.send(ctx, i, r, func() (ai.Usage, error) {
+		a, used, err := request()
+		if err != nil {
+			return used, err
 		}
+		r.Draft, found = build(a)
+		if !draft.Written(r.Draft, words) {
+			return used, fmt.Errorf("%w: the steps are not in the language %s", ai.ErrUnusable, words.Code)
+		}
+		return used, nil
+	})
+	return found && p == nil, p
+}
+
+// send makes a request until it succeeds or there is no point in trying again
+// now. What it used up is added to r.
+func (w *Worker) send(ctx context.Context, i *store.Import, r *store.Result, request func() (ai.Usage, error)) *Problem {
+	for busy, unusable := 0, 0; ; {
+		used, err := request()
+		r.Model, r.TokensIn, r.TokensOut = used.Model, r.TokensIn+used.In, r.TokensOut+used.Out
 		switch {
+		case err == nil:
+			return nil
 		case ctx.Err() != nil: // our own time is up, or the app stops
-			return false, &Problem{Reason: AIBusy, Err: ctx.Err()}
+			return &Problem{Reason: AIBusy, Err: ctx.Err()}
 		case errors.Is(err, ai.ErrBusy):
 			wait, again := ai.Wait(busy)
 			if !again {
-				return false, &Problem{Reason: AIBusy, Err: err}
+				return &Problem{Reason: AIBusy, Err: err}
 			}
 			busy++
 			w.Logger.Info("the AI is busy, waiting", "import", i.ID, "err", err, "wait", wait)
 			if !w.Sleep(ctx, wait) {
-				return false, &Problem{Reason: AIBusy, Err: ctx.Err()}
+				return &Problem{Reason: AIBusy, Err: ctx.Err()}
 			}
 		case errors.Is(err, ai.ErrUnusable):
 			if unusable++; unusable > 1 {
-				return false, &Problem{Reason: AIUnusable, Err: err}
+				return &Problem{Reason: AIUnusable, Err: err}
 			}
 		case errors.Is(err, ai.ErrVideo):
-			return false, &Problem{Reason: VideoUnreadable, Err: err}
+			return &Problem{Reason: VideoUnreadable, Err: err}
 		case errors.Is(err, ai.ErrKey):
-			return false, &Problem{Reason: AIKey, Err: err}
+			return &Problem{Reason: AIKey, Err: err}
 		case errors.Is(err, ai.ErrModel):
-			return false, &Problem{Reason: AIModel, Err: err}
+			return &Problem{Reason: AIModel, Err: err}
 		case errors.As(err, new(ai.LimitError)):
-			return false, &Problem{Reason: AILimit, Err: err}
+			return &Problem{Reason: AILimit, Err: err}
 		default:
-			return false, &Problem{Reason: AIFailed, Err: err}
+			return &Problem{Reason: AIFailed, Err: err}
 		}
 	}
 }

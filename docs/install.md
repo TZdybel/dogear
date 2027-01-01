@@ -19,7 +19,7 @@ What you need:
 | | |
 |---|---|
 | A computer that is always on | 64-bit Intel or AMD (`amd64`), or 64-bit ARM (`arm64`), such as a Raspberry Pi 4 or 5 with a 64-bit system. There is no version for 32-bit systems. |
-| Memory | About 20 MB when idle and 80 MB during an import of a short video (measured). A very large photo needs up to 250 MB for a moment. |
+| Memory | About 20 MB when idle and 80 MB during an import of a short video (measured). A very large photo, or one in HEIC, needs up to 300 MB for a moment. |
 | Disk | About 250 MB for the image, plus your pictures. Dogear takes videos only while at least 500 MB are free, and deletes each one after its import. |
 | Internet | Only for imports, calories of unknown foods and certificates. IPv4 is needed: Dogear doesn't open links over IPv6. |
 | A fixed home address | Give the computer one in your router, so that phones find it. |

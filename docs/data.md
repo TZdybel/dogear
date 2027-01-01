@@ -10,7 +10,7 @@ Everything is in the data folder (`/data` in the container):
 | | |
 |---|---|
 | `dogear.db` | The database: recipes, links, drafts, and what is set in the app |
-| `pictures/` | Cover pictures |
+| `pictures/` | Cover pictures, and photos of recipes until their draft is saved |
 | `snapshots/` | A copy of the database from each of the last 7 days, and `before-update.db` from before the last update that changed the database |
 | `videos/` | Videos while an import needs them, otherwise empty |
 | `certmagic/` | The certificate **with its private key**, if Dogear gets it by itself |

@@ -302,3 +302,50 @@ func TestWatch(t *testing.T) {
 		t.Errorf("text request: %v", err)
 	}
 }
+
+func TestTranscribe(t *testing.T) {
+	var seen string
+	g := gemini(t, 200, answer(`{"text":" 2 eggs\n"}`, "STOP"), &seen)
+	text, used, err := g.Transcribe(context.Background(), [][]byte{[]byte("one"), []byte("two")})
+	if err != nil || text != "2 eggs" || used != (Usage{Model: DefaultModel, In: 100, Out: 23}) {
+		t.Errorf("%q %+v %v", text, used, err)
+	}
+	one, two := strings.Index(seen, "b25l"), strings.Index(seen, "dHdv") // in Base64
+	if one < 0 || two < one || !strings.Contains(seen, `"image/jpeg"`) || !strings.Contains(seen, "Never guess a number") {
+		t.Errorf("request %s", seen)
+	}
+	// Books split words at the end of a line.
+	split := `{"text":"dodać ły-\nżkę mą- \n ki\n- 2 jajka\n1-\n2 cebule\nsól -\npieprz"}`
+	if text, _, err = gemini(t, 200, answer(split, "STOP"), nil).Transcribe(context.Background(), nil); err != nil || text != "dodać łyżkę mąki\n- 2 jajka\n1-\n2 cebule\nsól -\npieprz" {
+		t.Errorf("split words: %q, %v", text, err)
+	}
+	for name, c := range map[string]struct {
+		body string
+		want error
+	}{
+		"copyright":   {answer("", "RECITATION"), ErrRefused},
+		"safety":      {answer("", "SAFETY"), ErrRefused},
+		"no photos":   {`{"promptFeedback":{"blockReason":"PROHIBITED_CONTENT"}}`, ErrRefused},
+		"too long":    {answer(`{"text":"2`, "MAX_TOKENS"), ErrUnusable},
+		"other shape": {answer(`{"texts":[]}`, "STOP"), ErrUnusable},
+		"empty":       {`{}`, ErrUnusable},
+	} {
+		_, _, err := gemini(t, 200, c.body, nil).Transcribe(context.Background(), [][]byte{[]byte("one")})
+		if !errors.Is(err, c.want) || errors.Is(err, ErrRefused) != errors.Is(c.want, ErrRefused) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestExtractFromPhotos(t *testing.T) {
+	var seen string
+	g := gemini(t, 200, answer(`{"has_recipe":true,"title":"Soup"}`, "STOP"), &seen)
+	a, _, err := g.Extract(context.Background(), Source{Language: lang.Of("en"), Photos: [][]byte{[]byte("one"), []byte("two")}})
+	if err != nil || a.Title != "Soup" {
+		t.Errorf("%+v %v", a, err)
+	}
+	one, two := strings.Index(seen, "b25l"), strings.Index(seen, "dHdv") // in Base64
+	if one < 0 || two < one || !strings.Contains(seen, "These are photos of a recipe") || !strings.Contains(seen, "name_after_amount") {
+		t.Errorf("request %s", seen)
+	}
+}

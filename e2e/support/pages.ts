@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /** A picture: a red, a green and a blue third, 1200 × 800 pixels, with a white square in the middle. */
-export const photo = (kind: "jpg" | "png" | "webp") => path.resolve(import.meta.dirname, "../files", `photo.${kind}`);
+export const photo = (kind: "jpg" | "png" | "webp" | "heic") => path.resolve(import.meta.dirname, "../files", `photo.${kind}`);
 
 /** The form of a recipe or a draft. */
 export class Form {

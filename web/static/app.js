@@ -3,6 +3,7 @@
 "use strict";
 
 const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 // Storage can be blocked or full; nothing here depends on it.
 const store = {
@@ -486,29 +487,6 @@ function setUpForm() {
   });
   if (form.elements.cover.value) showCover(form.elements.cover.value);
 
-  // Shrinking on the phone makes sending quick. The browser applies the
-  // photo's rotation here. If it can't read the file, the server gets the
-  // original and decides.
-  async function shrink(original) {
-    const LONGEST = 1600;
-    try {
-      const picture = await createImageBitmap(original);
-      const scale = Math.min(1, LONGEST / Math.max(picture.width, picture.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(picture.width * scale);
-      canvas.height = Math.round(picture.height * scale);
-      const context = canvas.getContext("2d");
-      context.fillStyle = "#fff"; // behind transparent pictures
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.imageSmoothingQuality = "high";
-      context.drawImage(picture, 0, 0, canvas.width, canvas.height);
-      picture.close();
-      return await new Promise((done) => canvas.toBlob((blob) => done(blob ?? original), "image/jpeg", 0.88));
-    } catch {
-      return original;
-    }
-  }
-
   sources.addEventListener("change", async (e) => {
     const chosen = e.target.files[0];
     e.target.value = "";
@@ -518,19 +496,11 @@ function setUpForm() {
     label.textContent = sources.dataset.busy;
     save.disabled = $("#cover-button").disabled = true;
     try {
-      const body = new FormData();
-      body.append("picture", await shrink(chosen), "picture");
-      const response = await fetch("/pictures", { method: "POST", body });
-      const text = await response.text();
-      if (!response.ok) {
-        toast(response.status < 500 && text.length < 300 ? text : sources.dataset.failed);
-        return;
-      }
-      showCover(JSON.parse(text).name);
+      const sent = await sendPicture("picture", chosen, 1600, sources.dataset.failed);
+      if (!sent) return;
+      showCover(sent.name);
       $("#cover-preview").scrollIntoView({ block: "center" });
       keepDraft();
-    } catch {
-      toast(sources.dataset.failed);
     } finally {
       nameButton();
       save.disabled = $("#cover-button").disabled = false;
@@ -540,9 +510,109 @@ function setUpForm() {
   // Next to the form on a computer, the original text needs no tap.
   const original = $("#original");
   if (original) original.open = matchMedia("(min-width: 900px)").matches;
+  const pages = $("#page-photos");
+  if (pages) pages.open = matchMedia("(min-width: 900px)").matches;
 
   if ($(".flash-warn[role=alert]")) store.remove(sessionStorage, PENDING); // not saved, text is here
   else restoreDraft();
+}
+
+// Shrinking on the phone makes sending quick. The browser applies the photo's
+// rotation here. If it can't read the file, the server gets the original and
+// decides.
+async function shrink(original, longest) {
+  try {
+    const picture = await createImageBitmap(original);
+    const scale = Math.min(1, longest / Math.max(picture.width, picture.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(picture.width * scale);
+    canvas.height = Math.round(picture.height * scale);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff"; // behind transparent pictures
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    picture.close();
+    return await new Promise((done) => canvas.toBlob((blob) => done(blob ?? original), "image/jpeg", 0.88));
+  } catch {
+    return original;
+  }
+}
+
+// Sends a picture in the given field and returns what the server calls it. If
+// that fails, it tells why and returns nothing.
+async function sendPicture(field, file, longest, failed) {
+  try {
+    const body = new FormData();
+    body.append(field, await shrink(file, longest), field);
+    const response = await fetch("/pictures", { method: "POST", body });
+    const text = await response.text();
+    if (response.ok) return JSON.parse(text);
+    toast(response.status < 500 && text.length < 300 ? text : failed);
+  } catch {
+    toast(failed);
+  }
+}
+
+// The photos of a recipe's text. Each is sent when it is chosen, and the form has
+// only their names.
+function setUpPhotos() {
+  const form = $("#photos");
+  if (!form) return;
+  const KEPT = "dogear.photos"; // Android may close the page while the camera is open
+  const { most, many, remove } = form.dataset;
+  const list = $(".photo-list", form), sources = $("#photo-sources");
+  const add = $("#photo-button"), save = $("button[type=submit]", form);
+  const names = () => $$("input", list).map((input) => input.value);
+
+  function show() {
+    const count = list.children.length;
+    for (const [i, button] of $$("button", list).entries()) {
+      button.hidden = false;
+      button.ariaLabel = remove.replace("0", i + 1);
+    }
+    $("span", add).textContent = count ? add.dataset.moreText : add.dataset.addText;
+    add.hidden = count >= most;
+    add.disabled = false;
+    save.disabled = !count;
+    store.set(sessionStorage, KEPT, JSON.stringify(names()));
+  }
+
+  function put(name) {
+    const item = $("#new-photo").content.cloneNode(true).firstElementChild;
+    $("input", item).value = name;
+    const picture = $("img", item);
+    picture.addEventListener("error", () => { item.remove(); show(); }); // deleted in the meantime
+    picture.src = "/pictures/" + name.replace(".jpg", "-small.jpg");
+    list.append(item);
+  }
+
+  $("#photo-files").remove();
+  if (!list.children.length) for (const name of JSON.parse(store.get(sessionStorage, KEPT) ?? "[]")) put(name);
+  show();
+
+  list.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-photo-remove]");
+    if (!button) return;
+    button.closest("li").remove();
+    show();
+    (add.hidden ? save : add).focus();
+  });
+  sources.addEventListener("change", async (e) => {
+    const chosen = [...e.target.files];
+    e.target.value = "";
+    sources.hidePopover();
+    add.disabled = save.disabled = true;
+    $("span", add).textContent = sources.dataset.busy;
+    for (const file of chosen) {
+      if (list.children.length >= most) { toast(many); break; }
+      const sent = await sendPicture("page", file, 2400, sources.dataset.failed);
+      if (!sent) break;
+      put(sent.name);
+    }
+    show();
+  });
+  form.addEventListener("submit", () => store.remove(sessionStorage, KEPT));
 }
 
 // Sends a video as soon as it is chosen and shows how far it is. Without this
@@ -808,5 +878,6 @@ setUpRating();
 setUpBackLink();
 setUpForm();
 setUpUpload();
+setUpPhotos();
 setUpShopping();
 setUpWorker();

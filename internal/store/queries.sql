@@ -1,6 +1,6 @@
 -- name: CreateImport :one
-INSERT INTO imports (source_url, page_url, pasted, source_text, status, queued_at, created_at, stage, video, uploaded)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO imports (source_url, page_url, pasted, source_text, status, queued_at, created_at, stage, video, uploaded, photos)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_url) DO NOTHING
 RETURNING id;
 
@@ -125,6 +125,13 @@ UPDATE imports
 SET draft = ?, stage = 'watch', attempts = 0, busy_since = NULL, ai_model = ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?
 WHERE id = ? AND status = 'working';
 
+-- name: SaveImportText :execrows
+-- What the AI read from the photos.
+UPDATE imports
+SET source_text = sqlc.arg(source_text), attempts = 0, stage = 'read', ai_model = sqlc.arg(ai_model),
+    tokens_in = tokens_in + sqlc.arg(tokens_in), tokens_out = tokens_out + sqlc.arg(tokens_out)
+WHERE id = sqlc.arg(id) AND status = 'working';
+
 -- name: SaveImportVideo :execrows
 UPDATE imports SET video = ?, attempts = 0 WHERE id = ? AND status = 'working';
 
@@ -144,7 +151,9 @@ WHERE id = sqlc.arg(id) AND status = 'working';
 UPDATE imports SET status = 'duplicate', recipe_id = ?, next_at = NULL WHERE id = ? AND status = 'working';
 
 -- name: CloseImport :execrows
-UPDATE imports SET status = 'saved', reason = '', recipe_id = ?, draft = '', cover = '', source_extra = '', next_at = NULL
+-- Photos are not kept. What is left of them is a text, as if someone had pasted it.
+UPDATE imports SET status = 'saved', reason = '', recipe_id = ?, draft = '', cover = '', source_extra = '', next_at = NULL,
+    pasted = CASE WHEN photos <> '' AND source_text <> '' THEN 1 ELSE pasted END, photos = ''
 WHERE id = ? AND removed_at IS NULL AND status <> 'saved';
 
 -- name: CloseImportsByURL :exec
@@ -281,12 +290,16 @@ SELECT created_at, source_url, title_search, CAST(deleted_at IS NULL AS INTEGER)
 -- have a short address and a long one.
 SELECT CAST(COALESCE(source_url, '') AS TEXT) AS source_url, page_url FROM imports WHERE recipe_id IS NOT NULL;
 
+-- name: ListPhotos :many
+-- Also of removed imports: they can still be restored.
+SELECT photos FROM imports WHERE photos <> '';
+
 -- name: ImportDates :many
 SELECT created_at FROM imports;
 
 -- name: AddCopiedImport :execrows
-INSERT INTO imports (source_url, page_url, pasted, status, reason, stage, uploaded, source_text, title, author, cover, draft, recipe_id, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO imports (source_url, page_url, pasted, status, reason, stage, uploaded, source_text, title, author, cover, draft, recipe_id, created_at, photos)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_url) DO NOTHING;
 
 -- name: ListFoods :many

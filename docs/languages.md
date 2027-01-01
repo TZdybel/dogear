@@ -221,7 +221,8 @@ other = "heaped"
 These pieces go into the instructions for the AI. The rest of the instructions is the
 same for all languages: `rules.txt`, `rules_video.txt` and `rules_foods.txt` in
 `internal/ai`. There, a place such as `{{.Wording}}` shows where a piece goes. Read them
-once with your pieces in mind.
+once with your pieces in mind. `rules_photo.txt`, for copying text from photos, needs no
+pieces.
 
 Write the pieces in English, with examples in your language. Long ones stand between
 `'''`.

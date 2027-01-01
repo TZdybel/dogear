@@ -22,11 +22,11 @@ links from there, you need HTTPS. An iPhone should need it for neither: see
 | | Browser-only mode | With HTTPS |
 |---|---|---|
 | Write, find and rate recipes | Yes | Yes |
-| Import: paste a link or a text, upload a video | Yes | Yes |
+| Import: paste a link or a text, upload a video or photos | Yes | Yes |
 | Shopping list: tick lines, copy them, send them to Home Assistant | Yes | Yes |
 | Shopping list: share it with another app | No | Yes |
 | Install Dogear on an Android phone | No | Yes |
-| Share links to Dogear from apps on an Android phone | No | Yes |
+| Share links and photos to Dogear from apps on an Android phone | No | Yes |
 | Share links to Dogear from an iPhone, through a [Shortcut](iphone.md) | Should work | Yes |
 | Keep the screen on while cooking | No | Yes |
 | Others in your network can't read along | No | Yes |
@@ -251,7 +251,7 @@ The proxy must do three things:
 
 - **Pass on the original host name** in the `Host` header. Otherwise pages never
   open: Dogear sends the browser to its name, which leads back to the proxy.
-- **Let large files through.** A video can have 200 MB, and a file that is loaded
+- **Let large files through.** A video can have 200 MB, five shared photos 125 MB, and a file that is loaded
   under *Settings* 1 GB.
 - **Wait for the answer.** Loading a large file takes minutes, because Dogear saves
   every picture anew.

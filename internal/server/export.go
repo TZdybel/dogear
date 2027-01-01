@@ -85,6 +85,7 @@ type (
 		Stage    string              `json:"stage,omitempty"`
 		Pasted   bool                `json:"pasted,omitempty"`
 		Uploaded bool                `json:"uploaded,omitempty"`
+		Photos   []string            `json:"photos,omitempty"` // of the recipe's text: files in this ZIP
 		Missing  []string            `json:"missing,omitempty"`
 		About    map[string][]string `json:"missing_about,omitempty"`
 		Draft    *exportRecipe       `json:"draft,omitempty"`
@@ -201,6 +202,10 @@ func (s *server) export(ctx context.Context, w io.Writer, ids []int64, now time.
 		}
 		e := exportImport{ID: i.ID, SourceURL: i.SourceURL, Status: string(i.Status), Reason: i.Reason, Title: i.Title, Text: i.SourceText, CreatedAt: i.CreatedAt,
 			PageURL: i.PageURL, Stage: string(i.Stage), Pasted: i.Pasted, Uploaded: i.Uploaded}
+		for _, name := range i.Photos {
+			file := "pictures/" + picture.Large(name)
+			e.Photos, covers[file] = append(e.Photos, file), name
+		}
 		if i.Draft != nil {
 			e.Draft, e.Missing, e.About = s.exportRecipe(draftRecipe(i), covers), i.Draft.Missing, i.Draft.Where
 		}

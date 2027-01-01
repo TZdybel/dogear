@@ -1,6 +1,6 @@
 // app.js and htmx only make things nicer. Everything works with plain forms too.
-import { expectList, ingredients } from "../support/pages.ts";
-import { pasta } from "../support/samples.ts";
+import { expectList, ingredients, photo } from "../support/pages.ts";
+import { pasta, soup } from "../support/samples.ts";
 import { expect, film, test } from "../support/test.ts";
 import { zip } from "../support/zip.ts";
 
@@ -62,6 +62,20 @@ test("send files", async ({ page, app, allowed }) => {
   await page.locator("input[name=copy]").setInputFiles({ name: "a.zip", mimeType: "application/zip", buffer: zip({ "Soup/recipe.json": JSON.stringify({ "@context": "https://schema.org", "@type": "Recipe", name: "Soup", recipeIngredient: ["1 onion"], recipeInstructions: ["Cook."] }) }) });
   await page.getByRole("button", { name: "Load", exact: true }).click();
   await expect(page.locator(".flash")).toContainText("New recipes: 1.");
+});
+
+test("import photos", async ({ page, app, allowed }) => {
+  allowed.push(/422/);
+  await page.goto("/add");
+  await page.getByRole("link", { name: "Recipe from photos" }).click();
+  await page.getByRole("button", { name: "Import the recipe" }).click();
+  await expect(page.getByRole("alert")).toContainText("No photo was chosen.");
+  app.gemini.copy(2, soup.text);
+  app.gemini.read("Tomato soup", soup.answer);
+  await page.getByLabel("Photos of the recipe").setInputFiles([photo("jpg"), photo("png")]);
+  await page.getByRole("button", { name: "Import the recipe" }).click();
+  await expect(page.getByText("Saved. You can close Dogear")).toBeVisible();
+  await expect.poll(() => app.gemini.left).toEqual([]);
 });
 
 test.describe("with Home Assistant", () => {

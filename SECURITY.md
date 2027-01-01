@@ -36,6 +36,10 @@ Only the latest version gets fixes.
   fit a fixed format, are checked, and are shown as plain text. Uploaded videos
   are never opened by Dogear itself, only stored and passed on. Uploaded pictures
   are always decoded and saved again.
+- **HEIC pictures** are films inside, and a small file can unpack to gigabytes. A second,
+  short-lived Dogear reads each one. It gets only the file, none of the keys, at most 600 MB
+  of memory and one minute, and in the image it runs as a user who can't read Dogear's data.
+  The limit for memory works on Linux, so also in the image.
 - **Files from other recipe apps** are untrusted too. Dogear limits how much it unpacks,
   never uses the names in them as paths and shows their texts as plain text. HTML in them
   is read only for its text. Their pictures are decoded and saved again, and nothing that

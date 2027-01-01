@@ -11,6 +11,10 @@
   deleted right afterwards, here and at Google.
 - If a platform doesn't let Dogear in, you can upload the saved video (up to
   200 MB) or paste the text. The link is kept.
+- Photos of a recipe take two steps. First Gemini only copies the text from them, word for
+  word. Then the recipe is found in this text, as in any other. Dogear can't check the
+  copy, so the draft shows the photos next to it. If Gemini refuses to copy a page of a
+  printed book, Dogear asks for the recipe straight away. They are deleted once the recipe is saved.
 - Every amount the AI claims to have read is looked up in the original text.
   What is not there is **marked as a guess** until a person confirms or
   changes it. Amounts from a video can't be looked up, and the AI can mishear.
@@ -47,12 +51,14 @@
   unticked. Lines of the same thing are added together. Lines can be changed,
   removed or added there, which changes nothing in the recipe. Share the ticked lines to
   any app, or send them to a Home Assistant script or to-do list.
-- Uploaded pictures are shrunk and saved without location data.
+- Uploaded pictures are shrunk and saved without location data. HEIC pictures are read by a
+  second, short-lived Dogear with limits for memory and time.
 - It is an installable web app with a
   [share target](https://developer.mozilla.org/en-US/docs/Web/Manifest/share_target),
-  so Chrome on Android lists it in the share menu once installed. Its service worker is
-  empty: without one, Chrome would wait five seconds before it sends a link. An iPhone
-  sends links to the same address through a [Shortcut](iphone.md) and gets one sentence as the answer.
+  so Chrome on Android lists it in the share menu once installed, for links and for photos.
+  Its service worker is empty: without one, Chrome would wait five seconds before it sends
+  them. An iPhone sends links to the same address through a [Shortcut](iphone.md) and gets
+  one sentence as the answer.
 - For HTTPS, Dogear can get a certificate itself from Let's Encrypt, through
   DuckDNS or Cloudflare: it briefly writes a TXT record there, so your server never
   has to be reachable from the internet.

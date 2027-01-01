@@ -35,8 +35,12 @@ export const dailyLimit: Failure = {
   details: [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }],
 };
 
-type Kind = "text" | "video";
-type Prepared = { kind: Kind; holds: string; reply: Answer | Failure | string; gate?: Gate };
+/** The AI stops, as it does when it must not copy a book. */
+export type Refusal = { finish: string };
+export const refused: Refusal = { finish: "RECITATION" };
+
+type Kind = "text" | "video" | "photos";
+type Prepared = { kind: Kind; holds: string; reply: Answer | Failure | Refusal | string; gate?: Gate };
 type Food = { kcal: number; protein: number; fat: number; carbs: number; grams: number };
 
 export class Gemini {
@@ -44,6 +48,8 @@ export class Gemini {
   readonly unexpected: string[] = [];
   /** What Dogear asked, whole. */
   readonly prompts: string[] = [];
+  /** The photos that it got, in their order. */
+  readonly photos: Buffer[] = [];
   readonly models = new Set(["gemini-3.5-flash-lite"]);
   /** What the AI knows about foods, by name. It doesn't know the others. */
   readonly foods: Record<string, Food> = {};
@@ -64,6 +70,10 @@ export class Gemini {
   read(holds: string, reply: Prepared["reply"], gate?: Gate) { this.#prepared.push({ kind: "text", holds, reply, gate }); }
   /** Prepares an answer to a video whose post or draft holds these words. */
   watch(holds: string, reply: Prepared["reply"], gate?: Gate) { this.#prepared.push({ kind: "video", holds, reply, gate }); }
+  /** Prepares what the AI reads on this many photos: their text, or the recipe itself. */
+  copy(photos: number, reply: string | Answer | Failure | Refusal, gate?: Gate) {
+    this.#prepared.push({ kind: "photos", holds: `photos: ${photos}`, reply: typeof reply === "string" ? JSON.stringify({ text: reply }) : reply, gate });
+  }
   /** Answers that nobody asked for. */
   get left() { return this.#prepared.map((p) => `${p.kind}: ${p.holds}`); }
 
@@ -102,10 +112,11 @@ export class Gemini {
     if (!model || !this.models.has(model)) { fail({ status: 404, code: "NOT_FOUND", message: `models/${model} is not found` }); return; }
     if (!action) { json(200, { name: `models/${model}`, supportedGenerationMethods: ["generateContent"] }); return; }
 
-    const parts: { text?: string; fileData?: unknown }[] = JSON.parse(body.toString()).contents.flatMap((c: { parts: unknown[] }) => c.parts);
-    const prompt = parts.map((p) => p.text ?? "").join("\n");
-    const say = (text: string) => json(200, {
-      candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP" }],
+    const parts: { text?: string; fileData?: unknown; inlineData?: { data: string } }[] = JSON.parse(body.toString()).contents.flatMap((c: { parts: unknown[] }) => c.parts);
+    const photos = parts.flatMap((p) => p.inlineData ?? []);
+    const prompt = parts.map((p) => p.text ?? "").join("\n") + (photos.length ? `\nphotos: ${photos.length}` : "");
+    const say = (text: string, finishReason = "STOP") => json(200, {
+      candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason }],
       usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20 },
     });
     if (prompt.startsWith("<foods ")) {
@@ -121,7 +132,8 @@ export class Gemini {
       return;
     }
     this.prompts.push(prompt);
-    const kind: Kind = parts.some((p) => p.fileData) ? "video" : "text";
+    for (const { data } of photos) this.photos.push(Buffer.from(data, "base64"));
+    const kind: Kind = photos.length ? "photos" : parts.some((p) => p.fileData) ? "video" : "text";
     const at = this.#prepared.findIndex((p) => p.kind === kind && prompt.includes(p.holds));
     if (at < 0) {
       this.unexpected.push(`${kind}: ${prompt}`);
@@ -132,6 +144,7 @@ export class Gemini {
     await gate?.pass();
     if (typeof reply === "string") say(reply);
     else if ("status" in reply) fail(reply);
+    else if ("finish" in reply) say("", reply.finish);
     else say(JSON.stringify(reply));
   }
 }

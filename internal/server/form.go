@@ -308,10 +308,14 @@ func (s *server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	_ = rc.SetReadDeadline(deadline)
 	_ = rc.SetWriteDeadline(deadline.Add(time.Minute))
 
-	data, err := readUpload(http.MaxBytesReader(w, r.Body, maxUpload), r)
+	data, page, err := readUpload(http.MaxBytesReader(w, r.Body, maxUpload), r)
 	var name string
 	if err == nil {
-		name, err = s.Pictures.Save(data)
+		save := s.Pictures.Save
+		if page {
+			save = s.Pictures.SavePage
+		}
+		name, err = save(data)
 	}
 	var tooBig *http.MaxBytesError
 	switch {
@@ -319,7 +323,7 @@ func (s *server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, s.tr().T("error_picture_size"), http.StatusRequestEntityTooLarge)
 		return
 	case errors.Is(err, picture.ErrFormat):
-		s.Logger.Info("rejected a picture", "bytes", len(data), "looks_like", http.DetectContentType(data))
+		s.Logger.Info("rejected a picture", "bytes", len(data), "looks_like", http.DetectContentType(data), "err", err)
 		http.Error(w, s.tr().T("error_picture_type"), http.StatusUnsupportedMediaType)
 		return
 	case errors.Is(err, errNoFile):
@@ -330,7 +334,7 @@ func (s *server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]string{"name": name, "url": cover(name)}); err != nil {
+	if err := json.NewEncoder(w).Encode(map[string]string{"name": name, "url": cover(name), "small": smallCover(name)}); err != nil {
 		s.Logger.Error("answering upload", "err", err)
 	}
 }
@@ -338,29 +342,29 @@ func (s *server) handleUpload(w http.ResponseWriter, r *http.Request) {
 var errNoFile = errors.New("no picture in the request")
 
 // readUpload reads the part called "picture" into memory, without writing
-// anything to disk.
-func readUpload(body io.ReadCloser, r *http.Request) ([]byte, error) {
+// anything to disk. Called "page", it is a photo of a recipe's text.
+func readUpload(body io.ReadCloser, r *http.Request) (data []byte, page bool, err error) {
 	r.Body = body
 	parts, err := r.MultipartReader()
 	if err != nil {
-		return nil, errNoFile
+		return nil, false, errNoFile
 	}
 	for {
 		part, err := parts.NextPart()
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			return nil, err
+			return nil, false, err
 		}
 		if err != nil {
-			return nil, errNoFile
+			return nil, false, errNoFile
 		}
-		if part.FormName() != "picture" {
+		if page = part.FormName() == "page"; !page && part.FormName() != "picture" {
 			continue
 		}
 		data, err := io.ReadAll(part)
 		if err != nil && !errors.As(err, &tooBig) {
-			return nil, errNoFile // the phone went away
+			return nil, page, errNoFile // the phone went away
 		}
-		return data, err
+		return data, page, err
 	}
 }

@@ -79,8 +79,9 @@ type Store interface {
 type Pictures interface {
 	http.Handler // serves the picture named by the path value "name"
 	Save(data []byte) (name string, err error)
-	Prepare(name string) error               // fails if the picture can't be used
-	Read(name string) (io.ReadCloser, error) // the whole photo
+	SavePage(data []byte) (name string, err error) // for a photo of a recipe's text
+	Prepare(name string) error                     // fails if the picture can't be used
+	Read(name string) (io.ReadCloser, error)       // the whole photo
 }
 
 // Options configures the server.
@@ -160,13 +161,15 @@ func New(opts Options) (http.Handler, error) {
 	// these store must be there all the same.
 	save := func(pattern string, h func(*server, http.ResponseWriter, *http.Request)) {
 		handle(pattern, func(s *server, w http.ResponseWriter, r *http.Request) {
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), saveTime)
-			defer cancel()
-			h(s, w, r.WithContext(ctx))
+			r, done := storing(r)
+			defer done()
+			h(s, w, r)
 		})
 	}
 	handle("GET /{$}", (*server).handleHome)
 	handle("GET /add", (*server).handleAdd)
+	handle("GET /photos", (*server).handlePhotosPage)
+	handle("POST /photos", (*server).handlePhotos)
 	handle("GET /review", (*server).handleReview)
 	handle("GET /review/{id}", (*server).handleDraft)
 	save("POST /review/{id}", (*server).handleSaveDraft)
@@ -202,9 +205,9 @@ func New(opts Options) (http.Handler, error) {
 	handle("POST /settings/corgi", (*server).handleCorgi)
 	handle("POST /pictures", (*server).handleUpload)
 	mux.Handle("GET /pictures/{name}", opts.Pictures)
-	save("POST /share", (*server).handleShare)
+	handle("POST /share", (*server).handleShare)
 	// The address in a Shortcut is typed by hand, and "/share" is easily forgotten.
-	save("POST /{$}", (*server).handleShare)
+	handle("POST /{$}", (*server).handleShare)
 	handle("GET /manifest.webmanifest", (*server).handleManifest)
 	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
 		// Not under /static/, because a service worker counts only for its own folder.
@@ -395,20 +398,10 @@ func (s *server) parseForm(w http.ResponseWriter, r *http.Request) bool {
 	return s.formRead(w, r.ParseForm())
 }
 
-// parseShare also reads multipart/form-data. A Shortcut on a Mac sends its form
-// URL-encoded, but Apple calls it a multipart form too. All other forms are Dogear's
-// own and don't need it.
+// parseShare reads a share without files.
 func (s *server) parseShare(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, maxShare)
-	err := r.ParseForm() // ParseMultipartForm alone would hide its error
-	if err == nil {
-		// Files up to this size stay in memory, so none is ever written to the disk.
-		err = r.ParseMultipartForm(maxShare) //nolint:gosec // the body is limited above
-	}
-	if errors.Is(err, http.ErrNotMultipart) {
-		err = nil
-	}
-	return s.formRead(w, err)
+	return s.formRead(w, r.ParseForm())
 }
 
 // formRead answers the request if its form could not be read.
@@ -445,10 +438,22 @@ type manifestIcon struct {
 }
 
 type shareTarget struct {
-	Action  string            `json:"action"`
-	Method  string            `json:"method"`
-	Enctype string            `json:"enctype"`
-	Params  map[string]string `json:"params"`
+	Action  string      `json:"action"`
+	Method  string      `json:"method"`
+	Enctype string      `json:"enctype"`
+	Params  shareParams `json:"params"`
+}
+
+type shareParams struct {
+	Title string       `json:"title"`
+	Text  string       `json:"text"`
+	URL   string       `json:"url"`
+	Files []shareFiles `json:"files"`
+}
+
+type shareFiles struct {
+	Name   string   `json:"name"`
+	Accept []string `json:"accept"`
 }
 
 type manifest struct {
@@ -488,10 +493,12 @@ func (s *server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 			icon("corgi-v3-maskable", "512", "maskable"),
 		},
 		ShareTarget: shareTarget{
-			Action:  "/share",
-			Method:  "POST",
-			Enctype: "application/x-www-form-urlencoded",
-			Params:  map[string]string{"title": "title", "text": "text", "url": "url"},
+			Action: "/share",
+			Method: "POST",
+			// Until version 1.7.0 it was URL-encoded. Installed apps send that until
+			// the phone has read this file again, which can take days.
+			Enctype: "multipart/form-data",
+			Params:  shareParams{Title: "title", Text: "text", URL: "url", Files: []shareFiles{{Name: "photos", Accept: []string{"image/*"}}}},
 		},
 	}
 	w.Header().Set("Content-Type", "application/manifest+json")

@@ -42,8 +42,8 @@ Google project **without billing**. The free tier is enough, and nothing can be
 charged: when the free limit is reached, imports wait. Put the key into
 `gemini_api_key`. Without a key, Dogear only saves links.
 
-Dogear sends the text of posts, pages and pasted recipes to Google, and whole videos
-if they have to be watched or if you upload them. It also sends names of
+Dogear sends the text of posts, pages and pasted recipes to Google, whole videos
+if they have to be watched or if you upload them, and photos of recipes that you import. It also sends names of
 ingredients, to estimate calories and to scale recipes. On the free tier Google may
 use all of it to improve its products. Don't upload anything private.
 

@@ -1,6 +1,6 @@
 # Gemini: the AI that reads recipes
 
-Dogear sends texts and videos to Google's Gemini, which finds the recipe in them.
+Dogear sends texts, videos and photos to Google's Gemini, which finds the recipe in them.
 For that it needs an **API key**, which you make yourself. The free tier is enough
 for usual use at home. Without a key, everything else works: links are saved, and
 you write recipes by hand.
@@ -59,7 +59,8 @@ yours in [Google AI Studio](https://aistudio.google.com/rate-limit), and how lim
 work in [Google's documentation](https://aistudio.google.com/docs/rate-limits).
 
 An import needs one request to read the text, and one more if the video has to be
-watched. Now and then Dogear also asks about ingredients that it doesn't know, many
+watched or if the text has to be copied from photos first.
+Pages of printed books can take one or two more. Now and then Dogear also asks about ingredients that it doesn't know, many
 of them in one request. When a limit is reached, imports wait and go on by
 themselves.
 
@@ -72,7 +73,7 @@ these costs with `gemini-3.5-flash-lite`:
 |---|---|
 | A post with a video of 1 minute | 1.5 US cents |
 | A post with a video of 3 minutes | 2 US cents |
-| A web page or a text | 0.7 US cents |
+| A web page, a text or a photo | 0.7 US cents |
 
 So 100 posts with short videos cost about $1.50. Most of that is for the recipe that
 the AI writes, not for the video.
@@ -88,6 +89,8 @@ video counts as about 6,000 tokens. Long recipes cost more.
 - **The whole video**, if the text is not the whole recipe or if you upload one.
   Dogear deletes Google's copy after the import. If that fails, Google does after
   two days.
+- **The photos** of a recipe that you import, without their location. They go along with the
+  question, so no file of them stays at Google to be deleted.
 - **Names of ingredients** whose calories or weight Dogear's own table of foods lacks,
   to estimate calories. They come from all recipes, also those written by hand. With
   each name goes its unit, such as "slice", but not the amount or the recipe.

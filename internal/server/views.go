@@ -338,6 +338,7 @@ type formPage struct {
 	AgreedSteps []string
 	Ratings     []option // only for a draft, which can be rated before it is saved
 	Blank       rowView
+	Photos      []photoView // that a draft comes from
 }
 
 // rowView is one editable line: an ingredient, a section name or a step.
@@ -407,8 +408,17 @@ type addPage struct {
 	Error      string
 }
 
+type photosPage struct {
+	page
+	ImportsOff bool
+	Photos     []photoView // that are here already
+	Most       int
+	Error      string
+}
+
 type textPage struct {
 	page
+	Photos     []photoView // to compare the text with
 	ID         int64
 	Title      string
 	SourceURL  string

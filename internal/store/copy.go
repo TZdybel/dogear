@@ -128,6 +128,9 @@ func (s *Store) AddCopy(ctx context.Context, c *Copy, now time.Time) error {
 			if p.Draft, err = draftJSON(i.Draft); err != nil {
 				return err
 			}
+			if p.Photos, err = photosJSON(i.Photos); err != nil {
+				return err
+			}
 			n, err := q.AddCopiedImport(ctx, p)
 			if err != nil {
 				return err

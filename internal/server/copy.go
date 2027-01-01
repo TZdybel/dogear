@@ -13,8 +13,10 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/TZdybel/dogear/internal/importer"
 	"github.com/TZdybel/dogear/internal/ingredient"
 	"github.com/TZdybel/dogear/internal/otherapps"
 	"github.com/TZdybel/dogear/internal/picture"
@@ -144,14 +146,14 @@ func (s *server) loadCopy(ctx context.Context, file io.ReaderAt, size int64) (do
 		return done, err
 	}
 	stored := map[string]string{} // file in the ZIP → name here, "" if it is broken
-	take := func(cover *string) error {
+	take := func(cover *string, save func([]byte) (string, error)) error {
 		if *cover == "" {
 			return nil
 		}
 		name := "pictures/" + picture.Large(*cover)
 		here, seen := stored[name]
 		if !seen {
-			if here, err = s.copyPicture(files[name]); err != nil {
+			if here, err = s.copyPicture(files[name], save); err != nil {
 				return err
 			}
 			stored[name] = here
@@ -170,13 +172,21 @@ func (s *server) loadCopy(ctx context.Context, file io.ReaderAt, size int64) (do
 		return nil
 	}
 	for i := range c.Recipes {
-		if err := take(&c.Recipes[i].Cover); err != nil {
+		if err := take(&c.Recipes[i].Cover, s.Pictures.Save); err != nil {
 			return done, err
 		}
 	}
 	for i := range c.Imports {
-		if err := take(&c.Imports[i].Cover); err != nil {
+		if err := take(&c.Imports[i].Cover, s.Pictures.Save); err != nil {
 			return done, err
+		}
+		for n := range c.Imports[i].Photos {
+			if err := take(&c.Imports[i].Photos[n], s.Pictures.SavePage); err != nil {
+				return done, err
+			}
+		}
+		if slices.Contains(c.Imports[i].Photos, "") {
+			lostPhotos(&c.Imports[i])
 		}
 	}
 	if err := s.Store.AddCopy(ctx, c, s.Now()); err != nil {
@@ -187,10 +197,19 @@ func (s *server) loadCopy(ctx context.Context, file io.ReaderAt, size int64) (do
 	return done, nil
 }
 
+// lostPhotos is for an import with photos that could not be read. One page less
+// would make another recipe, so an import that still needs them fails.
+func lostPhotos(i *store.Import) {
+	i.Photos = nil
+	if i.Status == store.Received && !i.Pasted {
+		i.Status, i.Reason = store.Failed, importer.PhotoLost
+	}
+}
+
 // copyPicture stores a picture from the ZIP like any other upload: decoded
 // and written anew. The name is "" if it can't be read. A recipe without its
 // picture is better than no recipe.
-func (s *server) copyPicture(f *zip.File) (string, error) {
+func (s *server) copyPicture(f *zip.File, save func([]byte) (string, error)) (string, error) {
 	if f == nil || f.UncompressedSize64 > maxUpload {
 		s.Logger.Warn("a picture is missing in the copy or too large")
 		return "", nil
@@ -205,7 +224,7 @@ func (s *server) copyPicture(f *zip.File) (string, error) {
 		s.Logger.Warn("a picture in the copy is damaged", "err", err)
 		return "", nil
 	}
-	name, err := s.Pictures.Save(data)
+	name, err := save(data)
 	if errors.Is(err, picture.ErrFormat) || errors.Is(err, picture.ErrTooLarge) {
 		s.Logger.Warn("a picture in the copy cannot be read", "err", err)
 		return "", nil
@@ -344,6 +363,11 @@ func (s *server) copiedImport(e *exportImport) (i store.Import, ok bool) {
 		SourceURL: address(e.SourceURL), PageURL: address(e.PageURL), Pasted: e.Pasted, Uploaded: e.Uploaded, Status: store.Status(e.Status), Reason: e.Reason,
 		Stage: store.Stage(e.Stage), Title: e.Title, SourceText: e.Text, CreatedAt: e.CreatedAt,
 	}
+	for _, file := range e.Photos {
+		if name := picture.Place(strings.TrimPrefix(file, "pictures/"), 50, 50, 0); name != "" && len(i.Photos) < store.MaxPhotos {
+			i.Photos = append(i.Photos, name)
+		}
+	}
 	if e.Draft != nil {
 		r := s.copiedRecipe(e.Draft)
 		i.Cover, i.Author = r.Cover, r.Author
@@ -360,14 +384,14 @@ func (s *server) copiedImport(e *exportImport) (i store.Import, ok bool) {
 		}
 		i.Draft.Where = e.About
 	}
-	if i.SourceURL == "" && !i.Uploaded { // version 1.0.0 did not say which
+	if i.SourceURL == "" && !i.Uploaded && len(i.Photos) == 0 { // version 1.0.0 did not say which
 		i.Pasted, i.Uploaded = i.SourceText != "", i.SourceText == ""
 	}
 	if i.Reason != "" && !s.translated("reason_"+i.Reason) {
 		i.Reason = ""
 	}
 	// Version 1.0.0 did not write down the stage. These wait for their video.
-	if i.Stage == "" && !i.Pasted && i.Draft != nil &&
+	if i.Stage == "" && !i.Pasted && len(i.Photos) == 0 && i.Draft != nil &&
 		(i.Status == store.NeedsVideo || i.Status == store.Failed || i.Status == store.Ready && i.Reason != "" || i.Status == store.NoRecipe && i.Reason == "not_in_text") {
 		i.Stage = store.StageWatch
 	}
@@ -393,7 +417,7 @@ func (s *server) copiedImport(e *exportImport) (i store.Import, ok bool) {
 	}
 	if i.Status == store.Received {
 		i.Reason, i.Stage, i.Draft = "", "", nil
-		if i.SourceURL == "" && i.SourceText == "" {
+		if i.SourceURL == "" && i.SourceText == "" && len(i.Photos) == 0 {
 			// Only its video is missing, and a person can upload it again.
 			i.Status, i.Reason, i.Uploaded = store.Failed, "video_lost", true
 		}

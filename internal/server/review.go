@@ -89,11 +89,18 @@ func (s *server) linkView(i *store.Import) linkView {
 		Watching:       i.Stage == store.StageWatch,
 		CanPaste:       s.Wake != nil, CanWrite: true,
 	}
-	if u, err := url.Parse(i.URL()); err == nil && u.Hostname() != "" {
+	u, err := url.Parse(i.URL())
+	switch {
+	case err == nil && u.Hostname() != "":
 		v.Place = strings.TrimPrefix(u.Hostname(), "www.")
-	} else if i.Uploaded {
+	case i.Uploaded:
 		v.Place = t.T("uploaded_video")
-	} else {
+	case len(i.Photos) > 0:
+		v.Place = t.T("photos_place")
+		if v.Cover == "" {
+			v.Cover = smallCover(i.Photos[0])
+		}
+	default:
 		v.Place = t.T("pasted_text")
 	}
 	if i.Draft != nil && i.Draft.Recipe.Title != "" {
@@ -101,7 +108,7 @@ func (s *server) linkView(i *store.Import) linkView {
 	}
 	on := s.Wake != nil
 	canWatch := on && i.Stage == store.StageWatch && share.Platform(i.URL()) != ""
-	v.CanUpload = on
+	v.CanUpload = on && len(i.Photos) == 0
 	switch i.Status {
 	case store.Received:
 		v.CanStart = on
@@ -124,7 +131,7 @@ func (s *server) linkView(i *store.Import) linkView {
 		v.CanUpload, v.CanPaste, v.CanWrite = false, false, false
 		if i.Reason != "" { // only the text was read
 			v.Hint = t.T("import_not_watched", "Reason", t.T("reason_"+i.Reason))
-			v.CanWatch, v.CanUpload = canWatch, on
+			v.CanWatch, v.CanUpload = canWatch, on && len(i.Photos) == 0
 			break
 		}
 		guessed, heard := unchecked(i.Draft)
@@ -151,7 +158,7 @@ func (s *server) linkView(i *store.Import) linkView {
 	case store.Failed:
 		v.Text = t.T("reason_" + i.Reason)
 		v.CanWatch = canWatch
-		v.CanRetry = on && !canWatch && (i.SourceURL != "" || i.Pasted)
+		v.CanRetry = on && !canWatch && (i.SourceURL != "" || i.Pasted || len(i.Photos) > 0)
 		if canWatch {
 			v.Hint = t.T("import_text_not_enough")
 		}
@@ -352,16 +359,56 @@ func isRecipeText(typed string) bool {
 // A Shortcut on an iPhone sends the same, and answer=text to get one sentence
 // instead of a page. People have copies of it that can't be updated, so both
 // addresses, "/share" and "/", and the fields "text" and "answer" must stay as they
-// are.
+// are. It sends its form URL-encoded, or as multipart/form-data: Apple calls both so.
+//
+// Android also shares photos of recipes. If there is a link too, it wins, because
+// some apps add a small picture to a link.
 func (s *server) handleShare(w http.ResponseWriter, r *http.Request) {
-	if !s.parseShare(w, r) {
-		return
+	findLink := func(form url.Values) (string, bool) {
+		return share.ExtractURL(sharedField(form, "url"), sharedField(form, "text"), sharedField(form, "title"))
 	}
-	shared := sharedField(r.PostForm, "text")
-	sentence := strings.EqualFold(strings.TrimSpace(sharedField(r.PostForm, "answer")), "text")
-	link, ok := share.ExtractURL(sharedField(r.PostForm, "url"), shared, sharedField(r.PostForm, "title"))
+	var form url.Values
+	var photos []string
+	var problem error
+	offered := false // there were photos
+	if isMultipart(r) {
+		form, photos, problem = s.receivePhotos(w, r, func(before url.Values) bool {
+			_, hasLink := findLink(before)
+			offered = offered || !hasLink
+			return hasLink || s.Wake == nil
+		})
+		if !offered && !s.formRead(w, problem) {
+			return
+		}
+	} else {
+		if !s.parseShare(w, r) {
+			return
+		}
+		form = r.PostForm
+	}
+	r, done := storing(r)
+	defer done()
+	shared := sharedField(form, "text")
+	sentence := strings.EqualFold(strings.TrimSpace(sharedField(form, "answer")), "text")
+	link, ok := findLink(form)
 	n := store.NewImport{SourceURL: link}
-	if !ok {
+	if !ok && offered {
+		message, status := "imports_off", http.StatusConflict
+		if s.Wake != nil && problem != nil {
+			message, status = s.photoProblem(problem)
+		}
+		if s.Wake == nil || problem != nil {
+			if sentence {
+				s.say(w, status, message, "Limit", store.MaxPhotos)
+				return
+			}
+			p := s.addPage(r)
+			p.Error = s.tr().T(message, "Limit", store.MaxPhotos)
+			s.render(w, status, "add", p)
+			return
+		}
+		n.Photos = photos
+	} else if !ok {
 		// Text marked in another app can be a recipe too.
 		text := cleanText(shared, maxText)
 		if utf8.RuneCountInString(text) < minText || s.Wake == nil {
@@ -420,10 +467,10 @@ func (s *server) whereKnown(r *http.Request, id int64) string {
 
 // say answers with one sentence instead of a page. It never holds anything
 // that the sender wrote.
-func (s *server) say(w http.ResponseWriter, status int, key string) {
+func (s *server) say(w http.ResponseWriter, status int, key string, kv ...any) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(status)
-	_, _ = io.WriteString(w, s.tr().T(key))
+	_, _ = io.WriteString(w, s.tr().T(key, kv...))
 }
 
 // addImport saves a link or a text and wakes the worker. If that fails, it
@@ -436,7 +483,7 @@ func (s *server) addImport(w http.ResponseWriter, r *http.Request, source string
 		s.fail(w, "saving link", err)
 		return 0, false, false
 	}
-	s.Logger.Info("import saved", "source", source, "id", id, "existed", existed, "pasted_text", n.Text != "")
+	s.Logger.Info("import saved", "source", source, "id", id, "existed", existed, "pasted_text", n.Text != "", "photos", len(n.Photos))
 	s.wake()
 	return id, existed, true
 }
@@ -563,6 +610,7 @@ func (s *server) textPage(r *http.Request, i *store.Import) textPage {
 	if i.Status == store.NeedsVideo && i.Draft != nil {
 		p.Hint = s.missing(i.Draft)
 	}
+	p.Photos = photoViews(i.Photos)
 	return p
 }
 
@@ -619,6 +667,10 @@ func (s *server) draftPage(r *http.Request, i *store.Import, recipe *store.Recip
 	}
 	if i.Status == store.Ready && i.Reason != "" {
 		p.Note = strings.TrimSpace(s.tr().T("import_not_watched", "Reason", s.tr().T("reason_"+i.Reason)) + " " + p.Note)
+	}
+	if p.Photos = photoViews(i.Photos); len(p.Photos) > 0 && i.Draft != nil && i.Status == store.Ready {
+		// Our code can check amounts against a text, but not a text against a photo.
+		p.Note = strings.TrimSpace(s.tr().T("photos_compare") + " " + p.Note)
 	}
 	p.Whole = i.Status == store.Ready && i.Draft != nil && p.Note == ""
 	p.Ratings = ratingOptions(recipe.Rating)

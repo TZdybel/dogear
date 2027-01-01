@@ -42,13 +42,14 @@ const (
 
 const (
 	largeSide = 1600 // longest side of the picture on the recipe page
+	pageSide  = 2400 // longest side of a photo of a recipe's text
 	smallSide = 520  // shortest side of the picture in the cookbook
 	bigUpload = 2 << 20
 )
 
 var (
-	// ErrFormat means that the file is not a readable JPEG, PNG or WebP.
-	ErrFormat = errors.New("not a JPEG, PNG or WebP picture")
+	// ErrFormat means that the file is not a readable JPEG, PNG, WebP or HEIC.
+	ErrFormat = errors.New("not a JPEG, PNG, WebP or HEIC picture")
 	// ErrMissing means that there is no such picture.
 	ErrMissing = errors.New("no such picture")
 	// ErrTooLarge means that the picture has too many pixels.
@@ -191,22 +192,21 @@ func (f *Folder) Prepare(name string) error {
 }
 
 // Save stores an uploaded file as a new picture and returns its name.
-func (f *Folder) Save(data []byte) (string, error) {
+func (f *Folder) Save(data []byte) (string, error) { return f.save(data, largeSide) }
+
+// SavePage is Save for a photo of a recipe's text, which stays larger so that
+// small print can still be read.
+func (f *Folder) SavePage(data []byte) (string, error) { return f.save(data, pageSide) }
+
+func (f *Folder) save(data []byte, side int) (string, error) {
 	f.busy.Lock() // one at a time: a large photo takes a lot of memory
 	defer f.busy.Unlock()
 
-	img, err := decode(data)
+	large, err := open(data, side)
 	if err != nil {
 		return "", err
 	}
-	turn := 1
-	if http.DetectContentType(data) == "image/jpeg" {
-		turn = orientation(data)
-	}
-	size := img.Bounds().Size()
-	large := upright(shrink(img, float64(largeSide)/float64(max(size.X, size.Y))), turn)
-	img = nil //nolint:wastedassign // the full-size picture can be freed now
-	size = large.Bounds().Size()
+	size := large.Bounds().Size()
 	small := shrink(large, float64(smallSide)/float64(min(size.X, size.Y)))
 
 	if len(data) > bigUpload {
@@ -223,6 +223,24 @@ func (f *Folder) Save(data []byte) (string, error) {
 		return "", fmt.Errorf("storing picture: %w", err)
 	}
 	return name, nil
+}
+
+// open reads a picture, upright and with its longest side at most side. The
+// full-size picture can be freed when it returns.
+func open(data []byte, side int) (*image.RGBA, error) {
+	if isHEIC(data) {
+		return readHEIC(data, side)
+	}
+	img, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	turn := 1
+	if http.DetectContentType(data) == "image/jpeg" {
+		turn = orientation(data)
+	}
+	size := img.Bounds().Size()
+	return upright(shrink(img, float64(side)/float64(max(size.X, size.Y))), turn), nil
 }
 
 // decode reads the picture. The format is taken from the content, never

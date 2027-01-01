@@ -51,6 +51,7 @@ jobs:
           - { package: otherapps, test: FuzzRecipeKeeper }
           - { package: otherapps, test: FuzzSchema }
           - { package: otherapps, test: FuzzTandoor }
+          - { package: picture, test: FuzzHEIC }
           - { package: picture, test: FuzzOrientation }
           - { package: temperature, test: FuzzRewrite }
           - { package: webpage, test: FuzzRead }

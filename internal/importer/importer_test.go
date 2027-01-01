@@ -39,6 +39,9 @@ type world struct {
 	sources []ai.Source
 	onAI    func()
 
+	texts  []any      // string or error, one per request to read photos
+	photos [][][]byte // those of each request
+
 	videos    *video.Folder
 	dir       string
 	film      string // what a post's video holds
@@ -108,6 +111,27 @@ func (w *world) Video(_ context.Context, _ string, save func(io.Reader) error) e
 type pictures struct{}
 
 func (pictures) Save([]byte) (string, error) { return "c.jpg", nil }
+
+func (pictures) Read(name string) (io.ReadCloser, error) {
+	if name == "gone.jpg" {
+		return nil, os.ErrNotExist
+	}
+	return io.NopCloser(strings.NewReader("photo " + name)), nil
+}
+
+func (w *world) Transcribe(_ context.Context, photos [][]byte) (string, ai.Usage, error) {
+	w.photos = append(w.photos, photos)
+	if len(w.texts) == 0 {
+		w.t.Fatal("unexpected request to read photos")
+	}
+	next := w.texts[0]
+	w.texts = w.texts[1:]
+	used := ai.Usage{Model: "test", In: 1000, Out: 100}
+	if err, bad := next.(error); bad {
+		return "", used, err
+	}
+	return next.(string), used, nil
+}
 
 func (w *world) Watch(ctx context.Context, s ai.Source, v ai.Video) (*ai.Answer, ai.Usage, error) {
 	r, size, err := v.Open()
@@ -1106,7 +1130,8 @@ func TestEveryReasonHasWords(t *testing.T) {
 		}
 		for _, r := range []string{Blocked, Unreachable, Refused, Private, Gone, Login, NotPage, Forbidden, NoText, NotInText,
 			AIBusy, AILimit, AIKey, AIModel, AIFailed, AIUnusable, Internal, "interrupted",
-			NoVideo, NotInVideo, VideoLong, VideoLarge, VideoUnreadable, VideoLost, NoSpace} {
+			NoVideo, NotInVideo, VideoLong, VideoLarge, VideoUnreadable, VideoLost, NoSpace,
+			PhotoNoText, PhotoRefused, PhotoLost} {
 			if id := "reason_" + r; tr.T(id) == id {
 				t.Errorf("%s has no text for %s", lang, id)
 			}

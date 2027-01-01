@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.0
+
+**Before this update:** make a Home Assistant backup, because it changes the database and an
+older version can't open it afterwards.
+
+New:
+
+- **Recipes from photos:** *Add* → *Recipe from photos* reads a page of a cookbook, a
+  handwritten recipe or a screenshot, with up to five photos for one recipe. The draft shows
+  the photos, so that you can compare the amounts. They are deleted when you save the recipe.
+- **Share photos to Dogear** from the gallery of an Android phone. It can take a few days
+  until an installed Dogear shows up there; installing it again is quicker. Links are shared
+  as before.
+- **HEIC pictures**, the format of iPhone photos, work everywhere: for recipes from photos
+  and as the picture of a recipe.
+
 ## 1.7.0
 
 **No action needed for this update.** The database keeps its format.

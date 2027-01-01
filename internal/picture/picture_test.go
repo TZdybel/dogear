@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -109,6 +110,7 @@ func load(t *testing.T, dir, name string) (image.Image, []byte) {
 // colours say where the top left, top right, bottom left and bottom right
 // of the upright picture must come from.
 func TestRotation(t *testing.T) {
+	t.Parallel()
 	f, dir := folder(t)
 	plain := asJPEG(t, corners())
 	want := map[uint16][4]color.RGBA{
@@ -140,6 +142,7 @@ func TestRotation(t *testing.T) {
 }
 
 func TestSizesAndFormats(t *testing.T) {
+	t.Parallel()
 	f, dir := folder(t)
 	big := image.NewRGBA(image.Rect(0, 0, 4000, 3000))
 	var asPNG bytes.Buffer
@@ -175,7 +178,16 @@ func asPNG(t *testing.T, img image.Image) []byte {
 	return out.Bytes()
 }
 
+// claims changes the size in the header of a PNG.
+func claims(data []byte, w, h uint32) []byte {
+	binary.BigEndian.PutUint32(data[16:], w)
+	binary.BigEndian.PutUint32(data[20:], h)
+	binary.BigEndian.PutUint32(data[29:], crc32.ChecksumIEEE(data[12:29]))
+	return data
+}
+
 func TestRejected(t *testing.T) {
+	t.Parallel()
 	f, dir := folder(t)
 	good := asJPEG(t, corners())
 	huge := append([]byte{}, good...)
@@ -196,7 +208,7 @@ func TestRejected(t *testing.T) {
 		// Small files that would need hundreds of megabytes.
 		"long line":   {asPNG(t, image.NewGray(image.Rect(0, 0, 30_000, 1))), ErrTooLarge},
 		"tall line":   {asPNG(t, image.NewGray(image.Rect(0, 0, 1, 30_000))), ErrTooLarge},
-		"deep colour": {asPNG(t, image.NewNRGBA64(image.Rect(0, 0, 6000, 5000))), ErrTooLarge},
+		"deep colour": {claims(asPNG(t, image.NewNRGBA64(image.Rect(0, 0, 1, 1))), 6000, 5000), ErrTooLarge},
 	} {
 		if _, err := f.Save(c.data); !errors.Is(err, c.want) {
 			t.Errorf("%s: got %v, want %v", name, err, c.want)
@@ -208,6 +220,7 @@ func TestRejected(t *testing.T) {
 }
 
 func TestServeAndSweep(t *testing.T) {
+	t.Parallel()
 	f, dir := folder(t)
 	if err := os.WriteFile(filepath.Join(filepath.Dir(dir), "dogear.db"), []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)
@@ -253,6 +266,7 @@ func TestServeAndSweep(t *testing.T) {
 
 // TestPlacing cuts squares out of a picture whose corners have known colours.
 func TestPlacing(t *testing.T) {
+	t.Parallel()
 	f, dir := folder(t)
 	name, err := f.Save(asJPEG(t, corners())) // 120 × 80
 	if err != nil {

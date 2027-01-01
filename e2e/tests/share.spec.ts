@@ -1,8 +1,14 @@
+import { readFileSync } from "node:fs";
+import { photo } from "../support/pages.ts";
 import { post, soup } from "../support/samples.ts";
 import { type Dogear, expect, test } from "../support/test.ts";
 
 /** What the share menu of Android sends. It opens the answer as a page. */
-const share = (app: Dogear, form: Record<string, string>) => app.send("POST", "/share", Object.entries(form), { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate" });
+const menu = { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate" };
+const share = (app: Dogear, form: Record<string, string>, ...photos: Buffer[]) => app.sendForm("/share", [...Object.entries(form), ...photos.map((p): [string, Buffer] => ["photos", p])], menu);
+
+/** What it sent until version 1.7.0. Android keeps the old way for days after an update. */
+const shareAsBefore = (app: Dogear, form: Record<string, string>) => app.send("POST", "/share", Object.entries(form), menu);
 
 /** What the Shortcut on an iPhone sends. It shows the answer as a sentence. */
 const shortcut = (app: Dogear, form: Record<string, string>, address = "/share") => app.send("POST", address, Object.entries(form));
@@ -15,7 +21,7 @@ test.describe("from Android", () => {
     const address = await page.locator("link[rel=manifest]").getAttribute("href");
     const manifest = JSON.parse((await app.send("GET", address ?? "")).text);
     expect(manifest).toMatchObject({ id: "/", start_url: "/", scope: "/", display: "standalone", name: "Dogear" });
-    expect(manifest.share_target).toEqual({ action: "/share", method: "POST", enctype: "application/x-www-form-urlencoded", params: { title: "title", text: "text", url: "url" } });
+    expect(manifest.share_target).toEqual({ action: "/share", method: "POST", enctype: "multipart/form-data", params: { title: "title", text: "text", url: "url", files: [{ name: "photos", accept: ["image/*"] }] } });
     for (const icon of manifest.icons) expect((await app.send("GET", icon.src)).status).toBe(200);
     // Android puts the link into the text.
     const { status, headers } = await share(app, { title: "TikTok", text: `Look at this recipe! ${post.tiktok}?_t=8`, url: "" });
@@ -23,7 +29,7 @@ test.describe("from Android", () => {
     await page.goto(String(headers.location));
     await expect(page.getByText("Saved. You can close Dogear, the import goes on.")).toBeVisible();
     await expect(page.locator(".link.new")).toContainText(post.tiktok);
-    const again = await share(app, { text: post.tiktok });
+    const again = await shareAsBefore(app, { text: post.tiktok });
     await page.goto(String(again.headers.location));
     await expect(page.getByText("This link is already here.")).toBeVisible();
   });
@@ -70,6 +76,35 @@ test("a text instead of a link, and nothing useful", async ({ page, app }) => {
   await expect(page.getByText("There is no link in what was shared.")).toBeVisible();
   await page.reload(); // the message is gone
   await expect(page.getByText("There is no link in what was shared.")).toHaveCount(0);
+});
+
+test("photos from the gallery", async ({ page, app }) => {
+  app.gemini.copy(2, soup.text);
+  app.gemini.read("Tomato soup", soup.answer);
+  const { status, headers } = await share(app, { title: "", text: "" }, readFileSync(photo("jpg")), readFileSync(photo("heic")));
+  expect(status).toBe(303);
+  await page.goto(String(headers.location));
+  await expect(page.getByText("Saved. You can close Dogear, the import goes on.")).toBeVisible();
+  await expect(page.locator(".link-title")).toHaveText("Tomato soup");
+  await expect(page.getByText("Ready to review.")).toBeVisible();
+});
+
+test("a link with a small picture is a link", async ({ page, app }) => {
+  app.posts.put("7300000000000000001", { description: soup.text });
+  app.gemini.read("Tomato soup", soup.answer);
+  await page.goto(String((await share(app, { text: post.tiktok }, readFileSync(photo("jpg")))).headers.location));
+  await expect(page.getByText("Ready to review.")).toBeVisible();
+  await expect(page.locator(".link").getByRole("link", { name: "TikTok" })).toHaveAttribute("href", /7300000000000000001/);
+  expect(app.gemini.photos).toEqual([]);
+});
+
+test("too many photos, and a file that is none", async ({ app }) => {
+  const one = readFileSync(photo("jpg"));
+  const many = await share(app, {}, one, one, one, one, one, one);
+  expect([many.status, many.text]).toEqual([422, expect.stringContaining("One recipe can have 5 photos at most.")]);
+  const none = await share(app, {}, one, Buffer.from("no picture"));
+  expect([none.status, none.text]).toEqual([415, expect.stringContaining("This file is not a picture that Dogear can read.")]);
+  expect((await app.send("GET", "/review")).text).toContain("Nothing here yet.");
 });
 
 test.describe("from an iPhone", () => {
