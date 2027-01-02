@@ -82,6 +82,7 @@ test.describe("in Polish", () => {
     await lines.nth(2).fill("250 ml mleka");
     await page.locator("[name=servings]").fill("2");
     await page.getByRole("button", { name: "Zapisz" }).click();
+    await expect(page.getByText("Przepis zapisany.")).toBeVisible();
     await expectList(ingredients(page), "300 g mąki (2 szklanki)", "1½ łyżki cukru", "250 ml mleka");
     await page.locator("#servings-more").click();
     await expect(page.locator("output")).toHaveText("3 porcje");
