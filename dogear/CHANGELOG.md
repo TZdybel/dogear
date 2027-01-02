@@ -2,6 +2,8 @@
 
 ## 1.9.0
 
+**No action needed for this update.** The database keeps its format.
+
 New:
 
 - **Cooking mode:** *Cook*, above the steps of a recipe, shows one step at a time in large
@@ -10,6 +12,11 @@ New:
   Several can run at once, and they stay in sight on every page. A timer rings while Dogear
   is open and the screen is on. If you lock the phone or open another app, it may not ring:
   see [Cooking mode and timers](https://github.com/TZdybel/dogear/blob/master/docs/manual.md#cooking-mode-and-timers).
+
+Changed:
+
+- **A website in which no recipe was found** can be read again, with *Try again* or by adding
+  its link once more.
 
 ## 1.8.1
 
