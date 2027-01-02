@@ -16,6 +16,7 @@
 <link rel="preload" href="/static/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/dynapuff-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "back.js"}}"></script>
 <script src="{{asset "htmx.min.js"}}" defer></script>
 <script src="{{asset "app.js"}}" defer></script>
 </head>
@@ -83,7 +84,7 @@
 </div>{{end}}
 
 {{/* The heading of a page, with the way back. */}}
-{{define "page-head"}}<header class="page-head{{if .OnTab}} on-tab{{end}}"><a class="round" href="{{.Back}}" aria-label="{{t "back"}}">{{template "icon" "back"}}</a><h1>{{.Title}}</h1></header>{{end}}
+{{define "page-head"}}<header class="page-head{{if .OnTab}} on-tab{{end}}"><a class="round" href="{{.Back}}" data-back aria-label="{{t "back"}}">{{template "icon" "back"}}</a><h1>{{.Title}}</h1></header>{{end}}
 
 {{define "empty-sad"}}
 <div class="empty">

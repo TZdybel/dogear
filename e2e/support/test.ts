@@ -99,7 +99,7 @@ export async function whole(page: Page) {
   expect.soft(twice, `the same id twice on ${page.url()}`).toEqual([]);
 }
 
-/** Notes what of app.js runs, for coverage.ts. A page forgets it when it is left, so it is asked all the time. */
+/** Notes what of app.js and back.js runs, for coverage.ts. A page forgets it when it is left, so it is asked all the time. */
 function watchScripts(context: BrowserContext) {
   const all: unknown[] = [];
   let over = false;
@@ -111,7 +111,7 @@ function watchScripts(context: BrowserContext) {
     while (!page.isClosed()) {
       const last = over;
       const { result } = await session.send("Profiler.takePreciseCoverage");
-      all.push(...result.filter((script) => script.url.includes("/app.js")));
+      all.push(...result.filter((script) => /\/(app|back)\.js/.test(script.url)));
       if (last) return;
       await new Promise((done) => setTimeout(done, 30));
     }

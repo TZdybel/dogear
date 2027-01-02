@@ -135,7 +135,10 @@ test.describe("without a key", () => {
   });
 });
 
-test("to the trash and back", async ({ page, app }) => {
+test("to the trash and back", async ({ page, app, allowed }) => {
+  // Nothing is before the recipe, so the cookbook takes its place in the history. The
+  // browser goes there first, and the recipe is gone.
+  allowed.push(/404/);
   const id = await app.write({ title: "Mistake" });
   await app.write({ title: "Keep" });
   await page.goto(`/recipes/${id}`);

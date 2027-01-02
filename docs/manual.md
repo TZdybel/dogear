@@ -103,6 +103,15 @@ You have to be in your home network, unless you use
 - Pictures can be JPEG, PNG, WebP or HEIC, the format of iPhone photos. A HEIC photo can
   have up to 25 megapixels. Dogear stores a smaller copy without the photo's location.
 
+## Going back
+
+The arrow on a page and the back button of Android do the same: they lead one level up, from
+a shopping list to its recipe and from there to the cookbook. They never open a form again that
+you saved, or a page that you left. From the cookbook, the back button leaves Dogear.
+
+If you share something and Dogear was not open, the back button leads to the app that you
+shared from, and the arrow to the cookbook.
+
 ## Cooking mode and timers
 
 **Cook**, next to the heading of the steps on a recipe page, shows one step at a time in large letters, for a phone that lies

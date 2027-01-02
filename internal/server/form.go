@@ -48,7 +48,7 @@ func (s *server) formPage(r *http.Request, recipe *store.Recipe) formPage {
 	p := formPage{
 		page:        s.page(r, "add", t.T("form_new")),
 		Action:      "/recipes",
-		Cancel:      "/",
+		Cancel:      "/add",
 		Revision:    recipe.Revision,
 		RecipeTitle: recipe.Title,
 		Cover:       recipe.Cover,

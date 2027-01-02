@@ -7,7 +7,8 @@ async function paste(page: Page, text: string) {
   await page.goto("/add");
   await page.getByLabel("Paste a link or the text of a recipe").fill(text);
   await page.getByRole("button", { name: "Import" }).click();
-  await page.waitForURL((url) => url.pathname !== "/add"); // whoever goes on sooner cuts the answer off
+  // Whoever goes on sooner cuts the answer off. Its address is tidied at the end.
+  await page.waitForURL((url) => url.pathname !== "/add" && !url.search);
 }
 
 test.describe("at the usual pace", () => {

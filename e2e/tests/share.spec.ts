@@ -110,7 +110,10 @@ test("too many photos, and a file that is none", async ({ app }) => {
 test.describe("from an iPhone", () => {
   test.use({ setup: { key: false } });
 
-  test("the Shortcut gets one sentence", async ({ page, app }) => {
+  test("the Shortcut gets one sentence", async ({ page, app, allowed }) => {
+    // Nothing is before the recipe, so the cookbook takes its place in the history. The
+    // browser goes there first, and the recipe is gone.
+    allowed.push(/404/);
     const { status, text, headers } = await shortcut(app, { text: post.instagram, answer: "text" });
     expect([status, text]).toEqual([200, "Saved. You will find it in Dogear under “To review”."]);
     expect(headers["content-type"]).toContain("text/plain");

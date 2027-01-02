@@ -79,7 +79,7 @@ jobs:
         with:
           version: 2.6.12
       - name: JavaScript
-        run: biome lint --error-on-warnings web/static/app.js web/static/sw.js e2e
+        run: biome lint --error-on-warnings web/static/app.js web/static/back.js web/static/sw.js e2e
       # The tests themselves run before a release: see e2e.yml.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

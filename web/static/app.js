@@ -420,6 +420,7 @@ function setUpTheme() {
       root.dataset.theme = next;
       document.cookie = "theme=" + next + "; Path=/; Max-Age=34560000; SameSite=Lax" + secure;
     }
+    trail.changed(); // for the pages that the browser keeps in memory
     for (const meta of document.querySelectorAll("meta[name=theme-color]")) {
       meta.removeAttribute("media");
       meta.content = next === "dark" ? "#1a1716" : "#f6f4f4";
@@ -445,24 +446,39 @@ function setUpSearch() {
   view.addEventListener("scroll", place);
 }
 
-// The back arrow returns to the same search and, when the cookbook was the
-// previous page, to the same scroll position. The browser hides earlier
-// addresses because of our strict referrer policy, so this tab remembers.
-function setUpBackLink() {
-  const HOME = "dogear.home";
-  const LAST = "dogear.lastPage";
-  const previous = store.get(sessionStorage, LAST);
-  window.addEventListener("pagehide", () => {
-    store.set(sessionStorage, LAST, location.pathname);
-    if (location.pathname === "/") store.set(sessionStorage, HOME, "/" + location.search);
-  });
-  const link = $("[data-back]");
-  if (!link) return;
-  link.href = store.get(sessionStorage, HOME) || "/";
-  link.addEventListener("click", (e) => {
-    if (previous !== "/") return;
+// Sends a form and opens the answer in its place in the history: see back.js. Sent by the
+// browser, the answer would be one more page, and it would flash until that is put right.
+function setUpSending() {
+  let busy = false;
+  document.addEventListener("submit", async (e) => {
+    const form = e.target, button = e.submitter;
+    if (form.method !== "post" || e.defaultPrevented) return; // such as those that htmx sends
     e.preventDefault();
-    history.back();
+    if (busy) return;
+    busy = true;
+    const data = new FormData(form, button), { hash } = new URL(form.action);
+    if (button) button.disabled = true;
+    const done = () => {
+      busy = false;
+      if (button) button.disabled = false;
+    };
+    let answer;
+    try {
+      answer = await fetch(form.action, { method: "POST", body: form.enctype === "multipart/form-data" ? data : new URLSearchParams(data) });
+    } catch {
+      done();
+      toast(document.body.dataset.offline); // not sent again by itself: it may have arrived
+      return;
+    }
+    if (answer.redirected) {
+      trail.go(answer.url + hash);
+      return;
+    }
+    // Nothing was saved, and the answer is a page that says why. The browser asks for it
+    // once more, because a script can't open it.
+    done();
+    if (button?.name) form.append(Object.assign(document.createElement("input"), { type: "hidden", name: button.name, value: button.value }));
+    form.submit();
   });
 }
 
@@ -491,7 +507,7 @@ function setUpForm() {
   window.addEventListener("pageshow", (e) => {
     const back = e.persisted || performance.getEntriesByType("navigation")[0]?.type === "back_forward";
     if (!back) store.remove(sessionStorage, SAVED); // a new visit, not the saved one
-    else if (store.get(sessionStorage, SAVED) === key) location.replace($("[data-discard]").href);
+    else if (store.get(sessionStorage, SAVED) === key) trail.go($("[data-discard]").href);
   });
 
   // ---- Lines ----
@@ -985,7 +1001,8 @@ function setUpUpload() {
       const there = new URL(responseURL || location.href);
       if (status < 300 && there.pathname === form.dataset.next) {
         end();
-        location.assign(there);
+        trail.changed();
+        trail.go(there.href);
         return;
       }
       // From a proxy that didn't wait. Its page is not for people.
@@ -1190,19 +1207,24 @@ function tidyAddress() {
   if (url.search !== before) history.replaceState(history.state, "", url);
 }
 
-if ($("[data-recipe]")) finishSave();
-tidyAddress();
-setUpTheme();
-setUpSearch();
-showCategory();
-document.fonts.ready.then(showCategory); // the words are wider or narrower then
-setUpChoices();
-setUpWakeLock();
-setUpCooking(setUpTimers());
-setUpRating();
-setUpBackLink();
-setUpForm();
-setUpUpload();
-setUpPhotos();
-setUpShopping();
-setUpWorker();
+function start() {
+  if ($("[data-recipe]")) finishSave();
+  tidyAddress();
+  setUpTheme();
+  setUpSearch();
+  showCategory();
+  document.fonts.ready.then(showCategory); // the words are wider or narrower then
+  setUpChoices();
+  setUpWakeLock();
+  setUpCooking(setUpTimers());
+  setUpRating();
+  setUpForm();
+  setUpSending();
+  setUpUpload();
+  setUpPhotos();
+  setUpShopping();
+  setUpWorker();
+}
+
+// back.js may be about to open another page in place of this one.
+if (!trail.leaving) start();

@@ -17,7 +17,7 @@ npx playwright test recipe               # one file
 npx playwright test -g "two people"      # by the name of a test
 npx playwright test --project=iphone     # one device: pixel, iphone or desktop
 npm run check                            # the types, as in CI
-npm run coverage                         # what of the server and app.js no test reaches
+npm run coverage                         # what of the server, app.js and back.js no test reaches
 ```
 
 If a test fails, it says where `trace.zip` is. `npx playwright show-trace <file>` shows

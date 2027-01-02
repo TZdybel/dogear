@@ -193,5 +193,5 @@ func (s *server) handleCorgi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: "corgi", Value: look, Path: "/", MaxAge: 34560000, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil, HttpOnly: true}) //nolint:gosec // Dogear also runs over plain HTTP, and this is only a picture to show
-	http.Redirect(w, r, "/settings", http.StatusSeeOther)
+	http.Redirect(w, r, "/settings?saved=corgi#corgi", http.StatusSeeOther)
 }

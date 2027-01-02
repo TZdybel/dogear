@@ -18,11 +18,11 @@ go test ./internal/draft -run '^$' -fuzz FuzzAnswer -fuzztime 1m   # random inpu
 cd e2e && npm ci && npx playwright install chromium webkit      # once
 npx playwright test                                             # in e2e; add "recipe" or -g "words of a name" for some of them
 
-# After changing a workflow, a shell script, app.js or e2e. CI fails on all of them.
+# After changing a workflow, a shell script, app.js, back.js or e2e. CI fails on all of them.
 go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 uvx zizmor@1.33.1 .github
 shellcheck .github/*.sh .claude/scripts/*.sh
-npx @biomejs/biome@2.6.12 lint --error-on-warnings web/static/app.js web/static/sw.js e2e
+npx @biomejs/biome@2.6.12 lint --error-on-warnings web/static/app.js web/static/back.js web/static/sw.js e2e
 npm --prefix e2e run check
 
 # After changing internal/store/queries.sql or a migration. CI runs the same with "diff".
@@ -93,6 +93,8 @@ The prompts and the checks in `internal/draft` belong together. `internal/ai/rul
 ### Web interface
 
 Server-rendered `html/template` files with a vendored htmx and plain CSS and JavaScript in `web/`; there is no build step. The Content-Security-Policy allows no inline scripts or styles, so everything goes into `web/static/app.js` and `app.css`. `sw.js` is a service worker that does nothing: without one, Chrome on Android waits five seconds before it sends a shared link. Phones keep it, so don't remove it or make it handle requests without need.
+
+`back.js` keeps the history of the browser as the way into Dogear (cookbook → recipe → shopping list), because Android's back button goes through it. `under` says which page can be under which: a new page needs a line there, unless it is right under the cookbook. In scripts open pages with `trail.go`, never with `location`. Links need nothing, and forms are sent by `setUpSending` in `app.js`, which opens the answer in the right place. Such an answer has to be a redirect to another address than the one the form was sent to, because the same address means that it was refused. `data-back` marks the arrow of a page. The tests in `e2e/tests/back.spec.ts` go every way with the arrow and with the button.
 
 Cooking mode (`setUpCooking` in `app.js`) copies the steps and ingredients from the recipe page, so it shows them as the page does. `internal/highlight` tells how long the timer for a time in a step runs (`data-seconds`), with the units of `time_unit_words`. Timers are only in `localStorage`, as the moment when they end. No browser lets a page ring for certain while it is hidden or the phone is locked: never promise that in a text. `holdScreen` keeps the screen on for the switch, cooking mode and timers together.
 

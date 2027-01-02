@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.1
+
+Changed:
+
+- **Android's back button** does the same as the arrow in Dogear: it leads one level up, such
+  as from a shopping list to its recipe and then to the cookbook. Before, it went back to
+  pages that you had already left, and after a change in the settings to the settings again.
+- After saving a draft, the arrow leads back to *To review*, where the next one may wait.
+
 ## 1.9.0
 
 **No action needed for this update.** The database keeps its format.

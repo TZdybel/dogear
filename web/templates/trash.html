@@ -85,10 +85,11 @@
     <p>{{t "iphone_text"}}</p>
     <a class="button button-plain" href="https://github.com/TZdybel/dogear/blob/master/docs/iphone.md" target="_blank" rel="noopener noreferrer">{{template "icon" "link"}}{{t "iphone_guide"}}</a>
   </section>{{end}}
-  <section class="box">
+  <section class="box" id="corgi">
     <h2>{{t "corgi_title"}}</h2>
+    {{if eq .Saved "corgi"}}{{template "setting-saved"}}{{end}}
     <p>{{t "corgi_text"}}</p>
-    <form class="corgi-switch" method="post" action="/settings/corgi" data-choice>
+    <form class="corgi-switch" method="post" action="/settings/corgi#corgi" data-choice>
       <label><input type="radio" name="corgi" value="tori"{{if eq .Look "tori"}} checked{{end}}><img class="corgi" src="{{asset "tori.svg"}}" alt="" width="152" height="172"><span>{{t "corgi_tori"}}</span></label>
       <label><input type="radio" name="corgi" value="dango"{{if eq .Look "dango"}} checked{{end}}><img class="corgi" src="{{asset "dango.svg"}}" alt="" width="152" height="172"><span>{{t "corgi_dango"}}</span></label>
       <button class="button button-small" type="submit" data-choice-save>{{t "save"}}</button>

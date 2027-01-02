@@ -92,6 +92,9 @@ test("nothing is lost if saving fails", async ({ page, app, allowed }) => {
   const failed = page.waitForEvent("requestfailed");
   await form.saveButton.click();
   await failed;
+  await expect(page.getByText("Dogear can't be reached.", { exact: false })).toBeVisible();
+  await expect(form.title).toHaveValue("Goulash"); // the form is still there
+  await expect(form.saveButton).toBeEnabled();
   await app.start();
   await page.goto("/recipes/new");
   await expect(page.getByText(back)).toBeVisible();
@@ -99,6 +102,16 @@ test("nothing is lost if saving fails", async ({ page, app, allowed }) => {
   await form.expectLines("600 g beef");
   await form.save();
   await expectList(ingredients(page), "600 g beef");
+});
+
+test("two taps on Save make one recipe", async ({ page }) => {
+  await page.goto("/recipes/new");
+  const form = new Form(page);
+  await form.title.fill("Only one");
+  await form.saveButton.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+  await expect(page.getByText("Recipe saved.")).toBeVisible();
+  await page.goto("/");
+  await expect(page.locator(".card")).toHaveCount(1);
 });
 
 test("going back after saving doesn't offer the old form again", async ({ page }) => {
